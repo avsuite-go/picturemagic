@@ -1,0 +1,88 @@
+# Technical details
+
+## Packages
+
+| Package | Contents |
+|---|---|
+| `raster` | The image type, color spaces, and the change between integers and samples. |
+| `format` | The list of the formats, detection, limits, and the functions `Decode` and `Encode`. |
+| `format/pnm` | PBM, PGM, PPM, PNM, PAM, PFM and PHM. |
+| `format/all` | Registers all formats. |
+| `cmd/picmagic` | The command-line program. |
+| `internal/reftest` | Compares the port with the C program. |
+| `internal/ledger` | The list of all parts of ImageMagick, and which parts the port has. |
+
+## Samples
+
+A sample is a `float32`. The value 0 is no intensity and 65535 is full intensity. Values outside of this range are permitted. This is
+the same as in the standard build of ImageMagick (Q16 HDRI). Calculations use `float64`, and round to `float32` when they store a
+sample.
+
+A processor can fuse a multiplication and an addition, and the result is then different. The Go compiler does this on arm64, but not
+on amd64. To prevent this, put an explicit conversion around the product: `float64(a*b) + c`.
+
+`Image.Pix` has the samples of a pixel one after the other, in the order of `Image.Channels`. A gray image has one color channel.
+`Image.ColorOffsets` gives the positions of red, green and blue for all images, so an operation needs no special code for gray.
+
+## Add a format
+
+1. Make the package `format/NAME`. Register each name in `init` with a `format.Format`.
+2. In the reader, use `format.Source` for the bytes and `DecodeOptions.NewImage` for the memory. Compare the size of the file with
+   the size of the image before you call `NewImage`.
+3. Use `raster.Layout` for samples with full bytes.
+4. Return an error that wraps `format.ErrCorrupt` for damaged files. Return `format.ErrUnsupported` for a part that is missing. Do
+   not write a result that is different from the result of ImageMagick.
+5. Import the package in `format/all`.
+6. Add a comparison with the C program, a test with damaged files, a fuzz test and a benchmark. `format/pnm/pnm_test.go` is an
+   example.
+7. Change the state in `internal/ledger/ledger.csv`.
+
+## Comparison with the C program
+
+```sh
+sudo apt-get install zlib1g-dev libbz2-dev libpng-dev libtiff-dev
+scripts/build-reference.sh .reference
+MAGICK_REFERENCE=$PWD/.reference/bin/magick go test ./...
+```
+
+The script builds the pinned version 7.1.2-39. Without the variable, the tests skip the comparisons. CI does the comparisons on
+amd64. It does not do them on arm64, because the C compiler fuses operations there and the C program gives other results.
+
+The tests compare samples and metadata. They compare the bytes of a file only for formats without compression, because two correct
+programs can compress in different ways. If a result cannot be the same, write the permitted difference in the ledger.
+
+## Ledger
+
+Each line of `internal/ledger/ledger.csv` is one format, option, operation or method of ImageMagick. The states are `todo`,
+`partial`, `done` and `excluded`. Partial and excluded lines have a note.
+
+```sh
+go run ./internal/tools/ledger summary                 # Print the number of parts in each state.
+go run ./internal/tools/ledger sort                    # Correct the order of the lines.
+go run ./internal/tools/ledger update PROGRAM SOURCE   # Get the parts of a new version of ImageMagick.
+```
+
+## CI
+
+A pull request tests only the changed packages and the packages that import them. `internal/tools/affected` finds them. A change to
+`go.mod`, `scripts` or `.github` tests all packages. A merge to `main` tests all packages and builds for Windows, macOS and
+WebAssembly. CI keeps the compiled Go packages and the C program between runs.
+
+## Licence rules
+
+- A file with ported code starts with the copyright of ImageMagick Studio LLC and the line `Changed: ported to Go from`, with the
+  names of the C files.
+- Do not copy code from the FFmpeg port of this organization. Its licence, the LGPL, is not compatible with these rules.
+- Libraries that ImageMagick uses, such as libwebp, are in the repository `imagelibs`, with their own licences.
+
+## Measured speed
+
+Benchmarks of `format/pnm` with a color image of 1920×1080 pixels, on a shared server with four processors:
+
+| Samples | Read | Write |
+|---|---|---|
+| 8 bits | 6.3 ms | 18 ms |
+| 16 bits | 18 ms | 23 ms |
+| 10 bits | 26 ms | 26 ms |
+
+Run them with `go test -run '^$' -bench . ./format/pnm`.

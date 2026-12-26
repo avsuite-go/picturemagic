@@ -1,0 +1,204 @@
+// Copyright 2026 The PictureMagic authors
+//
+// Licensed under the ImageMagick License (the "License"); you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//	https://imagemagick.org/license/
+//
+// Unless required by applicable law or agreed to in writing, software distributed under the License is distributed on an
+// "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the License for the specific
+// language governing permissions and limitations under the License.
+
+// Package reftest compares the port with the C program of ImageMagick.
+//
+// The environment variable MAGICK_REFERENCE gives the path to the program. If the variable is not set, the comparisons are
+// skipped. If the variable is set but the program does not operate, the tests fail. Thus CI cannot skip a comparison by accident.
+package reftest
+
+import (
+	"bytes"
+	"encoding/binary"
+	"encoding/json"
+	"math"
+	"os"
+	"os/exec"
+	"strconv"
+	"strings"
+	"testing"
+
+	"github.com/avsuite-go/picturemagic/raster"
+)
+
+// Variable is the name of the environment variable with the path to the C program.
+const Variable = "MAGICK_REFERENCE"
+
+// Version is the version of the C program that the port follows.
+const Version = "7.1.2-39"
+
+// Program is the C program of ImageMagick.
+type Program struct{ path string }
+
+// Find returns the C program, or skips the test.
+func Find(t testing.TB) Program {
+	t.Helper()
+	path := os.Getenv(Variable)
+	if path == "" {
+		t.Skip(Variable + " is not set")
+	}
+	p := Program{path}
+	if version := string(p.Run(t, nil, "-version")); !strings.Contains(version, "ImageMagick "+Version+" Q16-HDRI") {
+		t.Fatalf("%s is not ImageMagick %s Q16-HDRI: %s", path, Version, version)
+	}
+	return p
+}
+
+// Try runs the program and returns its output and its error.
+//
+// Parameters:
+//   - input: the standard input.
+//   - args: the arguments.
+func (p Program) Try(input []byte, args ...string) ([]byte, error) {
+	cmd := exec.Command(p.path, args...)
+	// The configuration of the computer must not change the result.
+	cmd.Env = []string{"HOME=/nonexistent", "LC_ALL=C"}
+	cmd.Stdin = bytes.NewReader(input)
+	return cmd.Output()
+}
+
+// Run runs the program and returns its output. The test stops if there is an error.
+//
+// Parameters:
+//   - input: the standard input.
+//   - args: the arguments.
+func (p Program) Run(t testing.TB, input []byte, args ...string) []byte {
+	t.Helper()
+	output, err := p.Try(input, args...)
+	if err != nil {
+		text := ""
+		if e, ok := err.(*exec.ExitError); ok {
+			text = string(e.Stderr)
+		}
+		t.Fatalf("magick %q: %v\n%s", args, err, text)
+	}
+	return output
+}
+
+// Image has the results of the C program for one image.
+type Image struct {
+	Width, Height int
+	Depth         int
+	Space         string
+	Alpha         bool
+	Comment       string
+	Pix           []float32 // Red, green, blue, black and alpha for each pixel, with the same range as in the port.
+}
+
+// Read lets the C program read a file.
+//
+// Parameters:
+//   - file: the file.
+//   - format: the name of its format.
+func (p Program) Read(t testing.TB, file []byte, format string) []Image {
+	t.Helper()
+	// The program cannot write the properties of several images as one JSON text, thus each line is one image.
+	const line = `[%w,%h,%z,"%[colorspace]","%A"]` + "\n"
+	var images []Image
+	decoder := json.NewDecoder(bytes.NewReader(p.Run(t, file, format+":-", "-format", line, "info:-")))
+	for index := 0; decoder.More(); index++ {
+		var m Image
+		var alpha string
+		if err := decoder.Decode(&[]any{&m.Width, &m.Height, &m.Depth, &m.Space, &alpha}); err != nil {
+			t.Fatal(err)
+		}
+		m.Alpha = alpha != "Undefined" && alpha != "False"
+		source := format + ":-[" + strconv.Itoa(index) + "]"
+		m.Comment = string(p.Run(t, file, source, "-format", "%[comment]", "info:-"))
+		m.Pix = p.samples(t, file, source, m)
+		images = append(images, m)
+	}
+	return images
+}
+
+// samples returns the samples of an image. The program writes them as numbers with 64 bits, thus they are exact.
+//
+// Parameters:
+//   - file: the file.
+//   - source: the format and the index of the image.
+//   - m: the image with its size and color space.
+func (p Program) samples(t testing.TB, file []byte, source string, m Image) []float32 {
+	t.Helper()
+	channels := "RGBA"
+	if m.Space == "CMYK" {
+		channels = "CMYKA"
+	}
+	raw := p.Run(t, file, source, "-define", "quantum:format=floating-point", "-depth", "64", "-endian", "LSB", channels+":-")
+	n := len(channels)
+	if len(raw) != 8*n*m.Width*m.Height {
+		t.Fatalf("the C program gives %d bytes for %d×%d pixels", len(raw), m.Width, m.Height)
+	}
+	pix := make([]float32, 0, 5*m.Width*m.Height)
+	for ; len(raw) > 0; raw = raw[8*n:] {
+		var v [5]float32
+		for i := range n {
+			v[i] = float32(math.Float64frombits(binary.LittleEndian.Uint64(raw[8*i:])) * raster.Max)
+		}
+		if n == 4 {
+			v[3], v[4] = 0, v[3]
+		}
+		pix = append(pix, v[:]...)
+	}
+	return pix
+}
+
+// Same reports the first difference between the images of the port and of the C program.
+//
+// Parameters:
+//   - got: the images of the port.
+//   - want: the images of the C program.
+//   - tolerance: the permitted difference of a sample. The value 0 permits no difference.
+func Same(t testing.TB, got []*raster.Image, want []Image, tolerance float64) {
+	t.Helper()
+	if len(got) != len(want) {
+		t.Fatalf("%d images, the C program has %d", len(got), len(want))
+	}
+	for i, w := range want {
+		g := got[i]
+		comment, _ := g.Properties.Get("comment")
+		have := Image{g.Width(), g.Height(), g.Depth, g.Space.String(), g.Has(raster.Alpha), comment, nil}
+		pix := w.Pix
+		w.Pix = nil
+		if a, b := toJSON(have), toJSON(w); a != b {
+			t.Errorf("image %d: %s, the C program has %s", i, a, b)
+			continue
+		}
+		all := expand(g)
+		for j := range all {
+			if d := math.Abs(float64(all[j]) - float64(pix[j])); !(d <= tolerance) && all[j] != pix[j] {
+				t.Errorf("image %d, pixel (%d,%d), channel %d: %v, the C program has %v",
+					i, j/5%g.Width(), j/5/g.Width(), j%5, all[j], pix[j])
+				break
+			}
+		}
+	}
+}
+
+// toJSON returns a text with all fields.
+func toJSON(v any) string { b, _ := json.Marshal(v); return string(b) }
+
+// expand returns red, green, blue, black and alpha for each pixel.
+func expand(m *raster.Image) []float32 {
+	r, g, b := m.ColorOffsets()
+	k, a, n := m.Offset(raster.Black), m.Offset(raster.Alpha), len(m.Channels())
+	out := make([]float32, 0, 5*m.Width()*m.Height())
+	for p := m.Pix; len(p) >= n; p = p[n:] {
+		v := [5]float32{p[r], p[g], p[b], 0, raster.Max}
+		if k >= 0 {
+			v[3] = p[k]
+		}
+		if a >= 0 {
+			v[4] = p[a]
+		}
+		out = append(out, v[:]...)
+	}
+	return out
+}
