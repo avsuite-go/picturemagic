@@ -1,0 +1,11 @@
+<svg width="40" height="40" color="maroon">
+  <style type="text/css"><![CDATA[
+    /* The rules of the classes */
+    .a { fill: yellow; stroke: blue }
+    .b, .c { stroke-width: 3; stroke-opacity: 0.5 }
+  ]]></style>
+  <!-- A remark -->
+  <g class="a"><rect x="2" y="2" width="10" height="10"/><rect class="b" x="16" y="2" width="10" height="10"/></g>
+  <rect class="b c" x="2" y="16" width="10" height="10" style="fill:#123456;stroke-width:2"/>
+  <circle cx="25" cy="25" r="6" fill="currentColor" stroke="none" shape-rendering="crispEdges"/>
+</svg>

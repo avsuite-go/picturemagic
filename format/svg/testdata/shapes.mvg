@@ -1,0 +1,59 @@
+push graphic-context
+compliance "SVG"
+fill "black"
+fill-opacity 1
+stroke "none"
+stroke-width 1
+stroke-opacity 1
+fill-rule nonzero
+encoding "UTF-8"
+viewbox 0 0 60 50
+affine 0.5 0 0 0.5 0 0
+#    A drawing for the tests
+push graphic-context
+fill "red"
+stroke "black"
+stroke-width 2
+rectangle 5,5 35,25
+pop graphic-context
+push graphic-context
+fill "#00f8"
+roundRectangle 40,5 70,25 5,3
+pop graphic-context
+push graphic-context
+fill "lime"
+stroke "navy"
+stroke-dasharray "3,2"
+circle 90,15 90,25
+pop graphic-context
+push graphic-context
+fill-opacity "50%"
+ellipse 20,45 15,8 0,360
+pop graphic-context
+push graphic-context
+affine 0.492404 0.0868241 -0.0868241 0.492404 0 30
+fill "orange"
+opacity "0.7"
+push graphic-context
+path "M0 0 C 20 -10 40 30 60 0 A 10 10 0 0 1 60 30 z"
+pop graphic-context
+push graphic-context
+stroke "purple"
+stroke-width 4
+stroke-linecap "round"
+line 0,40 60,45
+pop graphic-context
+pop graphic-context
+push graphic-context
+fill "none"
+stroke "teal"
+stroke-linejoin "round"
+stroke-width 3
+polyline 5 70 20 60 35 75 50 62
+pop graphic-context
+push graphic-context
+fill-rule "evenodd"
+affine 1 0 0.0874887 1 0 0
+polygon 60 70 80 60 95 80 70 90
+pop graphic-context
+pop graphic-context

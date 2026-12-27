@@ -283,10 +283,11 @@ func (c *canvas) change(y, from, to int, f func(row []float32)) {
 	if c.mask != nil {
 		for i := range to - from {
 			mask := float64(c.mask[first+i])
-			if math.Abs(mask) < epsilon {
+			p, q := row[i*c.n:][:c.n], fresh[i*c.n:][:c.n]
+			if math.Abs(mask) < epsilon { // The opaque area of the mask prevents a change.
+				copy(q, p)
 				continue
 			}
-			p, q := row[i*c.n:][:c.n], fresh[i*c.n:][:c.n]
 			source, below := unit*mask, unit*float64(p[a])
 			inverse := number.Reciprocal(source + below - float64(unit*unit*mask*float64(p[a])))
 			for j := range q {

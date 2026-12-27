@@ -92,6 +92,7 @@ type Session struct {
 	escapes  bool         // Percent escapes in the arguments of all options have an effect.
 	quiet    bool         // Do not show warnings.
 	silent   bool         // The option -verbose does not show a line for each file that the program reads.
+	depth    int          // The number of files that contain the file that the program reads now.
 	ping     bool         // The user wants only the information of the images.
 	lists    [][]*Picture // The lists outside of the open parentheses.
 	settings []Settings   // The settings outside of the open braces and parentheses.

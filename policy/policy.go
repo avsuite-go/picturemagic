@@ -169,6 +169,11 @@ func (p *Policy) CheckFormat(rights Rights, name, module string) error {
 	return nil
 }
 
+// PermitsReferences tells if the rules permit that a drawing in the formats MVG and SVG reads other files.
+func (p *Policy) PermitsReferences() bool {
+	return p.allows(System, "svg", Read, func(pattern string) bool { return glob.Match("external-references", pattern) })
+}
+
 // CheckPath returns [ErrDenied] if the rules do not permit a file. The function examines the name of the user and also the real
 // name, which has no symbolic links.
 //

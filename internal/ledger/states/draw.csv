@@ -3,3 +3,10 @@ command,+floodfill,done,,
 command,-draw,partial,,The command text of the language MVG gives an error
 command,-floodfill,done,,
 command,-vignette,done,,
+format,DATA,done,,
+format,INLINE,done,,
+format,MSVG,partial,,A drawing with a text gives an error
+format,MVG,partial,,A drawing with a text gives an error
+format,RSVG,partial,,Uses the reader of MSVG and not librsvg; a drawing with a text gives an error
+format,SVG,partial,,Uses the reader of MSVG and not librsvg; a drawing with a text gives an error
+format,SVGZ,partial,,Uses the reader of MSVG and not librsvg; a drawing with a text gives an error
