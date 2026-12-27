@@ -16,7 +16,6 @@
 package command
 
 import (
-	"errors"
 	"fmt"
 	"strings"
 
@@ -114,7 +113,7 @@ func (s setting) set(c *Call) error {
 			return c.Invalid(text)
 		}
 	case color:
-		if _, err := colors.Parse(text); err != nil && !errors.Is(err, colors.ErrSpace) {
+		if _, err := colors.Parse(text); err != nil {
 			c.Warn(fmt.Errorf("unrecognized color '%s'", text))
 		}
 	default:
