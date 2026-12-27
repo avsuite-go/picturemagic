@@ -92,7 +92,35 @@ type row struct {
 //   - m: the image.
 //   - channel: the position of the channel in a pixel.
 func measure(m *raster.Image, channel int) Values {
-	rows, step := make([]row, m.Height()), len(m.Channels())
+	rows, low, high, mean := total(m, channel)
+	count := float64(m.Width()) * float64(m.Height())
+	v := Values{Depth: depthOf(m, channel), Min: float64(low), Max: float64(high)}
+	if low == high {
+		v.Mean, v.Median = mean, mean
+		return v
+	}
+	v.Mean = mean
+	v.moments(m, rows, channel, count)
+	v.distribution(m, channel, count)
+	return v
+}
+
+// MeanOf returns the mean of the samples of one channel.
+//
+// Parameters:
+//   - channel: the position of the channel in a pixel.
+func MeanOf(m *raster.Image, channel int) float64 {
+	_, _, _, mean := total(m, channel)
+	return mean
+}
+
+// total returns the sum of each row, and the range and the mean of all samples.
+//
+// Parameters:
+//   - channel: the position of the channel in a pixel.
+func total(m *raster.Image, channel int) (rows []row, low, high float32, mean float64) {
+	step := len(m.Channels())
+	rows = make([]row, m.Height())
 	parallel.Rows(m.Height(), func(from, to int) {
 		for y := from; y < to; y++ {
 			samples := m.Row(y)[channel:]
@@ -104,20 +132,15 @@ func measure(m *raster.Image, channel int) Values {
 			rows[y] = r
 		}
 	})
-	low, high, sum := rows[0].low, rows[0].high, 0.0
+	sum := 0.0
+	low, high = rows[0].low, rows[0].high
 	for _, r := range rows {
 		low, high, sum = min(low, r.low), max(high, r.high), sum+r.sum
 	}
-	count := float64(m.Width()) * float64(m.Height())
-	v := Values{Depth: depthOf(m, channel), Min: float64(low), Max: float64(high)}
 	if low == high {
-		v.Mean, v.Median = float64(low), float64(low)
-		return v
+		return rows, low, high, float64(low)
 	}
-	v.Mean = sum / count
-	v.moments(m, rows, channel, count)
-	v.distribution(m, channel, count)
-	return v
+	return rows, low, high, sum / (float64(m.Width()) * float64(m.Height()))
 }
 
 // moments calculates the values that use the differences from the mean.

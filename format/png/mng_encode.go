@@ -33,33 +33,23 @@ var excludedInAnimation = []string{"bkgd", "canv", "chrm", "date", "gama", "iccp
 
 // animationWriter writes an MNG file. It has the state between the images.
 type animationWriter struct {
-	w      io.Writer
-	err    error // The first error.
+	chunkWriter
 	images []*raster.Image
 
 	page      raster.Page
 	ticks     int  // The number of ticks in a second, or 0 for a file without times.
 	positions bool // An image is not at the position 0, thus the file has the chunks DEFI.
 	frames    bool // The file has the chunks FRAM.
+	jpeg      bool // The images are JNG images.
 
 	delay               int
 	framing, oldFraming int
 	x, y                int
 }
 
-// chunk writes a chunk, if there was no error before.
-func (a *animationWriter) chunk(name string, parts ...[]byte) {
-	if a.err == nil {
-		a.err = writeChunk(a.w, name, parts...)
-	}
-}
-
 // encodeAnimation writes an MNG file. It is the function [format.Format.Encode].
 func encodeAnimation(w io.Writer, images []*raster.Image, o *format.EncodeOptions) error {
-	if o.Compression == raster.CompressionJPEG {
-		return fmt.Errorf("images with JPEG compression: %w", format.ErrUnsupported)
-	}
-	a := animationWriter{w: w, images: images, framing: framingKeep, oldFraming: framingKeep}
+	a := animationWriter{chunkWriter: chunkWriter{w: w}, images: images, jpeg: o.Compression == raster.CompressionJPEG, framing: framingKeep, oldFraming: framingKeep}
 	transparency, last := a.examine()
 	_, a.err = io.WriteString(w, animationSignature)
 	a.header(transparency)
@@ -73,7 +63,13 @@ func encodeAnimation(w io.Writer, images []*raster.Image, o *format.EncodeOption
 		a.chunk("TERM", []byte{3, 0}, put32(a.time(last, images[0]), uint32(n)))
 	}
 	sameResolution := a.sharedChunks()
+	sameColors := equalChromaticities(images)
 	files := compressAll(len(images), func(w io.Writer, i int) error {
+		if a.jpeg {
+			j := jngWriter{chunkWriter: chunkWriter{w: w}, m: images[i], o: o, inside: true}
+			j.sameResolution, j.sameColors = sameResolution, sameColors
+			return j.write()
+		}
 		return writeImage(w, images[i], a.settings(images[i], o, sameResolution))
 	})
 	for i, m := range images {
@@ -194,6 +190,9 @@ func (a *animationWriter) header(transparency bool) {
 	if transparency {
 		simplicity |= simplicityTransparency
 	}
+	if a.jpeg {
+		simplicity |= simplicityJPEG
+	}
 	// The three zeros are the number of layers, the number of frames, and the time. They are not known.
 	a.chunk("MHDR", put32(uint32(a.page.Width), uint32(a.page.Height), uint32(a.ticks), 0, 0, 0, simplicity))
 }
@@ -207,6 +206,16 @@ func equal[V comparable](images []*raster.Image, value func(*raster.Image) V) bo
 	return len(images) > 1 && !slices.ContainsFunc(images[1:], func(m *raster.Image) bool { return value(m) != first })
 }
 
+// equalChromaticities tells if the positions of the colors are the same in all images.
+func equalChromaticities(images []*raster.Image) bool {
+	return equal(images, func(m *raster.Image) raster.Primaries {
+		if p := chromaticities(m); p != nil {
+			return *p
+		}
+		return raster.Primaries{}
+	})
+}
+
 // sharedChunks writes the chunks that apply to all images. The result tells if the images have the same resolution.
 func (a *animationWriter) sharedChunks() bool {
 	images, m := a.images, a.images[0]
@@ -216,12 +225,7 @@ func (a *animationWriter) sharedChunks() bool {
 		if m.Gamma != 0 && equal(images, func(m *raster.Image) float64 { return m.Gamma }) {
 			a.chunk("gAMA", put32(fixed(m.Gamma)))
 		}
-		if p := chromaticities(m); p != nil && equal(images, func(m *raster.Image) raster.Primaries {
-			if p := chromaticities(m); p != nil {
-				return *p
-			}
-			return raster.Primaries{}
-		}) {
+		if p := chromaticities(m); p != nil && equalChromaticities(images) {
 			a.chunk("cHRM", pointsData(p))
 		}
 	}
@@ -287,9 +291,9 @@ func (a *animationWriter) before(m *raster.Image) {
 	a.oldFraming = a.framing
 }
 
-// after tells the reader to clear the area of an image, if this is necessary.
+// after tells the reader to clear the area of an image, if this is necessary. As in ImageMagick, this is not for JNG images.
 func (a *animationWriter) after(m *raster.Image) {
-	if !a.frames || m.Animation.Dispose != raster.DisposeBackground {
+	if a.jpeg || !a.frames || m.Animation.Dispose != raster.DisposeBackground {
 		return
 	}
 	a.framing = framingClearImage

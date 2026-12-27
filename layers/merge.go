@@ -19,6 +19,7 @@ import (
 	"slices"
 
 	"github.com/avsuite-go/picturemagic/composite"
+	"github.com/avsuite-go/picturemagic/geometry"
 	"github.com/avsuite-go/picturemagic/raster"
 	"github.com/avsuite-go/picturemagic/transform"
 )
@@ -33,10 +34,11 @@ const (
 	WidePage                // The page of the first image, but larger if an image is outside of it at the right or below.
 )
 
-// Layer is an image for [Merge], with the method that puts it on the images below it.
+// Layer is an image in a list.
 type Layer struct {
 	*raster.Image
-	Method composite.Method
+	Method  composite.Method // The method that puts the image on the images below it in [Merge].
+	Gravity geometry.Gravity // The position of a small image in [Append] and [Smush].
 }
 
 // Merge puts all images on a canvas with the background color of the first image. The page of an image gives its position.

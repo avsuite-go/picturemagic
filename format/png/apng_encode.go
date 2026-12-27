@@ -44,7 +44,7 @@ func encodeFrames(w io.Writer, images []*raster.Image, o *format.EncodeOptions) 
 	if _, err := io.WriteString(w, signature); err != nil {
 		return err
 	}
-	e := encoder{w: w, m: list[0], settings: &s, plan: p}
+	e := encoder{chunkWriter: chunkWriter{w: w}, m: list[0], settings: &s, plan: p}
 	e.metadata()
 	e.chunk("acTL", put32(uint32(len(list)), uint32(max(0, min(images[0].Animation.Iterations, math.MaxInt32)))))
 	areas := make([]box, len(list))

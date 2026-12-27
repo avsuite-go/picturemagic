@@ -314,6 +314,23 @@ func Clamp(m *raster.Image, channels raster.Selection) *raster.Image {
 	return m
 }
 
+// Perceptible replaces the samples that are almost 0. A positive sample becomes the limit, and a negative one becomes the negative limit.
+//
+// Parameters:
+//   - m: the image. It does not change.
+//   - limit: the smallest distance from 0.
+//   - channels: the channels that change.
+func Perceptible(m *raster.Image, limit float64, channels raster.Selection) *raster.Image {
+	m = m.Clone()
+	change(m, channels, func(v float64) float64 {
+		if math.Abs(v) >= limit {
+			return v
+		}
+		return math.Copysign(limit, v)
+	})
+	return m
+}
+
 // BlackThreshold makes the samples of dark pixels black. The function compares the brightness of the pixel with a limit for each
 // channel. If the selection is not the usual one, it compares the sample itself.
 //

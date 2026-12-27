@@ -11,4 +11,4 @@
 
 package all
 
-import _ "github.com/avsuite-go/picturemagic/format/png" // PNG, PNG00, PNG8, PNG24, PNG32, PNG48, PNG64.
+import _ "github.com/avsuite-go/picturemagic/format/png" // PNG, PNG00, PNG8, PNG24, PNG32, PNG48, PNG64, JNG, MNG, APNG.

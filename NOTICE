@@ -31,9 +31,39 @@ CONSEQUENTIAL DAMAGES OF ANY KIND, OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS
 THE POSSIBILITY OF DAMAGE, AND ON ANY THEORY OF LIABILITY, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS
 SOFTWARE.
 
+The package `format/tiff/internal/lerc` is a port of the library LERC 4.0.0 of Esri. The Apache License 2.0 applies to it. The license is
+in the file LICENSE of the package. This is the notice of the library:
+
+LERC
+Copyright 2015-2022 Esri
+
+This software embodiment is an implementation of
+
+United States Patent 9,002,126, Limited Error Raster Compression (LERC).
+Assignee: Esri.
+Assignors/Inventors: Maurer, Thomas (Redlands, CA); Gao, Peng (Redlands, CA); Becker, Peter (Redlands, CA).
+
+The right to practice this patent is hereby granted under the Apache V2.0 License Agreement,
+Clause 3 - Grant of Patent License.
+
+The license is available at
+http://github.com/Esri/lerc/
+
+For additional information, contact:
+
+Environmental Systems Research Institute, Inc.
+Attn: Contracts and Legal Department
+380 New York Street
+Redlands, CA 92373
+E-mail: contracts@esri.com
+
 PictureMagic also uses these Go modules, which have their own licences:
 
-- github.com/avsuite-go/imagelibs/jpeg (IJG and BSD 3-Clause)
+- github.com/avsuite-go/imagelibs/jpeg (IJG and BSD 3-Clause). This software is based in part on the work of the Independent JPEG
+  Group.
+- github.com/avsuite-go/imagelibs/webp (BSD 3-Clause)
+- github.com/kolesa-team/go-webp (MIT)
+- golang.org/x/sys (BSD 3-Clause)
 - github.com/klauspost/compress (BSD 3-Clause, Apache 2.0 and MIT)
 - github.com/ulikunitz/xz (BSD 3-Clause)
 

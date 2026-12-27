@@ -90,7 +90,8 @@ type encoder struct {
 var methods = map[raster.Compression]codec.Method{
 	raster.CompressionFax: codec.Fax3, raster.CompressionGroup4: codec.Fax4, raster.CompressionLZW: codec.LZW,
 	raster.CompressionRLE: codec.PackBits, raster.CompressionZip: codec.Deflate, raster.CompressionLZMA: codec.LZMA,
-	raster.CompressionZstd: codec.Zstd,
+	raster.CompressionZstd: codec.Zstd, raster.CompressionJPEG: codec.JPEG, raster.CompressionWebP: codec.WebP,
+	raster.CompressionLERC: codec.LERC,
 }
 
 // prepare selects how the file stores an image. It can also convert the image.
@@ -111,7 +112,7 @@ func (e *encoder) prepare(m *raster.Image) error {
 		compression = m.Compression
 	}
 	switch compression {
-	case raster.CompressionJPEG, raster.CompressionLERC, raster.CompressionWebP, raster.CompressionJBIG1:
+	case raster.CompressionJBIG1:
 		return fmt.Errorf("the compression %v: %w", compression, format.ErrUnsupported)
 	}
 	e.method = codec.None
@@ -126,6 +127,13 @@ func (e *encoder) prepare(m *raster.Image) error {
 			}
 		}
 		e.bits = 1
+	}
+	if e.method == codec.JPEG {
+		if e.bits = 8; m.Has(raster.Index) {
+			if e.image, err = m.Direct(false, false); err != nil {
+				return err
+			}
+		}
 	}
 	e.selectFormat()
 	if err := e.selectColors(kind); err != nil {
@@ -299,6 +307,9 @@ func (e *encoder) selectBlocks() error {
 			rows = max(1, smallStripSize/row)
 		}
 	}
+	if e.method == codec.JPEG && rows < height {
+		rows = (rows + 7) / 8 * 8 // A strip must have complete blocks of JPEG.
+	}
 	e.blockHeight, e.rowsPerStrip = min(rows, height), rows
 	return nil
 }
@@ -343,6 +354,18 @@ func (e *encoder) write(index, count int) error {
 	n := blocks * (e.samples() / e.blockSamples())
 	packed, failures := make([][]byte, n), make([]error, n)
 	block := e.block()
+	switch e.method {
+	case codec.JPEG:
+		tables, err := block.JPEGTables()
+		if err != nil {
+			return err
+		}
+		if tables != nil {
+			d.Set(tagJPEGTables, ifd.Undefined, len(tables), tables)
+		}
+	case codec.LERC:
+		e.file.SetIntegers(d, tagLercParameters, ifd.Long, codec.LERCVersion, uint64(block.LERC.Extra))
+	}
 	pack := e.packer()
 	parallel.Tasks(n, func(i int) {
 		plane, position := i/blocks, i%blocks
@@ -409,6 +432,9 @@ func (e *encoder) setPixelTags(d *ifd.Directory) {
 		short(tagInkSet, 1)
 	case photoYCbCr:
 		short(tagYCbCrSubsampling, 1, 1)
+		if e.method == codec.JPEG {
+			e.file.SetRationals(d, tagReferenceBlack, 0, 255, 128, 255, 128, 255)
+		}
 	case photoIndex:
 		short(tagColorMap, e.colorMap()...)
 	}
@@ -476,13 +502,34 @@ func (e *encoder) block() *codec.Block {
 	if e.Quality > 0 {
 		level = min(e.Quality/10, 9)
 	}
-	if e.method == codec.Zstd {
+	quality := 75
+	if e.Quality > 0 {
+		quality = min(e.Quality, 100)
+	}
+	switch {
+	case e.method == codec.WebP:
+		level = quality
+	case e.method == codec.Zstd && e.Quality > 0:
+		level = max(1, min(22*e.Quality/100, 22))
+	case e.method == codec.Zstd:
 		level = 9
-		if e.Quality > 0 {
-			level = max(1, min(22*e.Quality/100, 22))
+	}
+	const quantTables, huffmanTables = 1, 2
+	common := quantTables | huffmanTables
+	if text, found := e.Defines.Get("tiff:jpeg-tables-mode"); found {
+		if v, err := strconv.Atoi(text); err == nil && v >= 0 && v <= 3 {
+			common = v
 		}
 	}
 	return &codec.Block{
+		JPEG: codec.JPEGOptions{
+			YCbCr: e.photometric == photoYCbCr, Quality: quality,
+			CommonQuantTables: common&quantTables != 0, CommonHuffmanTables: common&huffmanTables != 0,
+		},
+		LERC: codec.LERCOptions{
+			Alpha:  !e.separate && e.image.Has(raster.Alpha) && e.extra == extraUnassociated,
+			Signed: e.format == formatSigned,
+		},
 		Method: e.method, Predictor: e.predictor, Level: level,
 		Width: e.blockWidth, Samples: e.blockSamples(), Bits: e.bits, Float: e.format == formatFloat, RowBytes: e.rowBytes(),
 		BigEndian: e.bigEndian, Reversed: e.reversed, FillToByte: true,

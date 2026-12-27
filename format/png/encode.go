@@ -68,7 +68,7 @@ func writeImage(w io.Writer, m *raster.Image, s *settings) error {
 	if err != nil {
 		return err
 	}
-	e := encoder{w: w, m: m, settings: s, plan: p}
+	e := encoder{chunkWriter: chunkWriter{w: w}, m: m, settings: s, plan: p}
 	e.metadata()
 	if e.err != nil {
 		return e.err

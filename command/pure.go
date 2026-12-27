@@ -57,7 +57,7 @@ var pure = map[string]setting{
 	"interline-spacing": {check: numbers}, "interpolate": {check: "interpolate", plus: "undefined"},
 	"interword-spacing": {check: numbers}, "kerning": {check: numbers}, "label": {}, "log": {},
 	"loop": {check: numbers, plus: "0"}, "lowlight-color": {store: "compare:lowlight-color"}, "mattecolor": {check: color},
-	"metric": {check: "metric"}, "moments": {check: toggle, store: "identify:moments"}, "monitor": {check: toggle},
+	"moments": {check: toggle, store: "identify:moments"}, "monitor": {check: toggle},
 	"monochrome": {check: toggle}, "orient": {check: "orientation"}, "pointsize": {check: numbers},
 	"precision": {check: numbers}, "quality": {check: numbers}, "quantize": {check: "colorspace"},
 	"red-primary": {check: numbers, plus: "0.0"}, "regard-warnings": {check: toggle}, "render": {check: toggle},
