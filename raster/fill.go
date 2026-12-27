@@ -49,6 +49,25 @@ func (m *Image) Direct(alpha, color bool) (*Image, error) {
 	return m.Arrange(space)
 }
 
+// Blended returns an image with an alpha channel that has the mode [AlphaBlend], and without a palette. If the image has no such alpha
+// channel, all pixels of the result are opaque.
+//
+// If no change is necessary, the result is the image itself.
+func (m *Image) Blended() (*Image, error) {
+	result, err := m.Direct(true, false)
+	if err != nil || m.AlphaMode == AlphaBlend || !m.Has(Alpha) {
+		return result, err
+	}
+	if result == m {
+		result = m.Clone()
+	}
+	result.AlphaMode = AlphaBlend
+	for i := result.Offset(Alpha); i < len(result.Pix); i += len(result.channels) {
+		result.Pix[i] = Max
+	}
+	return result, nil
+}
+
 // Arrange returns an image with the same samples but with other channels. It does not convert the samples to the new color space.
 //
 // A gray image gives equal samples to the three color channels. If the gray image is the result, it gets the samples of red. A

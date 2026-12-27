@@ -22,7 +22,6 @@ import (
 
 	"github.com/avsuite-go/picturemagic/command"
 	"github.com/avsuite-go/picturemagic/composite"
-	"github.com/avsuite-go/picturemagic/format"
 	"github.com/avsuite-go/picturemagic/geometry"
 	"github.com/avsuite-go/picturemagic/layers"
 	"github.com/avsuite-go/picturemagic/raster"
@@ -31,16 +30,6 @@ import (
 
 // errSequence is the error for an option that needs more images.
 var errSequence = errors.New("image sequence is required")
-
-// layerMethods has the methods of the option -layers. The keys are the names from ImageMagick.
-var layerMethods = map[string]func(*command.Call, []*command.Picture) ([]*command.Picture, error){
-	"Coalesce":   sequence(layers.Coalesce),
-	"Composite":  composeLayers,
-	"Flatten":    merge(layers.FirstPage),
-	"Merge":      merge(layers.AllLayers),
-	"Mosaic":     merge(layers.WidePage),
-	"TrimBounds": trimBounds,
-}
 
 // init registers the options that put images on other images.
 func init() {
@@ -52,17 +41,6 @@ func init() {
 	command.Register("smush", command.Handler{List: smush})
 	register("border", border)
 	register("frame", frame)
-	command.Register("layers", command.Handler{List: func(c *command.Call, pictures []*command.Picture) ([]*command.Picture, error) {
-		name, known := command.MatchName("layers", c.Arg())
-		if !known {
-			return nil, c.Invalid(c.Arg())
-		}
-		method := layerMethods[name]
-		if method == nil {
-			return nil, fmt.Errorf("-layers %s: %w", name, format.ErrUnsupported)
-		}
-		return method(c, pictures)
-	}})
 }
 
 // composeMethod returns the method for the name of a setting. The usual method is [composite.Over].
@@ -287,7 +265,7 @@ func layerList(c *command.Call, pictures []*command.Picture) []layers.Layer {
 //
 // Parameters:
 //   - bounds: the size of the canvas.
-func merge(bounds layers.Bounds) func(*command.Call, []*command.Picture) ([]*command.Picture, error) {
+func merge(bounds layers.Bounds) listFunc {
 	return func(c *command.Call, pictures []*command.Picture) ([]*command.Picture, error) {
 		m, err := layers.Merge(layerList(c, pictures), bounds, composition(c, pictures[0]))
 		if err != nil {

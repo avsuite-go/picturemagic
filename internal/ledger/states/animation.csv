@@ -1,0 +1,12 @@
+kind,name,state,tolerance,note
+command,-layers,done,,
+layers,CompareAny,done,,
+layers,CompareClear,done,,
+layers,CompareOverlay,done,,
+layers,Dispose,done,,The option -channel has no effect
+layers,Optimize,done,,
+layers,OptimizeFrame,done,,
+layers,OptimizePlus,done,,
+layers,OptimizeTransparency,done,,
+layers,RemoveDups,done,,
+layers,RemoveZero,done,,
