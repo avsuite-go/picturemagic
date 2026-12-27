@@ -34,6 +34,7 @@ The program does the options in their order. Read the images before you change t
 
 // init registers the options that show information about the program.
 func init() {
+	Register("noop", Handler{Run: func(*Call) error { return nil }})
 	Register("version", Handler{Run: func(c *Call) error {
 		_, err := fmt.Fprintln(c.Stdout, "Version:", Version)
 		return err

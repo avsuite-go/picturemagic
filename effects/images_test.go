@@ -12,6 +12,7 @@
 package effects
 
 import (
+	"errors"
 	"fmt"
 	"testing"
 
@@ -79,6 +80,67 @@ func TestMorph(t *testing.T) {
 				}
 			}
 		}
+	}
+}
+
+// TestGuidedFilter compares the guided filter with the C program.
+func TestGuidedFilter(t *testing.T) {
+	program := reftest.Find(t)
+	list := reftest.Kinds(t, 21, 17)
+	list["ink"] = reftest.Noise(t, 21, 17, raster.CMYK, raster.Alpha)
+	list["none"] = nil
+	modes := map[string]GuideMode{"": GuideAuto, "channel": GuideChannel, "gray": GuideGray, "color": GuideColor}
+	for kind, m := range list {
+		if m == nil {
+			continue
+		}
+		for guideKind, guide := range list {
+			for name, mode := range modes {
+				for i, o := range []GuidedOptions{
+					{Radius: 1, Epsilon: 0.01, Subsampling: 1}, {Radius: 6, Epsilon: 0.1, Subsampling: 3}, {Radius: 100, Epsilon: 1e-20, Subsampling: 50},
+				} {
+					channels, selection := "default", raster.Selection(0)
+					if i == 1 {
+						channels, selection = "GA", raster.Select(raster.Green, raster.Alpha)
+					}
+					t.Run(fmt.Sprint(kind, "/", guideKind, name, i), func(t *testing.T) {
+						t.Parallel()
+						args := []string{"-channel", channels}
+						if name != "" {
+							args = append(args, "-define", "guided-filter:mode="+name)
+						}
+						if guide != nil {
+							args = append(args, "-define", "guided-filter:guide="+reftest.File(t, guide))
+						}
+						args = append(args, "-guided-filter", fmt.Sprintf("%gx%g+%d", o.Radius, o.Epsilon, o.Subsampling))
+						o.Guide, o.Mode = guide, mode
+						got, err := GuidedFilter(m, selection, o)
+						if err != nil {
+							t.Fatal(err)
+						}
+						reftest.Same(t, []*raster.Image{got}, program.Apply(t, m, args...), 1e-6)
+					})
+				}
+			}
+		}
+	}
+	if _, err := GuidedFilter(list["gray"], 0, GuidedOptions{Guide: reftest.Noise(t, 2, 2, raster.GRAY)}); !errors.Is(err, ErrGuide) {
+		t.Errorf("the error is %v", err)
+	}
+}
+
+// BenchmarkGuidedFilter measures the modes.
+func BenchmarkGuidedFilter(b *testing.B) {
+	m := reftest.Noise(b, 1920, 1080, raster.SRGB)
+	for name, o := range map[string]GuidedOptions{
+		"channel": {}, "gray": {Mode: GuideGray}, "color": {Mode: GuideColor}, "color subsampling 4": {Mode: GuideColor, Subsampling: 4},
+	} {
+		o.Radius, o.Epsilon = 8, 0.01
+		b.Run(name, func(b *testing.B) {
+			for b.Loop() {
+				_, _ = GuidedFilter(m, 0, o)
+			}
+		})
 	}
 }
 

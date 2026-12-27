@@ -19,6 +19,7 @@
 | `Despeckle` | `-despeckle` | Spots become darker or brighter in small steps, along four lines. |
 | `WaveletDenoise` | `-wavelet-denoise` | The small details become weaker. |
 | `AdaptiveBlur`, `AdaptiveSharpen` | `-adaptive-blur`, `-adaptive-sharpen` | The brightness of the edges gives the size of the area. |
+| `GuidedFilter` | `-guided-filter` | The image becomes smooth, but keeps the edges of a different image. |
 | `Magnify` | `-magnify` | Each pixel becomes 4 or 9 pixels. The shapes of the lines stay the same. |
 | `Morph` | `-morph` | The size and the colors change in steps from one image to the next. |
 
@@ -62,6 +63,7 @@ These are the times for an image with 1920 × 1080 pixels on 4 processors.
 | `LocalContrast` with radius 10 | 210 |
 | `Charcoal` | 240 |
 | `Magnify` of 960 × 540 pixels | 16 to 76 |
+| `GuidedFilter`, for each radius | 150 to 380 |
 | `AdaptiveBlur` with sigma 1 | 280 |
 | `Vignette` with sigma 10 | 285 |
 | `BilateralBlur` with 7 × 7 pixels | 270 |

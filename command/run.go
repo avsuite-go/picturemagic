@@ -203,16 +203,15 @@ func (s *Session) Run(args []string) error {
 		return fmt.Errorf("missing output filename")
 	}
 	last := len(args) - 1
-	exit, err := s.options(args[:last])
+	exit, err := s.options(args)
 	if err != nil || exit {
 		return err
 	}
 	output := args[last]
+	if err := s.balanced("end of cli"); err != nil {
+		return err
+	}
 	switch {
-	case len(s.lists) > 0:
-		return fmt.Errorf("unbalanced parenthesis '(end of cli)'")
-	case len(s.settings) > 0:
-		return fmt.Errorf("unbalanced braces '(end of cli)'")
 	case strings.EqualFold(output, "-exit"):
 		return nil
 	case isOption(output) || output == " ":
@@ -221,12 +220,12 @@ func (s *Session) Run(args []string) error {
 	return s.Do("-write", output)
 }
 
-// options does options and reads files. The first result tells if there was an option -exit.
+// options does options and reads files. The first result tells if there was an option that ends the command line: -exit or -script.
 //
 // Parameters:
-//   - args: the arguments without the name of the output file.
+//   - args: the arguments. The last one is the output file. The function uses it only as the name of a script.
 func (s *Session) options(args []string) (exit bool, err error) {
-	for len(args) > 0 {
+	for len(args) > 1 {
 		name := args[0]
 		args = args[1:]
 		o := FindOption(name)
@@ -239,7 +238,9 @@ func (s *Session) options(args []string) (exit bool, err error) {
 				return false, err
 			}
 			continue
-		case len(args) < o.Args:
+		case strings.EqualFold(name, "-script"):
+			return true, s.Script(args[0])
+		case len(args)-1 < o.Args:
 			return false, fatal("missing required argument", name)
 		case strings.EqualFold(name, "-exit"):
 			return true, nil
