@@ -31,7 +31,7 @@ type Reader struct {
 }
 
 // Space goes to the next character that is not a space.
-func (t *Reader) Space() { t.Rest = strings.TrimLeft(t.Rest, Spaces) }
+func (t *Reader) Space() { t.Rest = t.Rest[number.Spaces(t.Rest):] }
 
 // Comma goes to the next character that is not a space. If it is a comma, the function goes after it.
 func (t *Reader) Comma() {
@@ -130,6 +130,11 @@ func isLetter(c byte) bool { return c|0x20 >= 'a' && c|0x20 <= 'z' }
 // numberLength returns the length of the number at the start of a text, with a percent sign after it. The result is 0 if there is no
 // number.
 func numberLength(text string) int {
+	switch c := text[0]; { // This check is much faster than the parser for a number.
+	case c >= '0' && c <= '9', c == '+', c == '-', c == '.', c|0x20 == 'i', c|0x20 == 'n':
+	default:
+		return 0
+	}
 	_, n := number.Parse(text)
 	if n == 0 || n == len(text) {
 		return n

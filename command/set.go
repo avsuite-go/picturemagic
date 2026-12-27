@@ -283,6 +283,12 @@ func (s *Session) identify(w io.Writer, p *Picture, index, length int) error {
 		}
 		return err
 	}
+	r := &report{facts: facts{s, p, length}}
+	if l, found := r.locate(r.identifyOption); found {
+		r.locations(l)
+		_, err := io.WriteString(w, r.String())
+		return err
+	}
 	if s.Verbose() {
 		return s.inform(w, p, length)
 	}

@@ -11,3 +11,9 @@ format,TILE,done,,
 format,HISTOGRAM,done,,
 format,SPARSE-COLOR,done,,
 format,TXT,done,"A file that ends before the last pixel gives an error, and not a part of the image",
+command,+features,done,,
+command,+moments,done,,
+command,-features,done,,
+command,-moments,done,,
+format,JSON,partial,,Without clipping paths
+format,YAML,partial,,Without clipping paths

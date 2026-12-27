@@ -272,7 +272,7 @@ func (s *Session) replace(images []*Picture, f *format.Format, path string, old 
 	file.Close()
 	temporary := file.Name()
 	defer os.Remove(temporary) // If all is correct, this file is not there at the end.
-	if err := createFile(temporary, func(w io.Writer) error { return s.encode(w, images, f) }); err != nil {
+	if err := createFile(temporary, func(w io.Writer) error { return s.encode(w, images, len(images), f) }); err != nil {
 		return fmt.Errorf("'%s': %w", path, err)
 	}
 	if err := os.Chmod(temporary, old.Mode().Perm()); err != nil {

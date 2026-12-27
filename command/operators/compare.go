@@ -141,7 +141,11 @@ func comparison(c *command.Call, p *command.Picture) compare.Options {
 			*target = *v
 		}
 	}
-	return compare.Options{Extend: isTrue(extend), Window: &window, Normalize: isTrue(normalize), Spaces: c.HashSpaces(p)}
+	o := compare.Options{Extend: isTrue(extend), Window: &window, Normalize: isTrue(normalize)}
+	if text, found := c.Setting(p, "phash:colorspaces"); found {
+		o.Spaces = command.HashSpaces(text)
+	}
+	return o
 }
 
 // side returns an image with its settings for the package compare.
