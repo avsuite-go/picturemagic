@@ -33,6 +33,8 @@ type Tool struct {
 	Usage string // The help, without the information that is the same for all tools.
 	// Run does the arguments after the name of the tool.
 	Run func(s *Session, args []string) error
+	// ErrorCode is the exit code for all errors. The value 0 selects the usual codes.
+	ErrorCode int
 }
 
 // tools has the tools by their names.
@@ -50,7 +52,7 @@ func FindTool(name string) *Tool { return tools[strings.ToLower(name)] }
 
 // init registers the tools of this package, and the names of the tools that the port does not have yet.
 func init() {
-	for _, name := range []string{"animate", "compare", "composite", "conjure", "display", "import", "montage", "stream"} {
+	for _, name := range []string{"animate", "composite", "conjure", "display", "import", "montage", "stream"} {
 		if tools[name] == nil {
 			RegisterTool(name, &Tool{Run: func(*Session, []string) error { return fmt.Errorf("the tool %s: %w", name, format.ErrUnsupported) }})
 		}

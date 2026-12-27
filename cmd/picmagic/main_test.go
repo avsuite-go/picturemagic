@@ -575,6 +575,9 @@ func TestLedger(t *testing.T) {
 			t.Errorf("the option %s is not known", e.Name)
 			continue
 		}
+		if o.Flags&command.Other != 0 {
+			continue // Only a tool has the option.
+		}
 		if o.Supported() != slices.Contains(ported, e.State) {
 			t.Errorf("%s: the state is %q, but the program has the option: %v", e.Name, e.State, o.Supported())
 		}
