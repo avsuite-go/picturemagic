@@ -16,6 +16,7 @@
 //	picmagic -version
 //	picmagic identify FILE…
 //	picmagic mogrify OPTION… FILE…
+//	picmagic compare OPTION… FILE FILE OUTPUT
 //
 // The program does the options in the order of the command line. The last argument is the file to write. See the package command for
 // the rules.
@@ -38,7 +39,7 @@ import (
 func main() { os.Exit(run(os.Args[1:], os.Stdin, os.Stdout, os.Stderr)) }
 
 // run does the work of the program and returns its exit code. The code is the same as that of ImageMagick: 1 for an error in an
-// operation, and 11 for an error in the arguments.
+// operation, and 11 for an error in the arguments. A tool can have different codes.
 //
 // Parameters:
 //   - args: the arguments after the name of the program.
@@ -49,8 +50,12 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	if err == nil {
 		return 0
 	}
-	if !errors.Is(err, command.ErrFailed) {
+	exit, special := errors.AsType[command.ExitError](err)
+	if !errors.Is(err, command.ErrFailed) && !(special && exit.Err == nil) {
 		fmt.Fprintf(stderr, "%s: %v\n", command.Name, err)
+	}
+	if special {
+		return exit.Code
 	}
 	if _, fatal := errors.AsType[command.FatalError](err); fatal {
 		return 11
@@ -60,7 +65,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 
 // start does the arguments that show information about the program, the arguments for a tool such as "identify", or a full command
 // line.
-func start(s *command.Session, args []string) error {
+func start(s *command.Session, args []string) (err error) {
 	rules, err := policy.Load()
 	if err != nil {
 		return err
@@ -71,6 +76,11 @@ func start(s *command.Session, args []string) error {
 		if t := command.FindTool(args[0]); t != nil {
 			args, usage = args[1:], t.Usage
 			run = func(args []string) error { return t.Run(s, args) }
+			defer func() {
+				if _, special := errors.AsType[command.ExitError](err); err != nil && !special && t.ErrorCode != 0 {
+					err = command.ExitError{Err: err, Code: t.ErrorCode}
+				}
+			}()
 		}
 	}
 	first, tool := "", usage != command.Usage
