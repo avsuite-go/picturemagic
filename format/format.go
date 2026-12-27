@@ -57,6 +57,8 @@ type Format struct {
 	PrefixOnly bool
 	// Single tells that a file can have only one image. The command line then writes each image to its own file.
 	Single bool
+	// SizeInFirst tells that the first image of a file knows the size of the file. In the other formats, it is the last image.
+	SizeInFirst bool
 	// HostOrder tells that the images have the byte order of the processor, because the format does not select one. The port always
 	// uses little endian, and then the results do not depend on the computer.
 	HostOrder bool

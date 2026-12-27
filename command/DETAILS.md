@@ -66,7 +66,7 @@ arguments after the name of the script have no effect. If the name of the progra
 ## Measurement of a command line
 
 `-bench N` does the command line N times with one processor, then with two processors, and so on. `-concurrent` does the command lines at
-the same time. After the time of `-duration`, no command line starts. These options are in `cmd/picmagic/benchmark.go`.
+the same time. After the time of `-duration`, no command line starts. These options are in `benchmark.go`.
 
 ## Security rules and limits
 

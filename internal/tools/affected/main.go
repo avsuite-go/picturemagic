@@ -33,6 +33,9 @@ import (
 // everything has the files and directories that all packages use.
 var everything = []string{"go.mod", "go.sum", "go.work", "go.work.sum", ".github/", "scripts/"}
 
+// manifests has the files that all packages of a module use.
+var manifests = []string{"go.mod", "go.sum"}
+
 // listed is the part of the output of "go list" that the program uses.
 type listed struct {
 	ImportPath                         string
@@ -75,9 +78,14 @@ func changed(base string) ([]string, error) {
 	return strings.Fields(string(output)), nil
 }
 
-// list returns all packages of the module.
+// list returns all packages of the modules in the workspace.
 func list() ([]listed, error) {
-	output, err := exec.Command("go", "list", "-json=ImportPath,Dir,Imports,TestImports,XTestImports", "./...").Output()
+	modules, err := exec.Command("go", "list", "-m", "-f", "{{.Dir}}/...").Output()
+	if err != nil {
+		return nil, fmt.Errorf("go list -m: %w", err)
+	}
+	args := append([]string{"list", "-json=ImportPath,Dir,Imports,TestImports,XTestImports"}, strings.Fields(string(modules))...)
+	output, err := exec.Command("go", args...).Output()
 	if err != nil {
 		return nil, fmt.Errorf("go list: %w", err)
 	}
@@ -129,6 +137,14 @@ func affected(packages []listed, root string, files []string) []string {
 				found[p.ImportPath] = true
 			}
 			break
+		}
+		if dir, name := filepath.Split(filepath.Join(root, file)); slices.Contains(manifests, name) {
+			for _, p := range packages {
+				if strings.HasPrefix(p.Dir+"/", dir) {
+					add(p.ImportPath)
+				}
+			}
+			continue
 		}
 		// A file without a package in its directory, such as test data, is a part of the nearest package above it.
 		for dir := filepath.Dir(filepath.Join(root, file)); len(dir) >= len(root); dir = filepath.Dir(dir) {

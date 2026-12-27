@@ -95,6 +95,10 @@ func (p Program) With(environment ...string) Program {
 	return p
 }
 
+// clearMemory is the environment variable that makes the C library fill new memory with zeros. Some images of the C program have
+// pixels without a value, such as those of "-subimage" outside the search area. Without the variable, these pixels are random.
+const clearMemory = "MALLOC_PERTURB_=255"
+
 // Find returns the C program, or skips the test.
 func Find(t testing.TB) Program {
 	t.Helper()
@@ -102,7 +106,7 @@ func Find(t testing.TB) Program {
 	if path == "" {
 		t.Skip(Variable + " is not set")
 	}
-	p := Program{path: path}
+	p := Program{path: path}.With(clearMemory)
 	p.requireVersion(t)
 	return p
 }

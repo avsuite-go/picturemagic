@@ -11,7 +11,7 @@
 
 // Changed: ported to Go from MagickCommandGenesis of MagickWand/mogrify.c in ImageMagick 7.1.2-39.
 
-package main
+package command
 
 import (
 	"fmt"
@@ -19,7 +19,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/avsuite-go/picturemagic/command"
 	"github.com/avsuite-go/picturemagic/internal/number"
 )
 
@@ -40,7 +39,7 @@ func findBenchmark(args []string) benchmark {
 		switch strings.ToLower(args[i]) {
 		case "-bench":
 			i++
-			b.iterations = max(command.ParseInteger(args[i]), 0)
+			b.iterations = max(ParseInteger(args[i]), 0)
 		case "-concurrent":
 			b.concurrent = true
 		case "-duration":
@@ -57,7 +56,7 @@ func findBenchmark(args []string) benchmark {
 // Parameters:
 //   - s: a session with the security rules. The other sessions use the same rules and limits.
 //   - work: does the command line in a new session.
-func (b benchmark) run(s *command.Session, work func(*command.Session) error) error {
+func (b benchmark) run(s *Session, work func(*Session) error) error {
 	threads := runtime.GOMAXPROCS(0)
 	defer runtime.GOMAXPROCS(threads)
 	var serial float64
@@ -87,12 +86,12 @@ func (b benchmark) run(s *command.Session, work func(*command.Session) error) er
 //   - s: the session with the rules, the limits and the streams.
 //   - begin: the start of the measurement.
 //   - work: does the command line in a new session.
-func (b benchmark) repeat(s *command.Session, begin time.Time, work func(*command.Session) error) error {
+func (b benchmark) repeat(s *Session, begin time.Time, work func(*Session) error) error {
 	once := func() error {
 		if b.limit > 0 && time.Since(begin) > b.limit {
 			return nil
 		}
-		next := command.NewSession(s.Stdin, s.Stdout, s.Stderr)
+		next := NewSession(s.Stdin, s.Stdout, s.Stderr)
 		next.Policy, next.Resources = s.Policy, s.Resources
 		return work(next)
 	}
