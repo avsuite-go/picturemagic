@@ -30,18 +30,21 @@ import (
 // Property returns a property of an image. If the image does not have it, the function finds the value in the profiles.
 //
 // Parameters:
-//   - m: the metadata of the image.
-//   - name: the name, such as "exif:Make". The name "iptc:2:120" selects the record 120 of the section 2 of an IPTC profile.
-func Property(m *raster.Metadata, name string) (string, bool) {
+//   - m: the image.
+//   - name: the name, such as "exif:Make". The name "iptc:2:120" selects the record 120 of the section 2 of an IPTC profile. The name
+//     "8BIM:1999,2998:#1" selects the first path of Photoshop. Refer to DETAILS.md.
+func Property(m *raster.Image, name string) (string, bool) {
 	if value, found := m.Properties.Get(name); found {
 		return value, true
 	}
 	prefix, key, _ := strings.Cut(name, ":")
 	switch strings.ToLower(prefix) {
 	case "exif":
-		return exifProperty(m, key)
+		return exifProperty(&m.Metadata, key)
+	case "8bim":
+		return resourceProperty(m, key)
 	case "iptc":
-		return iptcProperty(m, key)
+		return iptcProperty(&m.Metadata, key)
 	}
 	return "", false
 }

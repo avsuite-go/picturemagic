@@ -25,6 +25,31 @@ need its own code for Exif, XMP or Photoshop data.
 These rules are those of ImageMagick, and the tests compare them with the C program. The properties of a color profile, such as
 `icc:description`, are not there yet.
 
+## Paths of Photoshop
+
+A Photoshop profile can have paths, which are the resources 2000 to 2998. `Property` returns a path as a text. The name of the property
+has the smallest number of the resource, the largest number, and then one of these parts:
+
+| Property | Result |
+| --- | --- |
+| `8BIM:1999,2998:#1` | The first path, as an SVG image. |
+| `8BIM:1999,2998:face` | The path with the name `face`. |
+| `8BIM:1999,2998:#1`, the end of the line, and `PS` | The first path, as a PostScript procedure. |
+| `8BIM:1005,1005` | The bytes of a different resource, until the first byte 0. |
+
+- `knots` reads the records of a path. `syntax` has the parts that are different for the two languages. A new language needs only a new
+  value of this type.
+- `-clip` and `-clip-path` draw the SVG image with the package `draw`, and use it as the write mask. The path then also becomes a property
+  of the image. A later change of the size has no effect on this property, but the port gives the mask the size of the image. This is also
+  the rule of ImageMagick.
+- `MovePaths` changes the paths after `-extent` and `-trim`. As in ImageMagick, `-crop` does not change them.
+- The names in the profile use the character set Mac OS Roman. ImageMagick does not find a name with some of the characters of this set,
+  such as `™`, or a name with a letter such as `Ä` that the user writes as `ä`. The port finds these names.
+- Without a library for XML, the C program cannot use `-clip`. The program for the tests does not have this library. Thus the tests give
+  the path to the option `-draw` of the C program. A program with the library gave the same results as the port for 700 paths with random
+  curves, damaged data, and different sizes.
+
 ## Measured speed
 
 `Load` uses 27 µs for an Exif profile with 38 tags, on a shared server.
+The conversion of a path with 1000 knots to SVG uses 0.23 ms. `-clip` uses 0.08 s for an image with 1920 × 1080 pixels.

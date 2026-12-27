@@ -21,6 +21,7 @@ import (
 	"github.com/avsuite-go/picturemagic/format"
 	_ "github.com/avsuite-go/picturemagic/format/jpeg"
 	_ "github.com/avsuite-go/picturemagic/format/png"
+	"github.com/avsuite-go/picturemagic/geometry"
 	"github.com/avsuite-go/picturemagic/internal/reftest"
 	"github.com/avsuite-go/picturemagic/metadata"
 	"github.com/avsuite-go/picturemagic/raster"
@@ -303,7 +304,7 @@ func TestPropertyReference(t *testing.T) {
 	m := metadata.Store(images[0]) // The C program also changes the profiles before it writes the text.
 	for _, name := range []string{"exif:Orientation", "EXIF:make", "exif:GPSLatitude", "exif:XResolution", "exif:unknown",
 		"exif:PixelXDimension", "iptc:2:5", "IPTC:2:25", "iptc:2:7", "iptc:2", "other:name", "exif:Gamma"} {
-		got, _ := metadata.Property(&m.Metadata, name)
+		got, _ := metadata.Property(m, name)
 		if want := string(magick.Run(t, data, "JPEG:-", "-format", "%["+name+"]", "info:-")); got != want {
 			t.Errorf("%s is %q, the C program has %q", name, got, want)
 		}
@@ -337,4 +338,23 @@ func BenchmarkLoad(b *testing.B) {
 		m.Profiles.Set("exif", data)
 		metadata.Load(&m, true, true)
 	}
+}
+
+// BenchmarkPath measures the conversion of a path with 1000 knots to an SVG image.
+func BenchmarkPath(b *testing.B) {
+	m := picture(b, map[string][]byte{"8bim": reftest.Resource(2000, "", reftest.Path(make([]reftest.Knot, 1000)))})
+	for b.Loop() {
+		metadata.Property(m, metadata.ClippingPath+"#1")
+	}
+}
+
+// FuzzPath makes sure that damaged paths do not stop the program.
+func FuzzPath(f *testing.F) {
+	f.Add(reftest.Paths(), "1999,2998:#1")
+	f.Add(reftest.Paths(), "1999,2998:#2\nPS")
+	f.Fuzz(func(t *testing.T, profile []byte, key string) {
+		m := picture(t, map[string][]byte{"8bim": profile})
+		metadata.Property(m, "8BIM:"+key)
+		metadata.MovePaths(&m.Metadata, 9, 7, geometry.Rect{Width: 3, Height: 90, X: -4, Y: 2})
+	})
 }

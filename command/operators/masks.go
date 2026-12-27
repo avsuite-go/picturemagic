@@ -11,15 +11,11 @@
 // "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the License for the specific
 // language governing permissions and limitations under the License.
 
-// Changed: ported to Go from CLISimpleOperatorImage in MagickWand/operation.c, and from ClipImagePath in MagickCore/image.c in
-// ImageMagick 7.1.2-39.
+// Changed: ported to Go from CLISimpleOperatorImage in MagickWand/operation.c in ImageMagick 7.1.2-39.
 
 package operators
 
 import (
-	"errors"
-	"fmt"
-
 	"github.com/avsuite-go/picturemagic/colors"
 	"github.com/avsuite-go/picturemagic/command"
 	"github.com/avsuite-go/picturemagic/raster"
@@ -42,7 +38,7 @@ func init() {
 	}
 }
 
-// maskSource makes the mask of an option for an image.
+// maskSource makes the mask of an option for an image. It can also change the properties of the image.
 type maskSource func(c *command.Call, p *command.Picture) ([]float32, error)
 
 // masking makes the function [command.Handler.Image] for an option that sets a mask. The sign "+" removes the mask, but
@@ -55,14 +51,14 @@ func masking(source maskSource, set func(*raster.Image, []float32) *raster.Image
 	[]*command.Picture, error) {
 	return func(c *command.Call, p *command.Picture) ([]*command.Picture, error) {
 		var mask []float32
+		result := p.Clone()
 		if !c.Plus() || c.Option.Name == "+clip-path" {
 			var err error
-			if mask, err = source(c, p); err != nil {
+			if mask, err = source(c, result); err != nil {
 				return nil, err
 			}
 		}
-		result := p.Clone()
-		m := *set(p.Image, mask)
+		m := *set(result.Image, mask)
 		m.Type = raster.TypeUnknown
 		result.Image, result.Tainted = &m, true
 		return []*command.Picture{result}, nil
@@ -95,15 +91,4 @@ func regionMask(c *command.Call, p *command.Picture) ([]float32, error) {
 		}
 	}
 	return mask, nil
-}
-
-// clipMask makes a mask from a path in the Photoshop resources of the image. The port cannot draw such a path yet.
-func clipMask(_ *command.Call, p *command.Picture) ([]float32, error) {
-	resources, _ := p.Profiles.Get("8bim")
-	for id := range raster.Resources(resources) {
-		if id >= 1999 && id <= 2998 {
-			return nil, fmt.Errorf("the clipping path in '%s': %w", p.File, errors.ErrUnsupported)
-		}
-	}
-	return nil, fmt.Errorf("no clip path defined '%s'", p.File)
 }
