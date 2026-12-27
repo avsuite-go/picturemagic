@@ -133,20 +133,20 @@ format,IPTCTEXT,todo,rw,,
 format,IPTCWTEXT,todo,rw,,
 format,ISOBRL,todo,w,,
 format,ISOBRL6,todo,w,,
-format,J2C,todo,rw,,
-format,J2K,todo,rw,,
+format,J2C,partial,rw,,The reader ignores components that are not a color or alpha. It cannot read one tile by its number
+format,J2K,partial,rw,,The reader ignores components that are not a color or alpha. It cannot read one tile by its number
 format,JBG,todo,rw,,
 format,JBIG,todo,rw,,
 format,JNG,todo,,,
 format,JNX,todo,r,,
-format,JP2,todo,rw,,
-format,JPC,todo,rw,,
+format,JP2,partial,rw,,The reader ignores components that are not a color or alpha. It cannot read one tile by its number
+format,JPC,partial,rw,,The reader ignores components that are not a color or alpha. It cannot read one tile by its number
 format,JPE,partial,rw,,The EXIF data do not change the orientation and the resolution. No gain maps of Ultra HDR
 format,JPEG,partial,rw,,The EXIF data do not change the orientation and the resolution. No gain maps of Ultra HDR
 format,JPG,partial,rw,,The EXIF data do not change the orientation and the resolution. No gain maps of Ultra HDR
-format,JPM,todo,rw,,
+format,JPM,partial,rw,,The reader ignores components that are not a color or alpha. It cannot read one tile by its number
 format,JPS,partial,rw,,The EXIF data do not change the orientation and the resolution. No gain maps of Ultra HDR
-format,JPT,todo,rw,,
+format,JPT,done,rw,,
 format,JSON,todo,w,,
 format,JXL,todo,rw,,
 format,K,todo,rw,,
