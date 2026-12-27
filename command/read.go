@@ -16,6 +16,7 @@
 package command
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"io"
@@ -29,6 +30,7 @@ import (
 	"time"
 
 	"github.com/avsuite-go/picturemagic/format"
+	"github.com/avsuite-go/picturemagic/format/mvg"
 	"github.com/avsuite-go/picturemagic/geometry"
 	"github.com/avsuite-go/picturemagic/policy"
 	"github.com/avsuite-go/picturemagic/raster"
@@ -123,11 +125,14 @@ func (s *Session) readFile(source, name string) ([]*Picture, error) {
 	if n.part != "" && !isScenes(n.part) { // The readers of raw samples use this setting.
 		settings.Set("extract", n.part)
 	}
+	if !s.Policy.PermitsReferences() {
+		settings.Set("svg:external-references", "false") // This name has priority over "mvg:external-references".
+	}
 	options := &format.DecodeOptions{Limits: s.limits(), Defines: settings.Properties, Open: s.open, IPTC: s.IPTC}
 	var images []*raster.Image
 	var err error
 	info := fileInfo{modified: time.Now()}
-	if explicit && f.Generate != nil {
+	if explicit && f.Generate != nil && (f.Decode == nil || !exists(path)) {
 		if err := s.Policy.CheckFormat(policy.Read, f.Name, f.Group()); err != nil {
 			return nil, err
 		}
@@ -138,8 +143,8 @@ func (s *Session) readFile(source, name string) ([]*Picture, error) {
 			return nil, err
 		}
 		if !explicit {
-			if f, err = format.Detect(data, formatName(path)); err != nil {
-				return nil, fmt.Errorf("no decode delegate for this image format '%s': %w", strings.ToUpper(formatName(path)), err)
+			if f, err = format.Detect(data, formatName(path)); err != nil || f.PrefixOnly {
+				return nil, fmt.Errorf("no decode delegate for this image format '%s': %w", strings.ToUpper(formatName(path)), cmp.Or(err, format.ErrUnknown))
 			}
 		}
 		if err := s.Policy.CheckFormat(policy.Read, f.Name, f.Group()); err != nil {
@@ -158,6 +163,10 @@ func (s *Session) readFile(source, name string) ([]*Picture, error) {
 	for i, m := range images {
 		pictures[i] = &Picture{Image: m, Source: source, File: path, Format: f.Name, Scene: i, Mode: info.mode}
 		pictures[i].adoptLayer()
+		if m.Vectors != "" {
+			pictures[i].Artifacts.Set(mvg.Setting, m.Vectors)
+			m.Vectors = "" // The setting has priority, and an option can delete it.
+		}
 	}
 	layered := len(pictures) > 1 && pictures[1].Layer != nil // For a file with layers, it is the first image.
 	if layered {
@@ -194,9 +203,13 @@ func (s *Session) readFile(source, name string) ([]*Picture, error) {
 // Parameters:
 //   - name: the file argument.
 func (s *Session) open(name string) ([]*raster.Image, error) {
+	const deepest = 128
+	if s.depth >= deepest { // A drawing can contain its own file.
+		return nil, fmt.Errorf("'%s': the files contain each other in more than %d levels", name, deepest)
+	}
 	settings, silent := s.Settings, s.silent
-	defer func() { s.Settings, s.silent = settings, silent }()
-	s.Settings, s.silent = settings.Clone(), true
+	defer func() { s.Settings, s.silent, s.depth = settings, silent, s.depth-1 }()
+	s.Settings, s.silent, s.depth = settings.Clone(), true, s.depth+1
 	s.Settings.Delete("size")
 	pictures, err := s.Read(name)
 	images := make([]*raster.Image, len(pictures))

@@ -53,9 +53,12 @@ noise.ppm -resize 30x20! -background red -vignette 0x2+10%+5% out.ppm
 gray.pgm -resize 30x20! -vignette 2+1+1 out.pgm
 noise.ppm -vignette zz out.ppm`
 
-// init adds the command lines for the drawings.
-func init() {
-	for line := range strings.Lines(drawLines) {
+// quoted returns the command lines of a text. An argument with spaces has quotation marks.
+//
+// Parameters:
+//   - text: the command lines, with one in each line.
+func quoted(text string) (list [][]string) {
+	for line := range strings.Lines(text) {
 		var args []string
 		for i, part := range strings.Split(strings.TrimSpace(line), "'") {
 			if i&1 == 0 {
@@ -64,6 +67,10 @@ func init() {
 				args = append(args, part)
 			}
 		}
-		lines = append(lines, args)
+		list = append(list, args)
 	}
+	return list
 }
+
+// init adds the command lines for the drawings.
+func init() { lines = append(lines, quoted(drawLines)...) }

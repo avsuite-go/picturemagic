@@ -1,0 +1,18 @@
+push graphic-context
+compliance "SVG"
+fill "black"
+fill-opacity 1
+stroke "none"
+stroke-width 1
+stroke-opacity 1
+fill-rule nonzero
+encoding "UTF-16"
+viewbox 0 0 20 10
+affine 1 0 0 1 0 0
+push graphic-context "é"
+push graphic-context
+fill "red"
+rectangle 0,0 5,5
+pop graphic-context
+pop graphic-context
+pop graphic-context
