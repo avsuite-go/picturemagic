@@ -52,8 +52,16 @@ func encode(w io.Writer, images []*raster.Image, o *format.EncodeOptions) error 
 	}
 	big := len(order) >= 3 && strings.EqualFold(order[:3], "msb")
 	file := ifd.NewWriter(big, o.Name == "TIFF64")
+	var layers []byte
+	if o.Name != "PTIF" && format.Enabled(&o.Defines, "tiff:write-layers") {
+		m, data, err := packLayers(images, !big, o)
+		if err != nil {
+			return err
+		}
+		images, layers = []*raster.Image{m}, data
+	}
 	for i, m := range images {
-		e := &encoder{EncodeOptions: o, file: file, bigEndian: big}
+		e := &encoder{EncodeOptions: o, file: file, bigEndian: big, layers: layers}
 		if err := e.prepare(m); err != nil {
 			return err
 		}
@@ -70,6 +78,7 @@ type encoder struct {
 	*format.EncodeOptions
 	file      *ifd.Writer
 	bigEndian bool
+	layers    []byte // The value of the tag with the layers of Photoshop, or nil. The image must then keep its type.
 
 	image       *raster.Image
 	method      codec.Method
@@ -102,7 +111,9 @@ func (e *encoder) prepare(m *raster.Image) error {
 	var err error
 	text, _ := e.Defines.Get("type")
 	kind, _ := raster.ParseType(text)
-	if kind != raster.TypeUnknown && kind != raster.Optimize && kind != m.Type {
+	if e.layers != nil {
+		kind = layeredType(m)
+	} else if kind != raster.TypeUnknown && kind != raster.Optimize && kind != m.Type {
 		if m, err = colors.SetType(m, kind, colors.Riemersma); err != nil {
 			return err
 		}
@@ -137,6 +148,9 @@ func (e *encoder) prepare(m *raster.Image) error {
 	}
 	e.selectFormat()
 	if err := e.selectColors(kind); err != nil {
+		return err
+	}
+	if err := e.checkLayered(); err != nil {
 		return err
 	}
 	e.selectAlpha()
@@ -229,6 +243,9 @@ func (e *encoder) selectColors(kind raster.Type) error {
 		}
 	case !direct && e.format != formatFloat && m.Has(raster.Index) && !m.Has(raster.Alpha) && len(m.Palette) <= 1<<16:
 		e.photometric, e.bits = photoIndex, 1
+		if e.layers != nil {
+			e.bits = m.Depth
+		}
 		for 1<<e.bits < len(m.Palette) {
 			e.bits *= 2
 		}

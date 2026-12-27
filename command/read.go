@@ -134,13 +134,22 @@ func (s *Session) readFile(source, name string) ([]*Picture, error) {
 	pictures := make([]*Picture, len(images))
 	for i, m := range images {
 		pictures[i] = &Picture{Image: m, Source: source, File: path, Format: f.Name, Scene: i, Mode: info.mode}
+		pictures[i].adoptLayer()
 	}
-	if len(pictures) > 0 {
+	layered := len(pictures) > 1 && pictures[1].Layer != nil // For a file with layers, it is the first image.
+	if layered {
+		pictures[0].Bytes = info.size
+	} else if len(pictures) > 0 {
 		pictures[len(pictures)-1].Bytes = info.size
 	}
 	if isScenes(n.part) && len(pictures) != 1 {
 		if pictures, err = cloneScenes(pictures, n.part, settings.Text("frames:step")); err != nil {
 			return nil, err
+		}
+		for i, p := range pictures {
+			if layered { // ImageMagick does not keep the numbers of layers.
+				p.Scene = i
+			}
 		}
 	}
 	for i := range pictures {
@@ -206,8 +215,8 @@ func (s *Session) finish(p *Picture, settings *Settings, info fileInfo) (*Pictur
 	if d, found := settings.Get("depth"); found && info.size == 0 {
 		p.Depth = min(max(ParseInteger(d), 1), 64)
 	}
-	if v, found := settings.Get("page"); found {
-		setPage(p, v)
+	if settings.newPage != "" && p.Layer == nil { // The position of a layer is always from the file.
+		setPage(p, settings.newPage)
 	}
 	if p.Page.Width == 0 {
 		p.Page.Width = p.Width()

@@ -1,6 +1,16 @@
 kind,name,state,tolerance,note
+command,+dissimilarity-threshold,done,,Only for the tool compare
+command,+highlight-color,done,,
+command,+lowlight-color,done,,
+command,+similarity-threshold,done,,Only for the tool compare
+command,+subimage-search,done,,Only for the tool compare
 command,-compare,done,,
+command,-dissimilarity-threshold,done,,Only for the tool compare
+command,-highlight-color,done,,
+command,-lowlight-color,done,,
 command,-metric,done,,
+command,-similarity-threshold,done,,Only for the tool compare
+command,-subimage-search,done,,Only for the tool compare
 metric,AE,done,,
 metric,DPC,done,,
 metric,DSSIM,done,,

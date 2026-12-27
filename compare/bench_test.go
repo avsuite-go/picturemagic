@@ -44,3 +44,17 @@ func BenchmarkHighlight(b *testing.B) {
 		}
 	}
 }
+
+// BenchmarkSearch measures the search for a small image with metrics of each kind.
+func BenchmarkSearch(b *testing.B) {
+	large, small := Side{Image: reftest.Noise(b, 160, 120, raster.SRGB)}, Side{Image: reftest.Noise(b, 32, 24, raster.SRGB)}
+	for _, metric := range []Metric{RootMeanSquared, NormalizedCrossCorrelation, StructuralSimilarity, PhaseCorrelation, PerceptualHash} {
+		b.Run(metric.String(), func(b *testing.B) {
+			for b.Loop() {
+				if _, err := Search(large, small, metric, SearchOptions{Overlap: UsualOverlap}); err != nil {
+					b.Fatal(err)
+				}
+			}
+		})
+	}
+}

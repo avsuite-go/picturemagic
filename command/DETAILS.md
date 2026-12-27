@@ -30,7 +30,7 @@ The options `-extract` and `file[50x50]` call the functions of `-crop` and `-res
 
 ## Tools
 
-`identify`, `convert` and `mogrify` are tools with their own rules. The name of the tool is the first argument. `command.RegisterTool`
+`identify`, `convert`, `mogrify` and `compare` are tools with their own rules. The name of the tool is the first argument. `command.RegisterTool`
 adds a tool. `convert` has the usual rules, but it replaces percent escapes only in the options for texts, such as `-set`.
 
 `identify` and `mogrify` work on one file after the other with `Session.files`. All options before the name of a file change its
@@ -39,6 +39,12 @@ the subsequent files.
 
 `mogrify` writes a temporary file in the same directory, and then gives it the name of the old file. Thus an error does not damage
 the old file.
+
+`compare` reads all images first, with `Session.Collect`. Parentheses are permitted. The options that change images wait until the next
+file, parenthesis or option with the flag `Fire`. As in ImageMagick, an option before the second file changes the first image two times:
+before the program reads the second file, and again together with the second image. Use parentheses to prevent this. The tool writes the
+result to stderr, because the output file can be stdout. `Tool.ErrorCode` and `ExitError` give the exit codes: 0 for equal images, 1
+for different images and 2 for an error.
 
 ## Security rules and limits
 

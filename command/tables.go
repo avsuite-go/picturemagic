@@ -42,12 +42,14 @@ const (
 	Other                           // Only other programs of ImageMagick use the option.
 	Removed                         // The option is not permitted.
 	Hidden                          // The lists do not show the option.
+	Fire                            // A tool that collects options does all of them when it finds this option.
 )
 
 // flagNames has the flags for the names in the table.
 var flagNames = map[string]Flags{"ImageInfo": Setting, "DrawInfo": Setting, "QuantizeInfo": Setting, "Global": Setting,
 	"NoImageOperator": Global, "SimpleOperator": Each, "ListOperator": List, "Special": Special, "Genesis": Special,
-	"AlwaysInterpretArgs": AlwaysEscapes, "NeverInterpretArgs": NoEscapes, "NonMagick": Other, "Deprecate": Removed, "hidden": Hidden}
+	"AlwaysInterpretArgs": AlwaysEscapes, "NeverInterpretArgs": NoEscapes, "NonMagick": Other, "Deprecate": Removed, "hidden": Hidden,
+	"Fire": Fire}
 
 // Option describes one option, with its sign.
 type Option struct {
