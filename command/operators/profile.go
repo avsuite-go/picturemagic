@@ -33,7 +33,9 @@ func applyProfiles(c *command.Call, p *command.Picture) (*raster.Image, error) {
 	if c.Plus() {
 		return profile.Remove(p.Image, c.Arg()), nil
 	}
+	c.IPTC, _ = p.Profiles.Get("iptc")
 	files, err := c.Read(c.Arg())
+	c.IPTC = nil
 	if err != nil || len(files) == 0 {
 		return nil, err
 	}

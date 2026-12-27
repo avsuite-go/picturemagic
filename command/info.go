@@ -87,6 +87,9 @@ func listFormats(w io.Writer) {
 	}
 	fmt.Fprintf(w, "   Format  Mode  Description\n%s\n", rule)
 	for _, f := range format.All() {
+		if f.Hidden {
+			continue
+		}
 		mode := mark(f.CanRead(), "r") + mark(f.Encode != nil, "w") + mark(!f.Single, "+")
 		fmt.Fprintf(w, "%9s  %s   %s\n", f.Name, mode, f.Description)
 	}

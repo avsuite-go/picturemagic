@@ -38,8 +38,7 @@ functions for `pow`, `exp` and `log` as the port, because the results of these f
 
 ## Formats
 
-The package `format/meta` reads and writes the formats `ICC` and `ICM`, which have only a color profile. ImageMagick has more
-formats of this type, such as `IPTC`, `XMP` and `8BIM`. The port does not have them yet, thus `-profile` cannot read such a file.
+The package [format/meta](../format/meta/DETAILS.md) reads and writes files that have only one profile. `-profile` can read all of them.
 
 ## Tests
 

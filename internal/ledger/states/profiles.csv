@@ -3,5 +3,15 @@ command,+black-point-compensation,done,,
 command,+profile,done,,
 command,-black-point-compensation,done,,
 command,-profile,done,,
+format,8BIM,done,,
+format,8BIMTEXT,done,,
+format,8BIMWTEXT,partial,,"Only a reader. The writer of ImageMagick writes no file, and it gives no error"
+format,APP1,done,,
+format,APP1JPEG,partial,,"Only a reader. The writer of ImageMagick writes no file, and it gives no error"
+format,EXIF,done,,
 format,ICC,done,,
 format,ICM,done,,
+format,IPTC,done,,
+format,IPTCTEXT,done,,
+format,IPTCWTEXT,partial,,"Only a reader. The writer of ImageMagick writes no file, and it gives no error"
+format,XMP,done,,

@@ -159,7 +159,7 @@ func Resources(data []byte) iter.Seq2[uint16, []byte] {
 // resources uses the parts of a profile of Photoshop.
 func (m *Metadata) resources(data []byte) {
 	for id, contents := range Resources(data) {
-		if key := resourceProfiles[id]; key != "" {
+		if key := resourceProfiles[id]; key != "" && len(contents) > 0 {
 			m.storeProfile(key, contents)
 		} else if id == ResolutionResource && len(contents) >= 16 {
 			m.Resolution = resourceResolution(contents)
