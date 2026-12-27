@@ -43,7 +43,7 @@ no longer correct, such as the page after a crop.
    ImageMagick, set `Format.Module` to its name. `magick -list coder` shows it.
 2. In the reader, use `format.Source` for the bytes and `DecodeOptions.NewImage` for the memory. Compare the size of the file with
    the size of the image before you call `NewImage`.
-3. Use `raster.Layout` for samples with full bytes.
+3. Use `raster.Layout` for samples with full bytes. Use `internal/samples` for other depths and for the settings `quantum:...`.
 4. Return an error that wraps `format.ErrCorrupt` for damaged files. Return `format.ErrUnsupported` for a part that is missing. Do
    not write a result that is different from the result of ImageMagick.
 5. Set `Format.Single` if a file can have only one image. For a format without files, such as `xc:red`, write `Format.Generate`.

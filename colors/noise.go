@@ -61,10 +61,10 @@ func find[T ~uint8](names []string, text string) (T, bool) {
 	return T(max(i, 0)), i >= 0
 }
 
-// NoiseOptions has the settings of [AddNoise].
+// NoiseOptions has the settings of [AddNoise] and [RandomThreshold].
 type NoiseOptions struct {
 	Channels raster.Selection
-	Seed     *uint64 // With the same number, the noise is always the same. With nil, the noise is different each time.
+	Seed     *uint64 // With the same number, the random numbers are always the same. With nil, they are different each time.
 }
 
 // AddNoise changes each sample at random.
@@ -75,6 +75,16 @@ type NoiseOptions struct {
 //   - strength: the quantity of noise. The usual value is 1.
 //   - o: the settings.
 func AddNoise(m *raster.Image, noise Noise, strength float64, o NoiseOptions) (*raster.Image, error) {
+	return randomize(m, o, func(random *generator, v float64) float64 { return random.noise(v, noise, strength) })
+}
+
+// randomize calculates each sample with a function that uses random numbers.
+//
+// Parameters:
+//   - m: the image. It does not change.
+//   - o: the settings.
+//   - f: the function. It gets the generator and the sample.
+func randomize(m *raster.Image, o NoiseOptions, f func(random *generator, v float64) float64) (*raster.Image, error) {
 	result, err := copyDirect(m)
 	if err != nil {
 		return nil, err
@@ -85,7 +95,7 @@ func AddNoise(m *raster.Image, noise Noise, strength float64, o NoiseOptions) (*
 		for ; y < end; y++ {
 			for row := result.Row(y); len(row) >= n; row = row[n:] {
 				for _, i := range offsets {
-					row[i] = float32(store(numbers.noise(float64(row[i]), noise, strength)))
+					row[i] = float32(store(f(&numbers, float64(row[i]))))
 				}
 			}
 		}

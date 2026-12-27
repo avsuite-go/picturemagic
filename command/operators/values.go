@@ -22,6 +22,7 @@ import (
 
 	"github.com/avsuite-go/picturemagic/colors"
 	"github.com/avsuite-go/picturemagic/command"
+	"github.com/avsuite-go/picturemagic/composite"
 	"github.com/avsuite-go/picturemagic/geometry"
 	"github.com/avsuite-go/picturemagic/internal/number"
 	"github.com/avsuite-go/picturemagic/raster"
@@ -66,6 +67,7 @@ func init() {
 	register("negate", func(c *command.Call, p *command.Picture) (*raster.Image, error) {
 		return colors.Negate(p.Image, c.Plus(), p.Selection), nil
 	})
+	register("alpha", alpha)
 	register("white-balance", whiteBalance)
 	command.Register("channel", command.Handler{Image: channel})
 }
@@ -73,6 +75,16 @@ func init() {
 // register connects an option to an operation that gives one image for each image.
 func register(name string, operation func(*command.Call, *command.Picture) (*raster.Image, error)) {
 	command.Register(name, command.Handler{Image: command.Single(operation)})
+}
+
+// alpha changes the alpha channel.
+func alpha(c *command.Call, p *command.Picture) (*raster.Image, error) {
+	name, _ := command.MatchName("alpha", c.Arg())
+	change, known := composite.ParseAlphaChange(name)
+	if !known {
+		return nil, c.Invalid(c.Arg())
+	}
+	return composite.SetAlpha(p.Image, change, p.Selection)
 }
 
 // channel selects the channels that the next operations change. The option "+channel" selects the usual ones.
@@ -103,6 +115,15 @@ func evaluate(c *command.Call, p *command.Picture) (*raster.Image, error) {
 func isTrue(text string) bool {
 	switch strings.ToLower(text) {
 	case "true", "on", "yes", "1":
+		return true
+	}
+	return false
+}
+
+// isFalse tells if a text is one of the words for false.
+func isFalse(text string) bool {
+	switch strings.ToLower(text) {
+	case "false", "off", "no", "0":
 		return true
 	}
 	return false
@@ -241,7 +262,7 @@ func level(c *command.Call, p *command.Picture, v geometry.Values, flags geometr
 
 // levelColors increases the contrast between two colors. The option "+level-colors" is the opposite operation.
 func levelColors(c *command.Call, p *command.Picture) (*raster.Image, error) {
-	first, second, found := cutColor(c.Arg())
+	first, second, found := cutColor(c.Arg(), ',')
 	ends := [2]string{"#000000", "#ffffff"}
 	if first != "" {
 		ends[0] = first
@@ -262,8 +283,8 @@ func levelColors(c *command.Call, p *command.Picture) (*raster.Image, error) {
 	return colors.LevelColors(p.Image, black.Color, white.Color, c.Plus(), p.Selection)
 }
 
-// cutColor divides a text at the first comma that is not in parentheses. The last result tells if there is such a comma.
-func cutColor(text string) (before, after string, found bool) {
+// cutColor divides a text at the first separator that is not in parentheses. The last result tells if there is such a separator.
+func cutColor(text string, separator rune) (before, after string, found bool) {
 	depth := 0
 	for i, r := range text {
 		switch {
@@ -271,7 +292,7 @@ func cutColor(text string) (before, after string, found bool) {
 			depth++
 		case r == ')':
 			depth--
-		case r == ',' && depth == 0:
+		case r == separator && depth == 0:
 			return text[:i], text[i+1:], true
 		}
 	}

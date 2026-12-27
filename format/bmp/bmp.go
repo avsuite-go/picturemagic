@@ -27,7 +27,6 @@ package bmp
 import (
 	"bytes"
 	"fmt"
-	"strings"
 
 	"github.com/avsuite-go/picturemagic/format"
 	"github.com/avsuite-go/picturemagic/raster"
@@ -107,17 +106,3 @@ func (h *header) upward() bool { return h.height >= 0 }
 
 // invalid returns the error for a part of a file that is not correct.
 func invalid(part string) error { return fmt.Errorf("%s: %w", part, format.ErrCorrupt) }
-
-// enabled tells if a special setting has a value that means yes.
-//
-// Parameters:
-//   - defines: the settings.
-//   - name: the name of the setting.
-func enabled(defines *raster.Properties, name string) bool {
-	value, _ := defines.Get(name)
-	switch strings.ToLower(value) {
-	case "true", "on", "yes", "1":
-		return true
-	}
-	return false
-}

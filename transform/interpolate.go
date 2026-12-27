@@ -111,7 +111,9 @@ func AdaptiveResize(m *raster.Image, width, height int) (*raster.Image, error) {
 
 // Sampler gives the colors of an image at any position. Only one goroutine can use a sampler at a time.
 type Sampler struct {
-	i      *interpolator
+	i interface {
+		at(x, y float64, q []float64) bool
+	}
 	pixel  []float64
 	places [5]int // The position of each channel in the pixel, or a negative number.
 }
@@ -130,10 +132,49 @@ func NewSampler(m *raster.Image, virtual VirtualPixel, method Interpolation) (*S
 	if err != nil {
 		return nil, err
 	}
+	sampler := s.sampler()
+	sampler.i = newInterpolator(s, method, false)
+	return &sampler, nil
+}
+
+// sampler returns a [Sampler] that has no method yet.
+func (s *source) sampler() Sampler {
 	r, g, b := s.m.ColorOffsets()
 	places := [...]int{raster.Red: r, raster.Green: g, raster.Blue: b, raster.Black: s.m.Offset(raster.Black), raster.Alpha: s.m.Offset(raster.Alpha)}
-	return &Sampler{i: newInterpolator(s, method, false), pixel: make([]float64, s.n), places: places}, nil
+	return Sampler{pixel: make([]float64, s.n), places: places}
 }
+
+// AreaSampler gives the mean colors of areas with the shape of an ellipse. The first shape is a circle for one pixel. Only one goroutine
+// can use an area sampler at a time.
+type AreaSampler struct {
+	Sampler
+	area *ellipse
+}
+
+// NewAreaSampler returns a function that makes the samplers for an image. All goroutines can call this function. The samplers use the
+// same table with the weights.
+//
+// Parameters:
+//   - m, virtual, method: refer to [NewSampler]. The method is only for areas without pixels.
+//   - filter: the weights of the pixels. The usual filter is [FilterRobidoux].
+func NewAreaSampler(m *raster.Image, virtual VirtualPixel, method Interpolation, filter FilterOptions) (func() *AreaSampler, error) {
+	s, err := newSource(m, virtual, false, false)
+	if err != nil {
+		return nil, err
+	}
+	r := newResampler(s, method, filter)
+	return func() *AreaSampler {
+		a := &AreaSampler{Sampler: s.sampler(), area: r.newEllipse(1, s.width)}
+		a.i = a.area
+		return a
+	}, nil
+}
+
+// Scale sets the shape for the next calls of At.
+//
+// Parameters:
+//   - ux, uy, vx, vy: the vectors (ux,vx) and (uy,vy) change a circle with the size of a pixel to the shape.
+func (a *AreaSampler) Scale(ux, uy, vx, vy float64) { a.area.scale(ux, uy, vx, vy) }
 
 // At returns the color at a position. An image without alpha gives opaque colors. In a gray image, red, green and blue are the same.
 // The second result is false if the position is too far from the image.

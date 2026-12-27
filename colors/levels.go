@@ -132,7 +132,7 @@ func remap(m *raster.Image, channels raster.Selection, together bool, table func
 		return
 	}
 	for i, c := range m.Channels() {
-		if channels.Has(c) {
+		if m.Changes(channels, c) {
 			apply(raster.Select(c), func(p []float32) float64 { return float64(p[i]) })
 		}
 	}
@@ -158,9 +158,9 @@ func Meter(m *raster.Image) func(row []float32) float64 {
 		return func(row []float32) float64 { return float64(row[0]) }
 	}
 	r, g, b := m.ColorOffsets()
-	light := transfer(m.Intensity, m.Space == raster.SRGB || m.Space == raster.GRAY, m.Space == raster.RGB || m.Space == raster.LinearGRAY)
+	light := Intensity(m.Intensity, m.Space)
 	return func(row []float32) float64 {
-		return brightness(m.Intensity, pixel{x: float64(row[r]), y: float64(row[g]), z: float64(row[b])}.each(light))
+		return light(float64(row[r]), float64(row[g]), float64(row[b]))
 	}
 }
 

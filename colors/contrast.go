@@ -20,7 +20,6 @@ import (
 	"math"
 
 	"github.com/avsuite-go/picturemagic/internal/number"
-	"github.com/avsuite-go/picturemagic/internal/parallel"
 	"github.com/avsuite-go/picturemagic/raster"
 )
 
@@ -99,7 +98,7 @@ func LevelColors(m *raster.Image, black, white raster.Color, opposite bool, chan
 	}
 	low, high := parts(black), parts(white)
 	for _, c := range m.Channels() {
-		if !channels.Has(c) {
+		if !m.Changes(channels, c) {
 			continue
 		}
 		r := Range{Black: low[c], White: high[c]}
@@ -149,7 +148,7 @@ func separately(m *raster.Image, channels raster.Selection, work func(raster.Sel
 		return
 	}
 	for i, c := range m.Channels() {
-		if channels.Has(c) && c == raster.Channel(i) {
+		if m.Changes(channels, c) && c == raster.Channel(i) {
 			work(raster.Select(c))
 		}
 	}
@@ -400,14 +399,5 @@ func threshold(m *raster.Image, space raster.Colorspace, channels raster.Selecti
 	return m, nil
 }
 
-// eachPixel calls a function for each pixel. Several goroutines make the calls at the same time.
-func eachPixel(m *raster.Image, f func(p []float32)) {
-	n := len(m.Channels())
-	parallel.Rows(m.Height(), func(y, end int) {
-		for ; y < end; y++ {
-			for row := m.Row(y); len(row) >= n; row = row[n:] {
-				f(row[:n:n])
-			}
-		}
-	})
-}
+// eachPixel is the same as [raster.Image.EachPixel].
+func eachPixel(m *raster.Image, f func(p []float32)) { m.EachPixel(f) }

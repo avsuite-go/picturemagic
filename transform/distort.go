@@ -277,7 +277,7 @@ func render(m *raster.Image, positions mapping, f *frame, area geometry.Rect, st
 	if !s.m.Has(raster.Green) { // ImageMagick writes the three components to the same channel.
 		missing.Red = missing.Blue
 	}
-	invalid := colorSamples(s.m, conform(missing, s.m.Space))
+	invalid := colorSamples(s.m, Conform(missing, s.m.Space))
 	resampling := newResampler(s, options.Interpolation, options.Filter)
 	parallel.Rows(area.Height, func(first, last int) {
 		e, pixel := resampling.newEllipse(step, area.Width), make([]float64, n)

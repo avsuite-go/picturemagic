@@ -97,6 +97,9 @@ func (s *Session) readFile(source, name string) ([]*Picture, error) {
 		path = n.path // The text before the colon is not a format, and it is not a part of the name of the file.
 	}
 	settings := s.Settings.Clone()
+	if n.part != "" && !isScenes(n.part) { // The readers of raw samples use this setting.
+		settings.Set("extract", n.part)
+	}
 	options := &format.DecodeOptions{Limits: s.limits(), Defines: settings.Properties}
 	var images []*raster.Image
 	var err error
@@ -139,8 +142,6 @@ func (s *Session) readFile(source, name string) ([]*Picture, error) {
 		if pictures, err = cloneScenes(pictures, n.part, settings.Text("frames:step")); err != nil {
 			return nil, err
 		}
-	} else if n.part != "" && !isScenes(n.part) {
-		settings.Set("extract", n.part)
 	}
 	for i := range pictures {
 		if pictures[i], err = s.finish(pictures[i], &settings, info); err != nil {

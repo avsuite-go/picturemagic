@@ -26,6 +26,8 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+
+	"github.com/avsuite-go/picturemagic/internal/number"
 )
 
 // File is the name of a policy file.
@@ -263,10 +265,10 @@ func isStricter(r Rule, current string) bool {
 		return kind.parse(r.Value) <= kind.parse(current)
 	case System:
 		if name == "shred" {
-			return Size(r.Value) >= Size(current)
+			return number.ParseSize(r.Value) >= number.ParseSize(current)
 		}
 		limits := []string{"max-memory-request", "max-profile-count", "max-profile-size", "max-text-glyphs"}
-		return slices.Contains(limits, name) && Size(r.Value) <= Size(current)
+		return slices.Contains(limits, name) && number.ParseSize(r.Value) <= number.ParseSize(current)
 	}
 	return false
 }

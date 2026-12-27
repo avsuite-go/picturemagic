@@ -118,3 +118,24 @@ func Reciprocal(v float64) float64 {
 		return 1 / epsilon
 	}
 }
+
+// ParseSize reads a number with a prefix, such as "512MiB", "8KP" or "1e6". The result is 0 if there is no number. A
+// percentage has no effect.
+func ParseSize(text string) float64 {
+	v, n := Parse(text)
+	if n == 0 || n == len(text) {
+		return v
+	}
+	i := strings.IndexByte("KMGTPEZYRQ", text[n])
+	switch {
+	case i >= 0 && strings.HasPrefix(text[n+1:], "i"):
+		return v * math.Pow(1024, float64(i+1))
+	case i >= 0:
+		return v * math.Pow(1000, float64(i+1))
+	case text[n] == 'k':
+		return v * 1000
+	case text[n] == 'h':
+		return v * 100
+	}
+	return v
+}

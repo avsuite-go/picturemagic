@@ -13,6 +13,7 @@ package reftest
 
 import (
 	"bytes"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -23,20 +24,25 @@ import (
 // arguments returns the settings as arguments for the C program.
 //
 // Parameters:
-//   - defines: the settings. A name with a colon, such as "bmp:format", is an argument of -define. All others are options, such as
-//     "depth" for -depth.
-//   - compression: the compression, or [raster.CompressionUnknown] for no option.
-func arguments(defines *raster.Properties, compression raster.Compression) []string {
+//   - o: the settings. A name with a colon in Defines, such as "bmp:format", is an argument of -define. All others are options,
+//     such as "depth" for -depth.
+func arguments(o *format.EncodeOptions) []string {
 	var args []string
-	for name, value := range defines.All {
+	for name, value := range o.Defines.All {
 		if strings.Contains(name, ":") {
 			args = append(args, "-define", name+"="+value)
 		} else {
 			args = append(args, "-"+name, value)
 		}
 	}
-	if compression != raster.CompressionUnknown {
-		args = append(args, "-compress", compression.String())
+	if o.Compression != raster.CompressionUnknown {
+		args = append(args, "-compress", o.Compression.String())
+	}
+	if o.Quality != 0 {
+		args = append(args, "-quality", strconv.Itoa(o.Quality))
+	}
+	if o.Interlace != raster.InterlaceUnknown {
+		args = append(args, "-interlace", o.Interlace.String())
 	}
 	return args
 }
@@ -57,7 +63,10 @@ func (p Program) SameWriter(t testing.TB, file []byte, from, to string, o format
 	if err := format.Encode(&got, images, to, &o); err != nil {
 		t.Fatal(err)
 	}
-	args := append([]string{from + ":-"}, arguments(&o.Defines, o.Compression)...)
+	args := append([]string{from + ":-"}, arguments(&o)...)
+	for _, name := range []string{"create", "modify", "timestamp"} { // These times are different for each start of the program.
+		args = append(args, "+set", "date:"+name)
+	}
 	want := p.Run(t, file, append(args, to+":-")...)
 	if bytes.Equal(got.Bytes(), want) {
 		return
