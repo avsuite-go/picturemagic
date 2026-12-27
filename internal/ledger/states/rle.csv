@@ -1,0 +1,2 @@
+kind,name,state,tolerance,note
+format,RLE,done,,Also reads files with an alpha channel or a palette for which the C version has an error
