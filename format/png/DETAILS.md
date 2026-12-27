@@ -1,7 +1,7 @@
 # Technical details of `format/png`
 
-The package reads and writes PNG, PNG00, PNG8, PNG24, PNG32, PNG48, PNG64, and the animations of APNG and MNG. The tests compare
-the pixels, the metadata, and all chunks of the written files with the C program.
+The package reads and writes PNG, PNG00, PNG8, PNG24, PNG32, PNG48, PNG64, JNG, and the animations of APNG and MNG. The tests
+compare the pixels, the metadata, and all chunks of the written files with the C program.
 
 ## Reader
 
@@ -81,20 +81,46 @@ file.
 
 - The result has the layers of the file and not complete frames. Use `-coalesce` to get complete frames.
 - `MAGN` makes images larger with the methods 0 to 5.
-- The chunks `JHDR`, `DHDR`, `BASI`, `CLON`, `PAST` and `SHOW`, objects above 255, and a `MAGN` chunk for an object other than 0
+- The images can be PNG images or JNG images.
+- The chunks `DHDR`, `BASI`, `CLON`, `PAST` and `SHOW`, objects above 255, and a `MAGN` chunk for an object other than 0
   give an error.
 - The loops can read a maximum of 1,000,000 chunks again. Thus a small damaged file cannot stop the program for a long time.
 
 `mng_encode.go` writes one file from a list of images. Several processors compress the images at the same time. It writes a common
 palette and common metadata only one time. `mng:need-cacheoff` adds a chunk that tells a viewer not to keep the images. MNG has no
-equivalent of the dispose method "previous", thus this method can give an error. Use `-coalesce` first. JPEG compression also
-gives an error, because it needs JNG.
+equivalent of the dispose method "previous", thus this method can give an error. Use `-coalesce` first.
+
+With `-compress JPEG`, all images in the file are JNG images. As in ImageMagick, such a file does not tell a viewer to clear the
+area of a small layer. Use `-coalesce` first if the images have transparent pixels.
 
 These results are different from ImageMagick:
 
 - After an image with transparent pixels, ImageMagick writes all other images with an alpha channel. The port selects the smallest
   type for each image. The pixels are the same.
 - ImageMagick ignores the alpha values of a `tRNS` chunk that all images share. The port uses them, as the MNG specification says.
+
+## JNG
+
+A JNG file has a JPEG file for the colors. The alpha channel is a gray PNG image, or a second gray JPEG file. `jng_decode.go` and
+`jng_encode.go` use the package `format/jpeg` for the JPEG files, and the functions for PNG for the other data.
+
+| Option | Effect |
+|---|---|
+| `-quality` | The quality of the colors, from 1 to 100. The usual quality is 75. |
+| `-quality` above 1000 | The last three digits are for the colors, and the other digits are for alpha. Example: 40080 is 40 for alpha and 80 for the colors. |
+| `-compress JPEG` | The alpha channel is a JPEG file. If not, it is a PNG image, and does not lose data. |
+| `-interlace` | The JPEG file for the colors is progressive. |
+| `-type TrueColor` | A gray image gets three color channels in the file. |
+
+- The result of the reader always has three color channels.
+- The reader ignores the checksums and the metadata in the JPEG file. It also ignores a second JPEG file with 12 bits.
+- The reader supports a width and a height of a maximum of 65535 pixels, and the writer 65500 pixels.
+
+These results are different from ImageMagick:
+
+- If an image has no alpha channel, but the option `-type TrueColorAlpha` or `-type GrayscaleAlpha` asks for one, ImageMagick
+  writes an image that is fully transparent. The port writes an image that is fully opaque.
+- The compressed data of a PNG alpha channel are different, as in a PNG file. JPEG files have the same bytes.
 
 ## Measured speed
 
@@ -131,5 +157,15 @@ The same measurement for APNG:
 | Read MNG and write APNG | 0.24 s | |
 | Write | | 1.09 s |
 | Size | 7.19 MB | 9.72 MB |
+
+The median time for a complete run of the programs, for a JNG image of 1920×1080 pixels with an alpha channel. The other file is in
+the format MIFF.
+
+| | Port | C |
+|---|---|---|
+| Read, PNG alpha | 0.06 s | 0.08 s |
+| Read, JPEG alpha | 0.07 s | 0.08 s |
+| Write, PNG alpha | 0.09 s | 0.17 s |
+| Write, JPEG alpha | 0.08 s | 0.11 s |
 
 Run the benchmarks with `go test -run '^$' -bench . ./format/png`.

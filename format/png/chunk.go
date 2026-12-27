@@ -89,6 +89,19 @@ func writeChunk(w io.Writer, name string, parts ...[]byte) error {
 	return err
 }
 
+// chunkWriter writes chunks and keeps the first error.
+type chunkWriter struct {
+	w   io.Writer
+	err error
+}
+
+// chunk writes a chunk, if there was no error before. For the parameters, refer to [writeChunk].
+func (c *chunkWriter) chunk(name string, parts ...[]byte) {
+	if c.err == nil {
+		c.err = writeChunk(c.w, name, parts...)
+	}
+}
+
 // inflate returns the data of a compressed text, or nil if they are damaged or too large.
 //
 // Parameters:
