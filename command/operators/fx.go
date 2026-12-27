@@ -33,6 +33,9 @@ func init() {
 			if err != nil {
 				return nil, err
 			}
+			if m, err = m.Protect(images[0].Image, images[0].Selection); err != nil {
+				return nil, err
+			}
 			return []*command.Picture{images[0].With(m)}, nil
 		}})
 }

@@ -35,7 +35,7 @@ type Options struct {
 // "reference-white".
 //
 // Parameters:
-//   - m: the image. It does not change.
+//   - m: the image. It does not change. Its write mask protects the samples, but not the color space.
 //   - space: the color space of the result. For Transparent, the result has the space SRGB.
 //   - o: the settings.
 func Convert(m *raster.Image, space raster.Colorspace, o Options) (*raster.Image, error) {
@@ -56,7 +56,10 @@ func Convert(m *raster.Image, space raster.Colorspace, o Options) (*raster.Image
 			convertRow(result, m, y, steps)
 		}
 	})
-	return result, nil
+	if m.Space == space {
+		return result.SetMasks(m.ReadMask, m.WriteMask), nil
+	}
+	return result.Protect(m, 0)
 }
 
 // ConvertColor returns a color in a different color space. The alpha component does not change.

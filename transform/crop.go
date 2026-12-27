@@ -31,6 +31,11 @@ import (
 //   - width, height: the size of the area. The value 0 selects the size of the page.
 //   - x, y: the position of the area on the page.
 func Crop(m *raster.Image, width, height, x, y int) (*raster.Image, error) {
+	return m.Together(func(m *raster.Image) (*raster.Image, error) { return crop(m, width, height, x, y) })
+}
+
+// crop does the work of [Crop] for an image without separate masks.
+func crop(m *raster.Image, width, height, x, y int) (*raster.Image, error) {
 	page := pageOf(m)
 	width, height, x, y = max(limit(width), 0), max(limit(height), 0), limit(x), limit(y)
 	left, columns, insideX := cropSide(m.Width(), page.Width, page.X, width, x)
@@ -210,6 +215,11 @@ func Shave(m *raster.Image, width, height int) (*raster.Image, error) {
 //   - width, height: the number of columns and rows to remove.
 //   - x, y: the first column and the first row to remove.
 func Chop(m *raster.Image, width, height, x, y int) (*raster.Image, error) {
+	return m.Together(func(m *raster.Image) (*raster.Image, error) { return chop(m, width, height, x, y) })
+}
+
+// chop does the work of [Chop] for an image without separate masks.
+func chop(m *raster.Image, width, height, x, y int) (*raster.Image, error) {
 	x, width, insideX := chopSide(m.Width(), limit(x), limit(width))
 	y, height, insideY := chopSide(m.Height(), limit(y), limit(height))
 	if !insideX || !insideY {
@@ -258,6 +268,11 @@ func chopSide(size, start, length int) (first, count int, ok bool) {
 //   - x: the number of columns to the right.
 //   - y: the number of rows down.
 func Roll(m *raster.Image, x, y int) (*raster.Image, error) {
+	return m.Together(func(m *raster.Image) (*raster.Image, error) { return roll(m, x, y) })
+}
+
+// roll does the work of [Roll] for an image without separate masks.
+func roll(m *raster.Image, x, y int) (*raster.Image, error) {
 	result, err := m.NewLike(m.Width(), m.Height())
 	if err != nil {
 		return nil, err

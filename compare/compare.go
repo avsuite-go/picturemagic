@@ -99,6 +99,38 @@ func newPair(first, second Side, o Options) (*pair, error) {
 	return p, nil
 }
 
+// masked tells if one of the images has a read mask.
+func (p *pair) masked() bool { return p.sides[0].ReadMask != nil || p.sides[1].ReadMask != nil }
+
+// accepts tells if the read masks of the two images accept a pixel. Outside of an image, the nearest pixel of its mask is important.
+//
+// Parameters:
+//   - x, y: the position of the pixel.
+func (p *pair) accepts(x, y int) bool {
+	for _, s := range p.sides {
+		if !s.Readable(min(y, s.Height()-1)*s.Width() + min(x, s.Width()-1)) {
+			return false
+		}
+	}
+	return true
+}
+
+// area returns the number of pixels to compare. If the masks accept no pixel, the result is 1, because then all sums are 0.
+func (p *pair) area() float64 {
+	if !p.masked() {
+		return float64(p.width) * float64(p.height)
+	}
+	n := 0
+	for y := range p.height {
+		for x := range p.width {
+			if p.accepts(x, y) {
+				n++
+			}
+		}
+	}
+	return float64(max(n, 1))
+}
+
 // row is one row of the two images. It has only the samples to compare. Each goroutine must have its own row.
 type row struct {
 	a, b   []float64
@@ -114,6 +146,24 @@ type row struct {
 func (p *pair) read(r *row, x, y, width int) {
 	r.a, r.pixels = p.first.read(r.a, r.pixels, x, y, width)
 	r.b, r.pixels = p.second.read(r.b, r.pixels, x, y, width)
+}
+
+// hide removes the pixels that the masks do not accept from a row. The metric can thus ignore the masks.
+//
+// Parameters:
+//   - r: the row. It starts at the first column of the images.
+//   - y: the number of the row.
+func (p *pair) hide(r *row, y int) {
+	if !p.masked() {
+		return
+	}
+	n, a, b := len(p.channels), r.a[:0], r.b[:0]
+	for x := range p.width {
+		if p.accepts(x, y) {
+			a, b = append(a, r.a[x*n:x*n+n]...), append(b, r.b[x*n:x*n+n]...)
+		}
+	}
+	r.a, r.b = a, b
 }
 
 // read gets a row of one image. It returns the two slices, possibly with more memory.
@@ -159,6 +209,7 @@ func sum[T any](p *pair, zero func() T, calculate func(total T, r *row), add fun
 		var r row
 		for ; y < end; y++ {
 			p.read(&r, 0, y, p.width)
+			p.hide(&r, y)
 			rows[y] = zero()
 			calculate(rows[y], &r)
 		}

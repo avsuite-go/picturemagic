@@ -81,18 +81,40 @@ func Register(name string, h Handler) {
 	}
 }
 
-// Single makes the function [Handler.Image] for an operation that replaces an image with one image.
+// Single makes the function [Handler.Image] for an operation that replaces an image with one image. If the image has a write mask,
+// the function protects the pixels of the mask. Refer to [raster.Image.Protect].
 //
 // Parameters:
 //   - operation: the function that returns the new image. It must not change the samples of its input. If the image is there
 //     together with an error, the program shows the error and continues.
 func Single(operation func(c *Call, p *Picture) (*raster.Image, error)) func(*Call, *Picture) ([]*Picture, error) {
+	return replace(operation, func(m *raster.Image, p *Picture) (*raster.Image, error) { return m.Protect(p.Image, p.Selection) })
+}
+
+// Fresh is the same as [Single] for an operation that puts the pixels at new places. The new image has no masks, because they do not
+// agree with the new places.
+func Fresh(operation func(c *Call, p *Picture) (*raster.Image, error)) func(*Call, *Picture) ([]*Picture, error) {
+	return replace(operation, func(m *raster.Image, _ *Picture) (*raster.Image, error) { return m.SetMasks(nil, nil), nil })
+}
+
+// replace makes the function [Handler.Image] for an operation.
+//
+// Parameters:
+//   - operation: refer to [Single].
+//   - finish: changes the masks of a new image.
+func replace(operation func(c *Call, p *Picture) (*raster.Image, error),
+	finish func(m *raster.Image, p *Picture) (*raster.Image, error)) func(*Call, *Picture) ([]*Picture, error) {
 	return func(c *Call, p *Picture) ([]*Picture, error) {
 		m, err := operation(c, p)
 		if m == nil {
 			return nil, err
 		}
 		c.Warn(err)
+		if m != p.Image {
+			if m, err = finish(m, p); err != nil {
+				return nil, err
+			}
+		}
 		return []*Picture{p.With(m)}, nil
 	}
 }

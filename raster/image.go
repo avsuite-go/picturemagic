@@ -38,6 +38,8 @@ const (
 	Black // The fourth component of CMYK.
 	Alpha
 	Index // The number of a color in [Image.Palette].
+	MaskRead
+	MaskWrite // The masks are channels only in an image from [Image.Join].
 	channelCount
 )
 
@@ -99,6 +101,10 @@ type Image struct {
 
 	Metadata
 
+	// ReadMask and WriteMask have one sample for each pixel, or they are nil. Refer to [Image.Protect] and [Image.Readable]. Do not
+	// change the samples, because images can share a mask.
+	ReadMask, WriteMask []float32
+
 	width, height int
 	channels      []Channel
 	offsets       [channelCount]int8 // The position of each channel in a pixel, or a negative number.
@@ -151,7 +157,8 @@ func New(width, height int, space Colorspace, more ...Channel) (*Image, error) {
 	return m, nil
 }
 
-// NewLike makes an image with the channels, the color space and a copy of the metadata of another image. The samples are 0.
+// NewLike makes an image with the channels, the color space and a copy of the metadata of another image. The samples are 0. The new
+// image has no masks.
 //
 // Parameters:
 //   - width, height: the size in pixels.

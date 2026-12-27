@@ -27,10 +27,12 @@ func Reshape(m *raster.Image, width, height int) (*raster.Image, error) {
 	if width > 0 && height > m.Width()*m.Height()/width {
 		return nil, raster.ErrSize
 	}
-	result, err := m.NewLike(width, height)
-	if err != nil {
-		return nil, err
-	}
-	copy(result.Pix, m.Pix)
-	return result, nil
+	return m.Together(func(m *raster.Image) (*raster.Image, error) {
+		result, err := m.NewLike(width, height)
+		if err != nil {
+			return nil, err
+		}
+		copy(result.Pix, m.Pix)
+		return result, nil
+	})
 }

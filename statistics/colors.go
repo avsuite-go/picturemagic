@@ -184,12 +184,14 @@ func Type(m *raster.Image) raster.Type {
 	return choose(raster.TrueColor, raster.TrueColorAlpha)
 }
 
-// Signature returns the SHA-256 value of the samples. Images with equal samples and channels have the same signature.
+// Signature returns the SHA-256 value of the samples. Images with equal samples and channels have the same signature. The
+// function uses only the pixels that the read mask accepts.
 //
 // Parameters:
 //   - m: the image.
 //   - selection: the channels to use.
 func Signature(m *raster.Image, selection raster.Selection) string {
+	m = m.Visible()
 	sum := sha256.New()
 	channels := m.Channels()
 	buffer := make([]byte, 0, 4*len(m.Row(0)))
