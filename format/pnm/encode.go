@@ -69,7 +69,7 @@ func variant(m *raster.Image, o *format.EncodeOptions) byte {
 			return result // ImageMagick has no text variant here.
 		}
 	}
-	if o.Uncompressed {
+	if o.Compression == raster.CompressionNone {
 		result -= 3
 	}
 	return result

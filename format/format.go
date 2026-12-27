@@ -52,6 +52,8 @@ type Format struct {
 type DecodeOptions struct {
 	// Limits stops files that need too much memory. The value nil selects [DefaultLimits].
 	Limits *Limits
+	// Defines has the special settings of the formats, such as "png:swap-bytes". The names are the same as in ImageMagick.
+	Defines raster.Properties
 
 	used int64 // The number of bytes that the images of the file use.
 }
@@ -60,8 +62,13 @@ type DecodeOptions struct {
 type EncodeOptions struct {
 	// Name is the name of the format. [Encode] sets it, because the names of a family select different variants.
 	Name string
-	// Uncompressed selects no compression. In formats with a text variant, it selects this variant.
-	Uncompressed bool
+	// Compression selects the method for the file. The value zero selects the usual method of the format. In formats with a text
+	// variant, [raster.CompressionNone] selects this variant.
+	Compression raster.Compression
+	// Quality is from 1 to 100. The value zero selects the quality of the image, or the usual quality of the format.
+	Quality int
+	// Defines has the special settings of the formats, such as "png:compression-level". The names are the same as in ImageMagick.
+	Defines raster.Properties
 }
 
 // formats has the registered formats by name.
@@ -123,7 +130,7 @@ func Decode(data []byte, name string, o *DecodeOptions) ([]*raster.Image, error)
 	}
 	options := DecodeOptions{}
 	if o != nil {
-		options.Limits = o.Limits
+		options.Limits, options.Defines = o.Limits, o.Defines
 	}
 	if options.Limits == nil {
 		options.Limits = &DefaultLimits

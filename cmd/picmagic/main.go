@@ -11,7 +11,7 @@
 
 // Command picmagic changes images from one format to another. It will get the options of the program magick of ImageMagick.
 //
-//	picmagic [-compress none] INPUT OUTPUT
+//	picmagic [-compress TYPE] INPUT OUTPUT
 //	picmagic -list format
 //	picmagic -version
 //
@@ -29,6 +29,7 @@ import (
 
 	"github.com/avsuite-go/picturemagic/format"
 	_ "github.com/avsuite-go/picturemagic/format/all"
+	"github.com/avsuite-go/picturemagic/raster"
 )
 
 // main runs the program and gives the exit code 1 if there is an error.
@@ -40,7 +41,7 @@ func main() {
 }
 
 // errUsage is the error for arguments that are not correct.
-var errUsage = errors.New("usage: picmagic [-compress none] INPUT OUTPUT")
+var errUsage = errors.New("usage: picmagic [-compress TYPE] INPUT OUTPUT")
 
 // run does the work of the program.
 //
@@ -64,11 +65,12 @@ func run(args []string, stdin io.Reader, stdout io.Writer) error {
 		if len(args) > 0 {
 			value, args = strings.ToLower(args[0]), args[1:]
 		}
-		switch option + " " + value {
-		case "-list format":
+		compression, known := raster.ParseCompression(value)
+		switch {
+		case option == "-list" && value == "format":
 			return list(stdout)
-		case "-compress none":
-			options.Uncompressed = true
+		case option == "-compress" && known:
+			options.Compression = compression
 		default:
 			return fmt.Errorf("the option %q with the value %q: %w", option, value, format.ErrUnsupported)
 		}

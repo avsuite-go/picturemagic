@@ -63,13 +63,12 @@ func (t Type) IsGray() bool { return t == Bilevel || t == Grayscale || t == Gray
 type Image struct {
 	Pix []float32 // The samples. Use [Image.Row] to get one row.
 
-	Space      Colorspace
-	Type       Type
-	Depth      int     // The number of bits of a sample in the file.
-	Palette    []Color // The colors of an image with the channel [Index].
-	Properties Properties
+	Space   Colorspace
+	Type    Type
+	Depth   int     // The number of bits of a sample in the file.
+	Palette []Color // The colors of an image with the channel [Index]. The other channels also have the colors.
 
-	LittleEndian bool // The first byte of a number in the file has the low bits. Some writers use the same order.
+	Metadata
 
 	width, height int
 	channels      []Channel
@@ -78,6 +77,9 @@ type Image struct {
 
 // Color is a color with its alpha value. The components have the same range as the samples of an image.
 type Color struct{ Red, Green, Blue, Black, Alpha float32 }
+
+// White is an opaque white color.
+var White = Color{Red: Max, Green: Max, Blue: Max, Alpha: Max}
 
 // ErrSize is the error for an image that is empty or too large for the address range.
 var ErrSize = errors.New("the size of the image is not possible")
@@ -94,11 +96,26 @@ func New(width, height int, space Colorspace, more ...Channel) (*Image, error) {
 		return nil, fmt.Errorf("%d×%d pixels: %w", width, height, ErrSize)
 	}
 	m := &Image{Space: space, Depth: 16, width: width, height: height, channels: channels}
+	m.Metadata = Metadata{Gamma: 1 / 2.2, Intent: Perceptual, Animation: Animation{Ticks: 100}, Background: White}
 	for i := range m.offsets {
 		m.offsets[i] = int8(slices.Index(channels, Channel(i)))
 	}
 	m.Pix = make([]float32, width*height*len(channels))
 	return m, nil
+}
+
+// NewLike makes an image with the channels, the color space and a copy of the metadata of another image. The samples are 0.
+//
+// Parameters:
+//   - width, height: the size in pixels.
+func (m *Image) NewLike(width, height int) (*Image, error) {
+	result, err := New(width, height, m.Space, m.channels[len(m.Space.Channels()):]...)
+	if err != nil {
+		return nil, err
+	}
+	result.Type, result.Depth, result.Palette = m.Type, m.Depth, slices.Clone(m.Palette)
+	result.Metadata = m.Metadata.Clone()
+	return result, nil
 }
 
 // Width returns the number of pixels in a row.

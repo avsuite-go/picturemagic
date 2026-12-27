@@ -24,6 +24,10 @@ on amd64. To prevent this, put an explicit conversion around the product: `float
 `Image.Pix` has the samples of a pixel one after the other, in the order of `Image.Channels`. A gray image has one color channel.
 `Image.ColorOffsets` gives the positions of red, green and blue for all images, so an operation needs no special code for gray.
 
+`Image.Metadata` has the information that is not in the samples: properties, profiles, page, resolution, orientation, animation and
+compression. An operation makes its result with `Image.NewLike`, which copies this information. It then changes the parts that are
+no longer correct, such as the page after a crop.
+
 ## Add a format
 
 1. Make the package `format/NAME`. Register each name in `init` with a `format.Format`.
@@ -36,6 +40,14 @@ on amd64. To prevent this, put an explicit conversion around the product: `float
 6. Add a comparison with the C program, a test with damaged files, a fuzz test and a benchmark. `format/pnm/pnm_test.go` is an
    example.
 7. Change the state in `internal/ledger/ledger.csv`.
+
+## Add an operation
+
+1. Make a function in a package for the group, such as `transform` or `colors`. The parameters are the image and the settings. The
+   results are a new image and an error. The function does not change its input.
+2. Keep the hot loops on rows (`Image.Row`). Work on all channels, and do not make a special function for each color space.
+3. Add a comparison with the C program for images with and without alpha, and for gray and color. Add a benchmark.
+4. Change the state of the options and operations in the ledger.
 
 ## Comparison with the C program
 
