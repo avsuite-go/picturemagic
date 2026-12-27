@@ -57,7 +57,7 @@ func mixSamplesVector(sums []float64, from [][]float32, weights []float64) {
 // acrossVector is the version of [Across] with vectors.
 func acrossVector(sums []float64, source []float32, spans []Span) {
 	count := inside(spans, len(source)/3-1) // A vector has one more sample than a pixel.
-	zero := vec.Broadcast(0) // In the loop, this instruction is very slow on amd64.
+	zero := vec.Broadcast(0)                // In the loop, this instruction is very slow on amd64.
 	for x, span := range spans[:count] {
 		sum, pixels := zero, source[span.First*3:]
 		for _, weight := range span.Weights {
