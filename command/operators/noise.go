@@ -26,6 +26,7 @@ import (
 	"github.com/avsuite-go/picturemagic/command"
 	"github.com/avsuite-go/picturemagic/internal/number"
 	"github.com/avsuite-go/picturemagic/raster"
+	"github.com/avsuite-go/picturemagic/statistics"
 )
 
 // init registers noise, automatic limits, gray images and color corrections.
@@ -81,7 +82,8 @@ func choice[T any](c *command.Call, list string, parse func(string) (T, bool)) (
 // noise adds noise with "+noise". The option "-noise" is an old name of "-statistic NonPeak".
 func noise(c *command.Call, p *command.Picture) (*raster.Image, error) {
 	if !c.Plus() {
-		return nil, errors.New("option has been replaced '-noise', use \"-statistic NonPeak\"")
+		c.Warn(errors.New("option has been replaced '-noise', use \"-statistic NonPeak\""))
+		return statistic(c, p, statistics.NonPeak, c.Arg())
 	}
 	kind, err := choice(c, "noise", colors.ParseNoise)
 	if err != nil {

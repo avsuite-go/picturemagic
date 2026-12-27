@@ -215,7 +215,7 @@ func Chop(m *raster.Image, width, height, x, y int) (*raster.Image, error) {
 	if !insideX || !insideY {
 		return nil, ErrOutside
 	}
-	result, err := newScaled(m, m.Width()-width, m.Height()-height)
+	result, err := NewScaled(m, m.Width()-width, m.Height()-height)
 	if err != nil {
 		return nil, err
 	}
