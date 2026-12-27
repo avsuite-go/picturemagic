@@ -48,7 +48,7 @@ func TestUser(t *testing.T) {
 		<policy domain="resource" name="throttle" value="5"/><policy domain="resource" name="disk" value="1GiB"/>
 		<policy domain="system" name="max-profile-size" value="1MiB"/><policy domain="system" name="font" value="a"/>
 		<policy domain="system" name="shred" value="2"/><policy domain="cache" name="memory-map" value="anonymous"/>
-		<policy domain="coder" rights="none" pattern="PS"/><policy domain="coder" rights="read" pattern="PNG"/>`,
+		<policy domain="filter" rights="none" pattern="ana*"/><policy domain="coder" rights="none" pattern="PS"/><policy domain="coder" rights="read" pattern="PNG"/>`,
 		`<policy domain="resource" name="width" value="1KP"/><policy domain="resource" name="height" value="9KP"/>
 		<policy domain="resource" name="throttle" value="3"/><policy domain="resource" name="disk"/>
 		<policy domain="system" name="max-profile-size" value="2MiB"/><policy domain="system" name="font" value="b"/>
@@ -72,6 +72,11 @@ func TestUser(t *testing.T) {
 			if err := p.CheckFormat(right, name, name); (err == nil) != (want&right != 0) {
 				t.Errorf("%s with %vgives %v", name, right, err)
 			}
+		}
+	}
+	for name, want := range map[string]bool{"analyze": false, "other": true} {
+		if err := p.CheckFilter(name); (err == nil) != want {
+			t.Errorf("the operation %s gives %v", name, err)
 		}
 	}
 	var none *Policy

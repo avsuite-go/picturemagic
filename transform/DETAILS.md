@@ -52,6 +52,23 @@ For 1920×1080 pixels and six points, a method needs between 18 ms (`Bilinear`) 
 For a gray image, the option `-sparse-color` of ImageMagick always needs numbers for green and blue, also if `-channel` does not select
 them. `SparseArguments` gives the channels for the numbers.
 
+## Resize that keeps the important parts
+
+`transform.Carve` removes seams or adds pixels to them. A seam is a line with one pixel in each row. The method is from the article "Seam
+Carving for Content-Aware Image Resizing" by S. Avidan and A. Shamir (2007).
+
+ImageMagick uses the library `liblqr` for the option `-liquid-rescale`. The port has no code from this library, because its license is
+different. Thus the two programs can remove different pixels.
+
+After each seam, `carver.remove` calculates only the costs that can change. To remove 200 columns from an image of 1920×1080 pixels:
+
+| Method | Time |
+|---|---|
+| Calculate only the costs that can change | 0.8 s |
+| Calculate all costs again | 4.6 s |
+
+A change of the height needs twice the time, because the function exchanges the rows and the columns.
+
 ## Pixels outside of the image
 
 `NewView` gives the rows of an image for any position, with a method for the positions outside. All goroutines can use the same view.
