@@ -28,11 +28,11 @@ runs:
         read -ra packages <<< "$PACKAGES"
         go vet "${packages[@]}"
         go test "${packages[@]}"
-    # The tests above compare each fast version of a function with its plain version. This step makes sure that the program also operates
-    # without vectors, as after "go install" without settings.
+    # The tests above use the best version of each function. This step tests the other levels: no vector package, as after "go install"
+    # without settings, then no assembly, and then only plain Go.
     - shell: bash
-      env:
-        GOEXPERIMENT: nosimd
       run: |
-        go build ./cmd/picmagic
-        go test ./internal/rows ./morphology
+        GOEXPERIMENT=nosimd go build ./cmd/picmagic
+        GOEXPERIMENT=nosimd go test ./internal/rows ./morphology
+        go test -tags purego ./internal/rows ./morphology
+        GOEXPERIMENT=nosimd go test -tags purego ./internal/rows ./morphology

@@ -66,10 +66,10 @@ func same(a, b []float64) bool {
 func check[F any](t *testing.T, name string, table *kernel.Table[F], call func(f F, l *lists)) {
 	var plain F
 	for version, f := range table.All() {
-		if version == "plain" {
+		if version == kernel.Plain {
 			plain = f
 		}
-		t.Run(name+"/"+version, func(t *testing.T) {
+		t.Run(name+"/"+version.String(), func(t *testing.T) {
 			for n := range 70 {
 				for _, rows := range []int{0, 1, 2, 3, 4, 5, 9} {
 					for _, special := range []bool{false, true} {
@@ -91,7 +91,7 @@ func check[F any](t *testing.T, name string, table *kernel.Table[F], call func(f
 func measure[F any](b *testing.B, name string, table *kernel.Table[F], call func(f F, l *lists)) {
 	l := newLists(1920*3, 13, false)
 	for version, f := range table.All() {
-		b.Run(name+"/"+version, func(b *testing.B) {
+		b.Run(name+"/"+version.String(), func(b *testing.B) {
 			for b.Loop() {
 				call(f, l)
 			}

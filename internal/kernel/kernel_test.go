@@ -11,24 +11,39 @@
 
 package kernel
 
-import "testing"
+import (
+	"slices"
+	"testing"
+)
 
-// TestTable makes sure that a table selects the last version that the processor supports.
+// TestTable makes sure that a table selects the highest level that the processor supports, in all sequences of the calls.
 func TestTable(t *testing.T) {
-	table := New(func() int { return 0 })
-	table.Add("good", func() int { return 1 }, true)
-	table.Add("missing", func() int { return 2 }, false)
-	if got := table.Best(); got != 1 {
-		t.Errorf("the best version is %d, want 1", got)
+	add := func(table *Table[func() Level], level Level, supported bool) {
+		table.Add(level, func() Level { return level }, supported)
 	}
-	var names []string
-	for name, f := range table.All() {
-		if f() != len(names) {
-			t.Errorf("%s is at the wrong position", name)
+	for _, test := range []struct {
+		add       []Level
+		supported bool
+		want      []Level
+	}{
+		{nil, true, []Level{Plain}},
+		{[]Level{Vector, Assembly}, true, []Level{Plain, Vector, Assembly}},
+		{[]Level{Assembly, Vector}, true, []Level{Plain, Vector, Assembly}},
+		{[]Level{Assembly, Vector}, false, []Level{Plain}},
+	} {
+		table := New(func() Level { return Plain })
+		for _, level := range test.add {
+			add(table, level, test.supported)
 		}
-		names = append(names, name)
-	}
-	if len(names) != 2 || names[0] != "plain" || names[1] != "good" {
-		t.Errorf("the versions are %q", names)
+		var got []Level
+		for level, f := range table.All() {
+			if f() != level {
+				t.Errorf("the version %v has the level %v", f(), level)
+			}
+			got = append(got, level)
+		}
+		if !slices.Equal(got, test.want) || table.Best() != got[len(got)-1] {
+			t.Errorf("%v: got %v, the best is %v, want %v", test.add, got, table.Best(), test.want)
+		}
 	}
 }
