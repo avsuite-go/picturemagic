@@ -148,8 +148,12 @@ func TestEncodeReference(t *testing.T) {
 			}
 			for _, name := range []string{"PAM", "PBM", "PFM", "PGM", "PHM", "PNM", "PPM"} {
 				for _, text := range []bool{false, true} {
+					var options format.EncodeOptions
+					if text {
+						options.Compression = raster.CompressionNone
+					}
 					var got bytes.Buffer
-					err := format.Encode(&got, images, name, &format.EncodeOptions{Uncompressed: text})
+					err := format.Encode(&got, images, name, &options)
 					if errors.Is(err, format.ErrUnsupported) {
 						continue
 					}

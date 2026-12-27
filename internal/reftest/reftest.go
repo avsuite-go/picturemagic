@@ -19,6 +19,7 @@ import (
 	"bytes"
 	"encoding/binary"
 	"encoding/json"
+	"fmt"
 	"math"
 	"os"
 	"os/exec"
@@ -90,6 +91,7 @@ type Image struct {
 	Space         string
 	Alpha         bool
 	Comment       string
+	Details       string    // The orientation, the page, the resolution and the time information.
 	Pix           []float32 // Red, green, blue, black and alpha for each pixel, with the same range as in the port.
 }
 
@@ -101,13 +103,13 @@ type Image struct {
 func (p Program) Read(t testing.TB, file []byte, format string) []Image {
 	t.Helper()
 	// The program cannot write the properties of several images as one JSON text, thus each line is one image.
-	const line = `[%w,%h,%z,"%[colorspace]","%A"]` + "\n"
+	const line = `[%w,%h,%z,"%[colorspace]","%A","%[orientation] %Wx%H%X%Y %xx%y %U %T %D"]` + "\n"
 	var images []Image
 	decoder := json.NewDecoder(bytes.NewReader(p.Run(t, file, format+":-", "-format", line, "info:-")))
 	for index := 0; decoder.More(); index++ {
 		var m Image
 		var alpha string
-		if err := decoder.Decode(&[]any{&m.Width, &m.Height, &m.Depth, &m.Space, &alpha}); err != nil {
+		if err := decoder.Decode(&[]any{&m.Width, &m.Height, &m.Depth, &m.Space, &alpha, &m.Details}); err != nil {
 			t.Fatal(err)
 		}
 		m.Alpha = alpha != "Undefined" && alpha != "False"
@@ -164,7 +166,7 @@ func Same(t testing.TB, got []*raster.Image, want []Image, tolerance float64) {
 	for i, w := range want {
 		g := got[i]
 		comment, _ := g.Properties.Get("comment")
-		have := Image{g.Width(), g.Height(), g.Depth, g.Space.String(), g.Has(raster.Alpha), comment, nil}
+		have := Image{g.Width(), g.Height(), g.Depth, g.Space.String(), g.Has(raster.Alpha), comment, details(g), nil}
 		pix := w.Pix
 		w.Pix = nil
 		if a, b := toJSON(have), toJSON(w); a != b {
@@ -180,6 +182,19 @@ func Same(t testing.TB, got []*raster.Image, want []Image, tolerance float64) {
 			}
 		}
 	}
+}
+
+// details returns the text for [Image.Details].
+func details(m *raster.Image) string {
+	page, resolution := m.Page, m.Resolution
+	if page.Width == 0 || page.Height == 0 {
+		page.Width, page.Height = m.Width(), m.Height()
+	}
+	if resolution.X == 0 || resolution.Y == 0 { // The C program shows these values if the file has none.
+		resolution.X, resolution.Y = 72, 72
+	}
+	return fmt.Sprintf("%v %dx%d%+d%+d %.6gx%.6g %v %d %v", m.Orientation, page.Width, page.Height, page.X, page.Y,
+		resolution.X, resolution.Y, resolution.Unit, m.Animation.Delay, m.Animation.Dispose)
 }
 
 // toJSON returns a text with all fields.

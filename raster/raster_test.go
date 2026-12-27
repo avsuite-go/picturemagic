@@ -14,6 +14,7 @@ package raster
 import (
 	"errors"
 	"math"
+	"slices"
 	"testing"
 )
 
@@ -71,6 +72,39 @@ func TestNew(t *testing.T) {
 	}
 	if len(m.Pix) != 2*3*5 || m.Offset(Black) != 3 || m.Offset(Alpha) != 4 || m.Has(Index) {
 		t.Errorf("the channels are %v with %d samples", m.Channels(), len(m.Pix))
+	}
+}
+
+// TestNewLike makes sure that a new image has the same details, and that a change to it does not change the first image.
+func TestNewLike(t *testing.T) {
+	a, err := New(2, 1, GRAY, Alpha)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.Orientation = RightTop
+	a.Profiles.Set("icc", []byte{1})
+	b, err := a.NewLike(1, 5)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(a.Channels(), b.Channels()) || b.Orientation != RightTop || b.Profiles.Len() != 1 {
+		t.Errorf("the new image has the channels %v and the details %+v", b.Channels(), b.Metadata)
+	}
+	b.Profiles.Delete("ICC")
+	if _, found := a.Profiles.Get("icc"); !found {
+		t.Error("the first image has lost its profile")
+	}
+}
+
+// TestCompression makes sure that each name has its value.
+func TestCompression(t *testing.T) {
+	for want, name := range map[Compression]string{CompressionZstd: "ZSTD", CompressionNone: "none", CompressionUnknown: "undefined"} {
+		if got, known := ParseCompression(name); got != want || !known {
+			t.Errorf("%s gives %v, %v", name, got, known)
+		}
+	}
+	if _, known := ParseCompression("x"); known {
+		t.Error("the name x is known")
 	}
 }
 
