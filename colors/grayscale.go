@@ -17,82 +17,47 @@ package colors
 
 import (
 	"math"
-	"strings"
 
 	"github.com/avsuite-go/picturemagic/raster"
 )
 
-// Intensity is a method to calculate the brightness of a color.
-type Intensity uint8
-
-// These are the values of [Intensity]. The methods with the name Luma use the samples of SRGB, and those with the name Luminance use
-// linear light.
-const (
-	IntensityUnknown Intensity = iota // The same as Rec709Luma.
-	Average                           // The mean of the three components.
-	Brightness                        // The largest component.
-	Lightness                         // The mean of the largest and the smallest component.
-	MeanSquare                        // The mean of the squares. Most results are more than [raster.Max].
-	Rec601Luma                        // The factors of ITU-R BT.601.
-	Rec601Luminance                   // The factors of ITU-R BT.601.
-	Rec709Luma                        // The factors of ITU-R BT.709.
-	Rec709Luminance                   // The factors of ITU-R BT.709.
-	RootMeanSquare                    // The square root of the mean of the squares.
-)
-
-// intensities has the names that ImageMagick uses.
-var intensities = []string{
-	"Undefined", "Average", "Brightness", "Lightness", "MS", "Rec601Luma", "Rec601Luminance", "Rec709Luma", "Rec709Luminance", "RMS",
-}
-
-// String returns the name that ImageMagick uses.
-func (i Intensity) String() string { return intensities[min(int(i), len(intensities)-1)] }
-
-// ParseIntensity returns the method with a name. The second result tells if the name is known. The function ignores the case of the
-// letters.
-func ParseIntensity(text string) (Intensity, bool) {
-	if strings.EqualFold(text, "mean") {
-		return Average, true
-	}
-	return find[Intensity](intensities, text)
-}
-
-// luminance tells if the method uses linear light.
-func (i Intensity) luminance() bool { return i == Rec601Luminance || i == Rec709Luminance }
-
-// of calculates the brightness of a color.
+// transfer returns the function that changes a sample to the light that a method needs. For most color spaces, it does nothing.
 //
 // Parameters:
-//   - p: the color.
-//   - space: the color space of the color.
-func (i Intensity) of(p pixel, space raster.Colorspace) float64 {
+//   - method: the calculation of the brightness.
+//   - screen, linear: the samples are those of SRGB, or they have linear light.
+func transfer(method raster.Intensity, screen, linear bool) func(float64) float64 {
+	switch weighted := method.Weighted(); {
+	case weighted && screen && method.Linear():
+		return Decode
+	case weighted && linear && !method.Linear():
+		return Encode
+	}
+	return func(v float64) float64 { return v }
+}
+
+// brightness calculates the brightness of a color. A gray color can give a result that is a little different from its samples.
+//
+// Parameters:
+//   - method: the calculation.
+//   - p: the color after [transfer].
+func brightness(method raster.Intensity, p pixel) float64 {
 	squares := func() float64 { return float64(p.x*p.x) + float64(p.y*p.y) + float64(p.z*p.z) }
-	switch i {
-	case Average:
+	switch method {
+	case raster.Average:
 		return (p.x + p.y + p.z) / 3
-	case Brightness:
+	case raster.Brightness:
 		return max(p.x, p.y, p.z)
-	case Lightness:
+	case raster.Lightness:
 		return (min(p.x, p.y, p.z) + max(p.x, p.y, p.z)) / 2
-	case MeanSquare:
-		return squares() / 3
-	case RootMeanSquare:
+	case raster.MeanSquare:
+		return squares() / (3 * raster.Max)
+	case raster.RootMeanSquare:
 		return math.Sqrt(squares()) / math.Sqrt(3)
-	}
-	switch {
-	case i.luminance() && space == raster.SRGB:
-		p = p.each(Decode)
-	case !i.luminance() && space == raster.RGB:
-		p = p.each(Encode)
-	}
-	switch i {
-	case Rec601Luma, Rec601Luminance:
-		if p.x == p.y && p.y == p.z {
-			return p.x
-		}
+	case raster.Rec601Luma, raster.Rec601Luminance:
 		return luma601(p)
 	}
-	return luma(p).x
+	return lumaSum(p).x
 }
 
 // Grayscale changes a color image to a gray image. The result has the color space GRAY, or LinearGRAY for the methods with the name
@@ -101,17 +66,26 @@ func (i Intensity) of(p pixel, space raster.Colorspace) float64 {
 // Parameters:
 //   - m: the image. It does not change.
 //   - method: the calculation of the gray samples.
-func Grayscale(m *raster.Image, method Intensity) (*raster.Image, error) {
+func Grayscale(m *raster.Image, method raster.Intensity) (*raster.Image, error) {
 	result, err := copyDirect(m)
 	if err != nil {
 		return nil, err
 	}
 	r, g, b := result.ColorOffsets()
+	light := transfer(method, m.Space == raster.SRGB, m.Space == raster.RGB)
 	eachPixel(result, func(p []float32) {
-		p[r] = float32(store(method.of(pixel{x: float64(p[r]), y: float64(p[g]), z: float64(p[b])}, m.Space)))
+		color := pixel{x: float64(p[r]), y: float64(p[g]), z: float64(p[b])}.each(light)
+		switch v := brightness(method, color); {
+		case method == raster.MeanSquare: // Only here, the C program does not divide by the maximum.
+			p[r] = float32(store(raster.Max * v))
+		case !method.Weighted() || color.x != color.y || color.y != color.z:
+			p[r] = float32(store(v))
+		default:
+			p[r] = float32(store(color.x))
+		}
 	})
 	space := raster.GRAY
-	if method.luminance() {
+	if method.Linear() {
 		space = raster.LinearGRAY
 	}
 	if result.Has(raster.Alpha) {
@@ -120,7 +94,7 @@ func Grayscale(m *raster.Image, method Intensity) (*raster.Image, error) {
 		result, err = result.Arrange(space)
 	}
 	if err == nil {
-		result.Type = raster.Grayscale
+		result.Type, result.Intensity = raster.Grayscale, method
 	}
 	return result, err
 }

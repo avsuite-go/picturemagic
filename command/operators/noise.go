@@ -56,7 +56,7 @@ func init() {
 		return colors.Correct(p.Image, correction), nil
 	})
 	register("grayscale", func(c *command.Call, p *command.Picture) (*raster.Image, error) {
-		method, err := choice(c, "pixelintensity", colors.ParseIntensity)
+		method, err := choice(c, "pixelintensity", raster.ParseIntensity)
 		if err != nil {
 			return nil, err
 		}

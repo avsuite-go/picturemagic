@@ -26,7 +26,7 @@ import (
 )
 
 // attributes has the settings that belong to an image, but that are not in [raster.Image].
-var attributes = []string{"black-point-compensation", "bordercolor", "compose", "filter", "fuzz", "gravity", "intensity",
+var attributes = []string{"black-point-compensation", "bordercolor", "compose", "filter", "fuzz", "gravity",
 	"interpolate", "mattecolor", "tile-offset", "virtual-pixel"}
 
 // sync copies the settings to the images. It occurs before each option, because an option uses the values in the images.
@@ -85,6 +85,12 @@ var setters = map[string]func(p *Picture, value string){
 	"endian": func(p *Picture, value string) {
 		if name, known := MatchName("endian", value); known {
 			p.LittleEndian = name == "LSB"
+		}
+	},
+	"intensity": func(p *Picture, value string) {
+		name, _ := MatchName("pixelintensity", value)
+		if method, known := raster.ParseIntensity(name); known {
+			p.Intensity = method
 		}
 	},
 	"intent":    func(p *Picture, value string) { setName(&p.Intent, "intent", value) },

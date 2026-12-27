@@ -139,6 +139,15 @@ var lines = [][]string{
 	{"noise.ppm", "-grayscale", "rec601luminance", "out.ppm"}, {"noise.ppm", "+grayscale", "mean", "out.pgm"}, {"noise.ppm", "-grayscale", "zz", "out.pgm"},
 	{"noise.ppm", "-cdl", "correct.cdl", "out.ppm"}, {"noise.ppm", "-colors", "5", "-cdl", "correct.cdl", "out.ppm"}, {"gray.pgm", "-cdl", "correct.cdl", "out.pgm"},
 	{"noise.ppm", "-cdl", "no.cdl", "out.ppm"}, {"noise.ppm", "-cdl", "red.ppm", "out.ppm"},
+	// Local contrast, groups of colors, and the method for the brightness.
+	{"noise.ppm", "-clahe", "2x2+20+3", "out.ppm"}, {"noise.ppm", "-clahe", "50%", "out.ppm"}, {"noise.ppm", "-clahe", "0x0+0+2", "out.ppm"},
+	{"noise.ppm", "-clahe", "zz", "out.ppm"}, {"noise.ppm", "-virtual-pixel", "mirror", "-clahe", "3x3+9+4", "out.ppm"},
+	{"noise.ppm", "-kmeans", "4", "-format", "%k %[dominant-color]", "-write", "info:", "out.ppm"}, {"noise.ppm", "-kmeans", "x5", "out.ppm"},
+	{"noise.ppm", "-kmeans", "3x2+1", "out.ppm"}, {"noise.ppm", "-kmeans", "zz", "out.ppm"}, {"noise.ppm", "-kmeans", "-4", "out.ppm"},
+	{"noise.ppm", "-define", "kmeans:seed-colors=red;blue", "-kmeans", "2", "-format", "%[dominant-color]", "-write", "info:", "out.ppm"},
+	{"noise.ppm", "-kmeans", "0", "out.ppm"}, {"noise.ppm", "-kmeans", "4x0", "out.ppm"},
+	{"noise.ppm", "-intensity", "mean", "-threshold", "50%", "out.ppm"}, {"noise.ppm", "-intensity", "brightness", "+intensity", "-threshold", "50%", "out.ppm"},
+	{"noise.ppm", "-intensity", "rms", "-auto-threshold", "otsu", "out.ppm"}, {"noise.ppm", "-set", "intensity", "lightness", "-equalize", "out.ppm"},
 	// The operations for the values of the pixels.
 	{"noise.ppm", "-evaluate", "add", "10%", "out.ppm"},
 	{"noise.ppm", "-evaluate", "sin", "3", "out.ppm"},
