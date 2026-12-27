@@ -34,7 +34,7 @@ var start = regexp.MustCompile(`^(?i:` + signature + `)\s*[-+]?\d+,\s*[-+]?\d+,\
 // init registers the names.
 func init() {
 	format.Register(
-		&format.Format{Name: "TXT", Description: "Text", Decode: decode, Encode: encode,
+		&format.Format{Name: "TXT", HostOrder: true, Description: "Text", Decode: decode, Encode: encode,
 			Detect: func(data []byte) bool { return start.Match(data) }},
 		&format.Format{Name: "SPARSE-COLOR", Module: "TXT", Description: "Sparse Color", Encode: encode})
 }

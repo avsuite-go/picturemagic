@@ -18,6 +18,7 @@ package compare
 import (
 	"fmt"
 	"math"
+	"slices"
 
 	"github.com/avsuite-go/picturemagic/colors"
 	"github.com/avsuite-go/picturemagic/internal/number"
@@ -36,7 +37,10 @@ type Window struct {
 // UsualWindow has the usual settings.
 var UsualWindow = Window{Radius: 5, Sigma: 1.5, K1: 0.01, K2: 0.03}
 
-// usualSpaces are the usual color spaces for [PerceptualHash].
+// UsualSpaces returns the usual color spaces for [PerceptualHash].
+func UsualSpaces() []raster.Colorspace { return slices.Clone(usualSpaces) }
+
+// usualSpaces are the color spaces of [UsualSpaces].
 var usualSpaces = []raster.Colorspace{raster.XyY, raster.HSB}
 
 // average returns a result with the mean of the distances of the channels.
@@ -263,7 +267,7 @@ func perceptual(p *pair, o *Options) (Result, error) {
 		var hashes [2]func(raster.Channel) [7]float64
 		for i, s := range p.sides {
 			var err error
-			if hashes[i], err = hash(s, space); err != nil {
+			if hashes[i], err = Hash(s, space); err != nil {
 				return Result{}, err
 			}
 		}
@@ -285,12 +289,14 @@ func perceptual(p *pair, o *Options) (Result, error) {
 	return r, nil
 }
 
-// hash prepares the hash of an image in a color space. The result is a function that calculates the numbers of one channel.
+// Hash prepares the hash of an image in a color space. The result is a function that calculates the numbers of one channel.
 //
 // Parameters:
 //   - s: the image.
 //   - space: the color space.
-func hash(s Side, space raster.Colorspace) (func(raster.Channel) [7]float64, error) {
+//
+// The numbers are for [PerceptualHash]. They change little if a program changes the size or the quality of the image.
+func Hash(s Side, space raster.Colorspace) (func(raster.Channel) [7]float64, error) {
 	m, err := morphology.Blur(s.Image, 0, 1, morphology.Options{Channels: s.Channels, Virtual: s.Virtual})
 	if err != nil {
 		return nil, err

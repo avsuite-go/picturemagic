@@ -126,7 +126,9 @@ var properties = map[string]property{
 		}
 		return "Over"
 	},
-	"compression": letters['C'], "depth": letters['z'], "directory": letters['d'], "extension": letters['e'],
+	"convex-hull":                func(s *Session, p *Picture) string { return pointTexts(hullOf(s, p)) },
+	"convex-hull:extreme-points": func(s *Session, p *Picture) string { return pointTexts(extremePoints(hullOf(s, p))) },
+	"compression":                letters['C'], "depth": letters['z'], "directory": letters['d'], "extension": letters['e'],
 	"gamma":  func(s *Session, p *Picture) string { return number.Format(p.Gamma, s.Precision()) },
 	"height": func(_ *Session, p *Picture) string { return strconv.Itoa(p.BaseHeight) },
 	"input":  letters['i'], "interlace": func(_ *Session, p *Picture) string {
@@ -229,6 +231,13 @@ func (s *Session) property(p *Picture, name string) (string, bool) {
 		var r geometry.Rect
 		geometry.Absolute(geometry.Paper(paper), &r)
 		return fmt.Sprintf("%dx%d", r.Width, r.Height), true
+	}
+	if _, found := cutPrefix(name, "minimum-bounding-box"); found && p != nil {
+		if v, found := p.Properties.Get(name); found && strings.Contains(name, ":") {
+			return v, true // A calculation before this one stored the value.
+		}
+		v := smallestBox(s, p)
+		return v, v != ""
 	}
 	get := properties[strings.ToLower(name)]
 	if get == nil || p == nil && !strings.EqualFold(name, "version") {

@@ -16,6 +16,7 @@
 package command
 
 import (
+	"cmp"
 	"fmt"
 	"io"
 	"iter"
@@ -27,8 +28,6 @@ import (
 
 	"github.com/avsuite-go/picturemagic/colors"
 	"github.com/avsuite-go/picturemagic/format"
-	"github.com/avsuite-go/picturemagic/geometry"
-	"github.com/avsuite-go/picturemagic/internal/number"
 	"github.com/avsuite-go/picturemagic/raster"
 	"github.com/avsuite-go/picturemagic/statistics"
 )
@@ -36,9 +35,7 @@ import (
 // report writes the full information of one image.
 type report struct {
 	strings.Builder
-	*Session
-	*Picture
-	scenes int // The number of images in the list.
+	facts
 }
 
 // inform writes all information about an image: its settings, statistics, colors and properties.
@@ -48,12 +45,18 @@ type report struct {
 //   - p: the image.
 //   - scenes: the number of images in the list.
 func (s *Session) inform(w io.Writer, p *Picture, scenes int) error {
-	r := &report{Session: s, Picture: p, scenes: scenes}
+	r := &report{facts: facts{s, p, scenes}}
 	r.file()
 	r.samples()
+	r.moments()
+	r.features()
+	r.ink()
 	r.palette()
 	r.settings()
+	r.outline()
 	r.tables()
+	r.profiles()
+	r.others()
 	r.costs()
 	_, err := io.WriteString(w, r.String())
 	return err
@@ -75,15 +78,6 @@ func (r *report) line(level int, name, pattern string, values ...any) {
 	r.WriteByte('\n')
 }
 
-// value returns the value of a percent escape, such as "colorspace".
-func (r *report) value(name string) string { return properties[name](r.Session, r.Picture) }
-
-// short returns a number with 6 digits.
-func short(v float64) string { return number.Format(v, 6) }
-
-// long returns a number with the digits that the user selected.
-func (r *report) long(v float64) string { return number.Format(v, r.Precision()) }
-
 // file writes the information about the file and the size of the image.
 func (r *report) file() {
 	r.WriteString("Image:\n")
@@ -103,9 +97,8 @@ func (r *report) file() {
 		}
 	}
 	r.line(1, "Class", "%s", class(r.Picture))
-	start := geometry.Rect{}
-	geometry.Absolute(attribute(r.Picture, "tile-offset"), &start)
-	r.line(1, "Geometry", "%dx%d%+d%+d", r.Width(), r.Height(), start.X, start.Y)
+	position := r.position()
+	r.line(1, "Geometry", "%dx%d%+d%+d", r.Width(), r.Height(), position.X, position.Y)
 	if r.BaseWidth != 0 && (r.BaseWidth != r.Width() || r.BaseHeight != r.Height()) {
 		r.line(1, "Base geometry", "%dx%d", r.BaseWidth, r.BaseHeight)
 	}
@@ -124,11 +117,7 @@ func (r *report) samples() {
 	if r.Type != kind {
 		r.line(1, "Base type", "%v", r.Type)
 	}
-	endian := "Undefined"
-	if r.LittleEndian {
-		endian = "LSB"
-	}
-	r.line(1, "Endianness", "%s", endian)
+	r.line(1, "Endianness", "%s", r.endian())
 	if depth := statistics.Depth(r.Image, r.Selection); depth != r.Depth {
 		r.line(1, "Depth", "%d/%d-bit", r.Depth, depth)
 	} else {
@@ -136,33 +125,44 @@ func (r *report) samples() {
 	}
 	r.line(1, "Channels", "%d.0", len(r.Channels()))
 	s := statistics.Of(r.Image, r.Selection)
-	channels := r.named(s.Channels)
+	values := map[raster.Channel]statistics.Values{}
+	for _, c := range s.Channels {
+		values[c.Channel] = c.Values
+	}
+	channels := r.labels("Channel %d")
 	r.line(1, "Channel depth", "")
 	for _, c := range channels {
-		r.line(2, c.name, "%d-bit", c.Depth)
+		r.line(2, c.name, "%d-bit", values[c.channel].Depth)
 	}
 	r.line(1, "Channel statistics", "")
 	r.line(2, "Pixels", "%d", r.Width()*r.Height())
 	for _, c := range channels {
-		r.values(c.name, c.Values)
+		r.values(c.name, values[c.channel])
 	}
 	if !r.Space.IsGray() {
 		r.line(1, "Image statistics", "")
 		r.values("Overall", s.Overall)
 	}
+}
+
+// ink writes the quantity of ink for an image with the colors of a printer.
+func (r *report) ink() {
 	if r.Space == raster.CMYK {
-		r.line(1, "Total ink density", "%s%%", r.long(100*statistics.Ink(r.Image)/raster.Max))
+		r.line(1, "Total ink density", "%s", r.inkText())
 	}
 }
 
-// namedValues has the statistics of a channel and its name.
-type namedValues struct {
-	name string
-	statistics.Values
+// label is a channel with its name.
+type label struct {
+	name    string
+	channel raster.Channel
 }
 
-// named gives names to the channels. As in ImageMagick, a color space without special names shows alpha two times.
-func (r *report) named(channels []statistics.Channel) []namedValues {
+// labels gives names to the selected channels. As in ImageMagick, a color space without special names shows alpha two times.
+//
+// Parameters:
+//   - other: the name for the channels of these color spaces. It can have a "%d" for the position of the channel.
+func (r *report) labels(other string) []label {
 	names := []string{"Red", "Green", "Blue", "Black"}
 	switch {
 	case r.Space.IsGray():
@@ -172,15 +172,18 @@ func (r *report) named(channels []statistics.Channel) []namedValues {
 	case r.Space != raster.SRGB && r.Space != raster.RGB:
 		names = nil
 	}
-	var result []namedValues
-	for _, c := range channels {
-		if names == nil {
-			result = append(result, namedValues{fmt.Sprint("Channel ", r.Offset(c.Channel)), c.Values})
+	var result []label
+	for i, c := range r.Channels() {
+		if c == raster.Index || !r.Selection.Has(c) {
+			continue
 		}
-		if c.Channel == raster.Alpha {
-			result = append(result, namedValues{"Alpha", c.Values})
+		if names == nil {
+			result = append(result, label{strings.Replace(other, "%d", fmt.Sprint(i), 1), c})
+		}
+		if c == raster.Alpha {
+			result = append(result, label{"Alpha", c})
 		} else if names != nil {
-			result = append(result, namedValues{names[c.Channel], c.Values})
+			result = append(result, label{names[c], c})
 		}
 	}
 	return result
@@ -189,10 +192,7 @@ func (r *report) named(channels []statistics.Channel) []namedValues {
 // values writes the statistics of one channel. The first number of a line agrees with the depth of the image. The number in
 // parentheses is relative to full intensity.
 func (r *report) values(name string, v statistics.Values) {
-	scale := 1.0
-	if r.Depth > 0 && r.Depth <= 16 {
-		scale = 1 / float64(float32(raster.Max)/float32(raster.DepthMax(r.Depth)))
-	}
+	scale := r.scale()
 	pair := func(name, space string, v, scaled float64) {
 		r.line(3, name, "%s%s(%s)", r.long(scaled), space, r.long(v/raster.Max))
 	}
@@ -209,15 +209,8 @@ func (r *report) values(name string, v statistics.Values) {
 
 // palette writes the first transparent color, the colors of a simple image, and the palette.
 func (r *report) palette() {
-	if alpha := r.Offset(raster.Alpha); alpha >= 0 {
-		step := len(r.Channels())
-		for i := alpha; i < len(r.Pix); i += step {
-			if r.Pix[i] == 0 {
-				c := colors.At(r.Image, i/step%r.Width(), i/step/r.Width())
-				r.line(1, "Alpha", "%s   %s", c.Name(r.Precision()), c.Hex())
-				break
-			}
-		}
+	if c, found := r.clear(); found {
+		r.line(1, "Alpha", "%s   %s", c.Name(r.Precision()), c.Hex())
 	}
 	entries, few := statistics.Histogram(r.Image, statistics.ListLimit)
 	if r.Has(raster.Index) {
@@ -249,11 +242,7 @@ func (r *report) settings() {
 	if r.Gamma != 0 {
 		r.line(1, "Gamma", "%s", short(r.Gamma))
 	}
-	linear := r.Space == raster.RGB || r.Space == raster.XYZ || r.Space == raster.XyY
-	if c := r.Chromaticities; c != nil || !r.Space.IsGray() && !linear {
-		if c == nil {
-			c = &raster.SRGBPrimaries
-		}
+	if c := r.Primaries(); c != (raster.Primaries{}) {
 		r.line(1, "Chromaticity", "")
 		for _, part := range []struct {
 			name string
@@ -265,23 +254,9 @@ func (r *report) settings() {
 	if r.Tile.Width*r.Tile.Height != 0 {
 		r.line(1, "Tile geometry", "%dx%d%+d%+d", r.Tile.Width, r.Tile.Height, r.Tile.X, r.Tile.Y)
 	}
-	named := func(c raster.Color) string {
-		return colors.Spec{Color: c, Depth: 16, HasAlpha: c.Alpha != raster.Max}.Name(r.Precision())
+	for _, c := range r.colors() {
+		r.line(1, c.name+" color", "%s", c.Name(r.Precision()))
 	}
-	setting := func(name, usual string) string {
-		if c, err := colors.Parse(attribute(r.Picture, name)); err == nil && attribute(r.Picture, name) != "" {
-			return c.Name(r.Precision())
-		}
-		return usual
-	}
-	r.line(1, "Matte color", "%s", setting("mattecolor", "grey74"))
-	r.line(1, "Background color", "%s", named(r.Background))
-	r.line(1, "Border color", "%s", setting("bordercolor", "srgb(223,223,223)"))
-	transparent := "black"
-	if r.Transparent != nil {
-		transparent = named(*r.Transparent)
-	}
-	r.line(1, "Transparent color", "%s", transparent)
 	r.line(1, "Interlace", "%s", r.value("interlace"))
 	r.line(1, "Intensity", "%s", r.Intensity)
 	r.line(1, "Compose", "%s", r.value("compose"))
@@ -311,31 +286,42 @@ func (r *report) settings() {
 	r.line(1, "Orientation", "%v", r.Orientation)
 }
 
-// tables writes the profiles, the properties and the other values with names.
-func (r *report) tables() {
-	if r.Profiles.Len() > 0 {
-		r.line(1, "Profiles", "")
-		for name, data := range sorted(&r.Profiles) {
-			r.line(2, "Profile-"+name, "%d bytes", len(data))
-			if strings.EqualFold(name, "iptc") {
-				r.captions(data)
-			}
+// table writes a list of texts with names.
+//
+// Parameters:
+//   - title: the name of the list.
+//   - table: the texts.
+func (r *report) table(title string, table raster.Properties) {
+	if table.Len() == 0 {
+		return
+	}
+	r.line(1, title, "")
+	for name, value := range sorted(&table) {
+		r.line(2, name, "%s", value)
+	}
+}
+
+// tables writes the properties of the image.
+func (r *report) tables() { r.table("Properties", r.properties()) }
+
+// others writes the texts that are not a part of the image.
+func (r *report) others() {
+	r.table("Artifacts", r.Artifacts)
+	r.table("Registry", r.registry)
+}
+
+// profiles writes the names and the sizes of the profiles.
+func (r *report) profiles() {
+	if r.Profiles.Len() == 0 {
+		return
+	}
+	r.line(1, "Profiles", "")
+	for name, data := range sorted(&r.Profiles) {
+		r.line(2, "Profile-"+name, "%d bytes", len(data))
+		if strings.EqualFold(name, "iptc") {
+			r.captions(data)
 		}
 	}
-	list := func(title string, table raster.Properties) {
-		if table.Len() == 0 {
-			return
-		}
-		r.line(1, title, "")
-		for name, value := range sorted(&table) {
-			r.line(2, name, "%s", value)
-		}
-	}
-	properties := r.Properties.Clone()
-	properties.Set("signature", statistics.Signature(r.Image, r.Selection))
-	list("Properties", properties)
-	list("Artifacts", r.Artifacts)
-	list("Registry", r.registry)
 }
 
 // sorted returns the values of a table in the order of their names. The order ignores the case of the letters.
@@ -361,6 +347,14 @@ var captionNames = map[byte]string{5: "Image Name", 7: "Edit Status", 10: "Prior
 	92: "Sub-Location", 95: "Province State", 100: "Country Code", 101: "Country", 103: "Original Transmission Reference",
 	105: "Headline", 110: "Credit", 115: "Src", 116: "Copyright String", 120: "Caption", 121: "Local Caption", 122: "Caption Writer"}
 
+// captionName returns the name of a record in an IPTC profile. It is empty if the record has no name.
+func captionName(record byte) string {
+	if record >= 200 && record <= 219 {
+		return fmt.Sprint("Custom Field ", record-199)
+	}
+	return captionNames[record]
+}
+
 // captions writes the texts of an IPTC profile.
 func (r *report) captions(data []byte) {
 	for i := 0; i+5 < len(data); {
@@ -369,13 +363,7 @@ func (r *report) captions(data []byte) {
 			continue
 		}
 		set, record := data[i+1], data[i+2]
-		name := captionNames[record]
-		switch {
-		case record >= 200 && record <= 219:
-			name = fmt.Sprint("Custom Field ", record-199)
-		case name == "":
-			name = "unknown"
-		}
+		name := cmp.Or(captionName(record), "unknown")
 		length := int(data[i+3])<<8 | int(data[i+4])
 		i += 5
 		length = min(length, len(data)-i)
@@ -406,3 +394,99 @@ func (r *report) costs() {
 func clock(d time.Duration) string {
 	return fmt.Sprintf("%d:%02d.%03d", int(d.Minutes()), int(d.Seconds())%60, d.Milliseconds()%1000)
 }
+
+// moments writes the shape of the light in the channels, and the perceptual hash, if the user selected this.
+func (r *report) moments() {
+	if _, found := r.identifyOption("moments"); !found {
+		return
+	}
+	scale := math.Pow(2, float64(r.Depth)) - 1
+	write := func(name string, s statistics.Shape) {
+		r.line(2, name, "")
+		r.line(3, "Centroid", "%s,%s", r.long(s.Center.X), r.long(s.Center.Y))
+		r.line(3, "Ellipse Semi-Major/Minor axis", "%s,%s", r.long(s.Axes.X), r.long(s.Axes.Y))
+		r.line(3, "Ellipse angle", "%s", r.long(s.Angle))
+		r.line(3, "Ellipse eccentricity", "%s", r.long(s.Eccentricity))
+		r.line(3, "Ellipse intensity", "%s (%s)", r.long(scale*s.Intensity), r.long(s.Intensity))
+		// The invariants change with a power of the scale.
+		for i, power := range [...]float64{1, 2, 3, 3, 6, 4, 6, 4} {
+			r.line(3, fmt.Sprint("I", i+1), "%s (%s)", r.long(s.Invariants[i]/math.Pow(scale, power)), r.long(s.Invariants[i]))
+		}
+	}
+	shape, all := r.shapes()
+	r.line(1, "Channel Hu moments", "")
+	for _, c := range r.labels("Channel %d") {
+		write(c.name, shape(c.channel))
+	}
+	if !r.Space.IsGray() {
+		r.line(1, "Image moments", "")
+		write("Overall", all)
+	}
+	spaces, hash, err := r.hash()
+	if err != nil {
+		return // The information does not have the hash if there is not sufficient memory for it.
+	}
+	r.line(1, "Channel perceptual hash", "%s", strings.Join(spaces, ", "))
+	for _, c := range r.Channels() {
+		if c == raster.Index {
+			continue
+		}
+		r.line(2, fmt.Sprint("Channel ", int(c)), "")
+		for i, numbers := range hash(c) {
+			r.line(3, fmt.Sprint("PH", i+1), "%s", strings.Join(numbers, ", "))
+		}
+	}
+}
+
+// features writes the texture of the channels, if the user selected this.
+func (r *report) features() {
+	text, found := r.identifyOption("features")
+	if !found {
+		return
+	}
+	features := r.featuresOf(toInt(text))
+	if features == nil {
+		return
+	}
+	r.line(1, "Channel features (horizontal, vertical, left and right diagonals, average)", "")
+	for _, c := range r.labels("Channel %d") {
+		r.line(2, c.name, "")
+		f := features(c.channel)
+		for i, texts := range r.featureTexts(&f) {
+			r.line(3, featureNames[i], "")
+			r.WriteString("        " + strings.Join(texts, ", ") + "\n")
+		}
+	}
+}
+
+// outline writes the smallest shapes around the object in the image, if the user selected this.
+func (r *report) outline() {
+	if text, _ := r.identifyOption("convex-hull"); !isTrue(text) {
+		return
+	}
+	if hull := hullOf(r.Session, r.Picture); len(hull) > 0 {
+		r.line(1, "Convex hull", "%s", pointTexts(hull))
+	}
+	if box := smallestBox(r.Session, r.Picture); box != "" {
+		r.line(1, "Minimum bounding box", "%s", box)
+	}
+}
+
+// locations writes the positions of the highest or the lowest samples of each channel.
+//
+// Parameters:
+//   - l: the settings.
+func (r *report) locations(l location) {
+	fmt.Fprintf(r, "Channel %s locations:\n", l.name)
+	for _, c := range r.labels("Channel") {
+		target, points := statistics.Locations(r.Image, r.Offset(c.channel), l.lowest, exact, l.limit)
+		fmt.Fprintf(r, "  %s: %s (%s)", c.name, r.long(target), r.long(target/raster.Max))
+		for _, p := range points {
+			fmt.Fprintf(r, " %d,%d", p.X, p.Y)
+		}
+		r.WriteByte('\n')
+	}
+}
+
+// exact is the tolerance to find equal samples.
+const exact = 1e-12

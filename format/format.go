@@ -53,6 +53,9 @@ type Format struct {
 	PrefixOnly bool
 	// Single tells that a file can have only one image. The command line then writes each image to its own file.
 	Single bool
+	// HostOrder tells that the images have the byte order of the processor, because the format does not select one. The port always
+	// uses little endian, and then the results do not depend on the computer.
+	HostOrder bool
 	// Generate makes images from the text after the name, such as "red" for "xc:red". It is nil if the format has files.
 	Generate func(text string, o *DecodeOptions) ([]*raster.Image, error)
 	// Decode reads all images of a file. It is nil if the port cannot read the format.
@@ -190,10 +193,18 @@ func (f *Format) Read(data []byte, o *DecodeOptions) ([]*raster.Image, error) {
 	if o == nil {
 		o = &DecodeOptions{}
 	}
+	f.setOrder(images)
 	for _, m := range images {
 		metadata.Load(m, !Disabled(&o.Defines, "exif:sync-image"), !Disabled(&o.Defines, "tiff:sync-image"))
 	}
 	return images, nil
+}
+
+// setOrder writes the byte order into new images. For the reason, refer to [Format.HostOrder].
+func (f *Format) setOrder(images []*raster.Image) {
+	for _, m := range images {
+		m.LittleEndian = m.LittleEndian || f.HostOrder
+	}
 }
 
 // Make makes images from a text. Use it if [Format.Generate] is not nil.
@@ -206,6 +217,7 @@ func (f *Format) Make(text string, o *DecodeOptions) ([]*raster.Image, error) {
 	if err != nil {
 		return nil, fmt.Errorf("make %s: %w", f.Name, err)
 	}
+	f.setOrder(images)
 	return images, nil
 }
 

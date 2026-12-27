@@ -78,3 +78,31 @@ The times of `Filter` for a color image of 1920×1080 pixels. The C program uses
 `statistics.Polynomial` adds the powers of the samples of several images. As in the C program, it adds the channels at the same position
 in a pixel, and not the channels with the same name. For example, it adds the alpha channel of a gray image to the green
 channel of a color image.
+
+## Shape, texture and outline
+
+`statistics.Shapes` describes the light in a channel with an ellipse and with numbers that do not change if the image turns. `MomentsOf`
+gives the values for the perceptual hash.
+
+`statistics.FeaturesOf` counts how frequently two intensities are neighbors. ImageMagick uses a table with one row and one column for
+each intensity. For an image with 16 bits, this table can be larger than the memory. The port makes a sorted list of the pairs that are
+there. The list is never longer than two times the number of the pixels.
+
+`statistics.Hull` gives the smallest shape without dents around an object. It uses only the first and the last pixel of each row.
+`statistics.SmallestBox` tries a rectangle on each side of this shape.
+
+The times are for the full program with the option `-verbose info:` or the format JSON. The images are color images from `plasma:fractal`.
+
+| Work | Image | Port | C program |
+|---|---|---|---|
+| Moments and hash | 1000×1000, 16 bits | 178 ms | 457 ms |
+| Outline | 1000×1000, 16 bits | 68 ms | 223 ms |
+| Features | 1000×1000, 8 bits | 207 ms | 1577 ms |
+| Features | 100×100, 16 bits | 28 ms | not sufficient memory |
+| Features | 1000×1000, 16 bits | 1.6 s | not sufficient memory |
+
+ImageMagick has some rules that are not usual, and the port does the same:
+
+- The maximum correlation coefficient never has a value.
+- The probabilities use the number of the pairs that are fully in the image, but the pairs at the edge are also in the sums. Thus the sum
+  of the probabilities is larger than 1.
