@@ -31,6 +31,7 @@ import (
 	"github.com/avsuite-go/picturemagic/composite"
 	"github.com/avsuite-go/picturemagic/geometry"
 	"github.com/avsuite-go/picturemagic/internal/number"
+	"github.com/avsuite-go/picturemagic/metadata"
 	"github.com/avsuite-go/picturemagic/raster"
 	"github.com/avsuite-go/picturemagic/transform"
 )
@@ -324,7 +325,12 @@ func extent(c *command.Call, p *command.Picture) (*raster.Image, error) {
 	if _, found := c.Setting(p, "compose:clamp"); !found {
 		o.NoClamp = true
 	}
-	return composite.Draw(canvas, p.Image, method, o)
+	result, err := composite.Draw(canvas, p.Image, method, o)
+	if err != nil {
+		return nil, err
+	}
+	metadata.MovePaths(&result.Metadata, p.Width(), p.Height(), r)
+	return result, nil
 }
 
 // splice puts empty columns and rows into an image.

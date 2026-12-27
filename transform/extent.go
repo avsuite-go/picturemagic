@@ -16,7 +16,9 @@
 package transform
 
 import (
+	"github.com/avsuite-go/picturemagic/geometry"
 	"github.com/avsuite-go/picturemagic/internal/number"
+	"github.com/avsuite-go/picturemagic/metadata"
 	"github.com/avsuite-go/picturemagic/raster"
 )
 
@@ -36,6 +38,7 @@ func Extent(m *raster.Image, width, height, x, y int, background raster.Color) (
 		return nil, err
 	}
 	draw(result, m, limit(x), limit(y), hasAlpha)
+	metadata.MovePaths(&result.Metadata, m.Width(), m.Height(), geometry.Rect{Width: width, Height: height, X: x, Y: y})
 	return result, nil
 }
 
