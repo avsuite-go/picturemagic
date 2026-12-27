@@ -167,7 +167,7 @@ func (e *encoder) direct(alpha bool, o *format.EncodeOptions) {
 	switch e.bits = 24; {
 	case alpha && e.version > 3:
 		e.bits, e.compression = 32, methodBitfields
-	case alpha && e.version == 3 && enabled(&o.Defines, "bmp3:alpha"):
+	case alpha && e.version == 3 && format.Enabled(&o.Defines, "bmp3:alpha"):
 		e.bits = 32
 	}
 }
