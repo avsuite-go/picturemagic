@@ -17,8 +17,8 @@ package colors
 
 import (
 	"math"
-	"strconv"
 
+	"github.com/avsuite-go/picturemagic/internal/number"
 	"github.com/avsuite-go/picturemagic/raster"
 )
 
@@ -101,7 +101,7 @@ func newModel(space raster.Colorspace, data *raster.Metadata, o Options) model {
 	case raster.LCHuv:
 		return absolute(white.toLCHuv, white.fromLCHuv)
 	case raster.Jzazbz:
-		luminance := number(&data.Properties, "white-luminance", 10000)
+		luminance := property(&data.Properties, "white-luminance", 10000)
 		if luminance <= 0 {
 			luminance = 10000
 		}
@@ -114,16 +114,16 @@ func newModel(space raster.Colorspace, data *raster.Metadata, o Options) model {
 	}
 }
 
-// number returns a property with a number.
+// property returns a property with a number. A text without a number is 0, as in the C program.
 //
 // Parameters:
 //   - properties: the properties of the image.
 //   - name: the name of the property.
-//   - usual: the result if there is no such property, or if it is not a number.
-func number(properties *raster.Properties, name string, usual float64) float64 {
-	text, _ := properties.Get(name)
-	v, err := strconv.ParseFloat(text, 64)
-	if err != nil || math.IsInf(v, 0) || math.IsNaN(v) {
+//   - usual: the result if there is no such property, or if the number is not finite.
+func property(properties *raster.Properties, name string, usual float64) float64 {
+	text, ok := properties.Get(name)
+	v, _ := number.Parse(text)
+	if !ok || math.IsInf(v, 0) || math.IsNaN(v) {
 		return usual
 	}
 	return v
@@ -233,12 +233,12 @@ func largest(a, b, c float64) float64 {
 //   - properties: the properties of the image, with the settings.
 func film(properties *raster.Properties) model {
 	const steps = 1024.0
-	gamma := number(properties, "film-gamma", 0.6)
+	gamma := property(properties, "film-gamma", 0.6)
 	if gamma <= 0 {
 		gamma = 0.6
 	}
-	white := max(0, min(number(properties, "reference-white", 685), steps))
-	low := min(max(0, min(number(properties, "reference-black", 95), steps)), white)
+	white := max(0, min(property(properties, "reference-white", 685), steps))
+	low := min(max(0, min(property(properties, "reference-black", 95), steps)), white)
 	black := math.Pow(10, (low-white)*0.002*reciprocal(gamma))
 
 	// Each table is made on its first use, because a conversion usually needs only one of them.

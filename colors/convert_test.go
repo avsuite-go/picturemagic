@@ -119,6 +119,7 @@ func TestSettings(t *testing.T) {
 		{raster.Log, "film-gamma", "0.8", D65},
 		{raster.Log, "reference-black", "200", D65},
 		{raster.Log, "reference-white", "50", D65},
+		{raster.Log, "reference-white", "text", D65},
 	}
 	for _, test := range tests {
 		for _, direction := range [][2]raster.Colorspace{{raster.SRGB, test.space}, {test.space, raster.SRGB}} {
