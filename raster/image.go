@@ -113,6 +113,16 @@ var White = Color{Red: Max, Green: Max, Blue: Max, Alpha: Max}
 // ErrSize is the error for an image that is empty or too large for the address range.
 var ErrSize = errors.New("the size of the image is not possible")
 
+// guard examines the size of each new image. It is nil if there are no limits.
+var guard func(width, height int, bytes int64) error
+
+// SetGuard sets a function that can prevent large images in all packages. Call it before other goroutines make images.
+//
+// Parameters:
+//   - f: returns an error to prevent an image. Its parameters are the size in pixels, and the number of bytes for the samples. The
+//     value nil removes the limits.
+func SetGuard(f func(width, height int, bytes int64) error) { guard = f }
+
 // New makes a black image. An image with an alpha channel is fully transparent.
 //
 // Parameters:
@@ -123,6 +133,11 @@ func New(width, height int, space Colorspace, more ...Channel) (*Image, error) {
 	channels := slices.Concat(space.Channels(), more)
 	if width <= 0 || height <= 0 || width > math.MaxInt/4/len(channels)/height {
 		return nil, fmt.Errorf("%d×%d pixels: %w", width, height, ErrSize)
+	}
+	if guard != nil {
+		if err := guard(width, height, 4*int64(width)*int64(height)*int64(len(channels))); err != nil {
+			return nil, err
+		}
 	}
 	m := &Image{Space: space, Depth: 16, width: width, height: height, channels: channels}
 	m.Metadata = Metadata{Gamma: 1 / 2.2, Intent: Perceptual, Animation: Animation{Ticks: 100}, Background: White}

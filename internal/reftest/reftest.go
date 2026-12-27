@@ -38,7 +38,16 @@ const Variable = "MAGICK_REFERENCE"
 const Version = "7.1.2-39"
 
 // Program is the C program of ImageMagick.
-type Program struct{ path string }
+type Program struct {
+	path        string
+	environment []string
+}
+
+// With returns the program with more environment variables, such as "NAME=VALUE".
+func (p Program) With(environment ...string) Program {
+	p.environment = slices.Concat(p.environment, environment)
+	return p
+}
 
 // Find returns the C program, or skips the test.
 func Find(t testing.TB) Program {
@@ -47,7 +56,7 @@ func Find(t testing.TB) Program {
 	if path == "" {
 		t.Skip(Variable + " is not set")
 	}
-	p := Program{path}
+	p := Program{path: path}
 	if version := string(p.Run(t, nil, "-version")); !strings.Contains(version, "ImageMagick "+Version+" Q16-HDRI") {
 		t.Fatalf("%s is not ImageMagick %s Q16-HDRI: %s", path, Version, version)
 	}
@@ -83,7 +92,7 @@ func (p Program) Messages(args ...string) (string, error) {
 func (p Program) command(input []byte, args []string) *exec.Cmd {
 	cmd := exec.Command(p.path, args...)
 	// The configuration of the computer must not change the result.
-	cmd.Env = []string{"HOME=/nonexistent", "LC_ALL=C"}
+	cmd.Env = append([]string{"HOME=/nonexistent", "LC_ALL=C"}, p.environment...)
 	cmd.Stdin = bytes.NewReader(input)
 	return cmd
 }
@@ -125,11 +134,18 @@ type Image struct {
 func (p Program) Read(t testing.TB, file []byte, format string) []Image {
 	t.Helper()
 	images := parseDetails(t, p.Run(t, file, format+":-", "-format", detailsFormat, "info:-"))
+	comments := strings.Split(string(p.Run(t, file, format+":-", "-format", "%[comment]\x1e", "info:-")), "\x1e")
+	raw := []byte(nil)
+	if len(images) > 0 {
+		raw = p.Run(t, file, slices.Concat([]string{format + ":-"}, exact, []string{images[0].channels() + ":-"})...)
+	}
 	for index := range images {
 		m := &images[index]
-		source := format + ":-[" + strconv.Itoa(index) + "]"
-		m.Comment = string(p.Run(t, file, source, "-format", "%[comment]", "info:-"))
-		m.Pix = p.samples(t, file, source, *m)
+		m.Comment = comments[index]
+		m.Pix, raw = unpack(t, raw, *m)
+	}
+	if len(raw) != 0 {
+		t.Fatalf("the C program gives %d more bytes", len(raw))
 	}
 	return images
 }
@@ -156,21 +172,6 @@ func parseDetails(t testing.TB, text []byte) []Image {
 
 // exact has the arguments that let the C program write samples as numbers with 64 bits.
 var exact = []string{"-define", "quantum:format=floating-point", "-depth", "64", "-endian", "LSB"}
-
-// samples returns the samples of an image. The program writes them as numbers with 64 bits, thus they are exact.
-//
-// Parameters:
-//   - file: the file.
-//   - source: the format and the index of the image.
-//   - m: the image with its size and color space.
-func (p Program) samples(t testing.TB, file []byte, source string, m Image) []float32 {
-	t.Helper()
-	pix, rest := unpack(t, p.Run(t, file, slices.Concat([]string{source}, exact, []string{m.channels() + ":-"})...), m)
-	if len(rest) != 0 {
-		t.Fatalf("the C program gives %d more bytes", len(rest))
-	}
-	return pix
-}
 
 // channels returns the name of the format that has all samples of an image.
 func (m *Image) channels() string {

@@ -63,11 +63,14 @@ func big(numbers ...uint32) (data []byte) {
 
 // headerData returns the contents of the chunk IHDR.
 func headerData(h header) []byte {
-	interlaced := byte(0)
+	interlaced, filter := byte(0), byte(0)
 	if h.interlaced {
 		interlaced = 1
 	}
-	return append(big(uint32(h.width), uint32(h.height)), byte(h.depth), h.colorType, 0, 0, interlaced)
+	if h.difference {
+		filter = 64
+	}
+	return append(big(uint32(h.width), uint32(h.height)), byte(h.depth), h.colorType, 0, filter, interlaced)
 }
 
 // noise returns random filtered rows. Each filter occurs.
@@ -158,7 +161,7 @@ func typeFiles() (list []testFile) {
 		for _, depth := range t.depths {
 			for _, interlaced := range []bool{false, true} {
 				for _, size := range [][2]int{{13, 11}, {1, 1}, {3, 2}, {8, 9}} {
-					h := header{size[0], size[1], depth, t.colorType, interlaced}
+					h := header{size[0], size[1], depth, t.colorType, interlaced, false}
 					name := fmt.Sprintf("type %d depth %d size %d interlaced %v", t.colorType, depth, size, interlaced)
 					var chunks [][]byte
 					if t.colorType == typePalette {
@@ -185,7 +188,7 @@ func typeFiles() (list []testFile) {
 
 // metadataFiles returns files with chunks that are not necessary for the pixels, in correct and in wrong variants.
 func metadataFiles() (list []testFile) {
-	gray, color := header{2, 1, 8, typeGray, false}, header{2, 1, 8, typeRGB, false}
+	gray, color := header{2, 1, 8, typeGray, false, false}, header{2, 1, 8, typeRGB, false, false}
 	add := func(name string, chunks ...[]byte) {
 		list = append(list, testFile{name + " gray", simple(gray, chunks...)}, testFile{name + " color", simple(color, chunks...)})
 	}
@@ -290,7 +293,7 @@ func metadataFiles() (list []testFile) {
 		piece("bKGD", 0, 1, 0, 2, 0, 3), piece("orNT", 5), piece("PLTE", 1, 2, 3), piece("IEND"), []byte("other data"))
 	list = append(list, testFile{"chunks after the pixels", noColors})
 
-	indexed := header{4, 2, 2, typePalette, false}
+	indexed := header{4, 2, 2, typePalette, false, false}
 	list = append(list,
 		testFile{"palette background", simple(indexed, colorsFor(2), piece("bKGD", 3))},
 		testFile{"palette background too large", simple(indexed, colorsFor(2), piece("bKGD", 4))},
@@ -306,11 +309,11 @@ func metadataFiles() (list []testFile) {
 		testFile{"palette with color wrong size", simple(color, piece("PLTE", 1, 2, 3, 4))},
 		testFile{"alpha before palette with color", simple(color, piece("tRNS", 0, 1, 0, 2, 0, 3), colorsFor(3))},
 		testFile{"alpha too large", simple(gray, piece("tRNS", 1, 0))},
-		testFile{"alpha with alpha", simple(header{2, 1, 8, typeRGBA, false}, piece("tRNS", 0, 1, 0, 2, 0, 3))},
+		testFile{"alpha with alpha", simple(header{2, 1, 8, typeRGBA, false, false}, piece("tRNS", 0, 1, 0, 2, 0, 3))},
 		testFile{"empty chunks for pixels", split(color)},
 	)
 	for _, depth := range []int{1, 2, 4, 16} {
-		list = append(list, testFile{fmt.Sprint("background with depth ", depth), simple(header{2, 1, depth, typeGray, false}, piece("bKGD", 0, 1))})
+		list = append(list, testFile{fmt.Sprint("background with depth ", depth), simple(header{2, 1, depth, typeGray, false, false}, piece("bKGD", 0, 1))})
 	}
 	return list
 }
@@ -328,7 +331,7 @@ func split(h header) []byte {
 
 // damagedFiles returns files that a reader must refuse.
 func damagedFiles() (list []testFile) {
-	h, end := header{5, 3, 8, typeRGB, false}, piece("IEND")
+	h, end := header{5, 3, 8, typeRGB, false, false}, piece("IEND")
 	start, pixels, padding := piece("IHDR", headerData(h)...), deflate(noise(h, 0)), piece("tEXt", bytes.Repeat([]byte("t"), 40)...)
 	good := assemble(start, padding, piece("IDAT", pixels...), end)
 	change := func(position int, value byte) []byte {
@@ -368,7 +371,7 @@ func damagedFiles() (list []testFile) {
 		{"old page size", assemble(start, padding, piece("vpAg", 1, 2), piece("IDAT", pixels...), end)},
 		{"page size after", assemble(start, padding, piece("IDAT", pixels...), piece("caNv", 1, 2), end)},
 	}
-	indexed := header{4, 2, 2, typePalette, false}
+	indexed := header{4, 2, 2, typePalette, false, false}
 	small := colorsFor(1)
 	list = append(list,
 		testFile{"no palette", simple(indexed, padding)},

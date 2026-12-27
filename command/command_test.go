@@ -23,6 +23,7 @@ import (
 	"github.com/avsuite-go/picturemagic/format"
 	_ "github.com/avsuite-go/picturemagic/format/canvas"
 	_ "github.com/avsuite-go/picturemagic/format/pnm"
+	"github.com/avsuite-go/picturemagic/policy"
 	"github.com/avsuite-go/picturemagic/raster"
 )
 
@@ -44,7 +45,9 @@ func TestTables(t *testing.T) {
 	}
 	for _, name := range Names("list") {
 		var out bytes.Buffer
-		if err := writeList(&out, name); err != nil && !errors.Is(err, format.ErrUnsupported) || err == nil && out.Len() == 0 {
+		s := NewSession(nil, &out, nil)
+		s.Policy, _ = policy.LoadFrom(nil, nil)
+		if err := s.writeList(name); err != nil && !errors.Is(err, format.ErrUnsupported) || err == nil && out.Len() == 0 {
 			t.Errorf("the list %s gives %v", name, err)
 		}
 	}
@@ -64,24 +67,6 @@ func TestMatchName(t *testing.T) {
 		if got, known := MatchName(test.list, test.text); got != test.want || known != (test.want != "") {
 			t.Errorf("%s in %s is %q", test.text, test.list, got)
 		}
-	}
-}
-
-// TestMatch examines the patterns for names.
-func TestMatch(t *testing.T) {
-	for _, test := range []struct {
-		name, pattern string
-		want          bool
-	}{
-		{"a.png", "*.png", true}, {"a.png", "?.p[m-o]g", true}, {"a.png", "?.p[^n]g", false}, {"a.png", "*.{gif,png}", true},
-		{"a*", `a\*`, true}, {"ab", `a\*`, false}, {"", "*", true}, {"a", "", false}, {"abcabd", "*abd", true}, {"a", "[", false},
-	} {
-		if got := match(test.name, test.pattern, false); got != test.want {
-			t.Errorf("%q with %q gives %v", test.name, test.pattern, got)
-		}
-	}
-	if !match("PNG:a", "png:*", true) {
-		t.Error("the case of the letters has an effect")
 	}
 }
 

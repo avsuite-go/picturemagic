@@ -18,7 +18,6 @@ package command
 import (
 	"fmt"
 	"io"
-	"os"
 	"slices"
 	"strings"
 
@@ -141,13 +140,14 @@ func (c *Call) setProperty(p *Picture, name, value string) error {
 			return err
 		}
 		p.Image = m
+	case "intensity": // The C program looks for the name in a list without entries. Thus only the option -intensity has an effect.
 	case "compress", "density", "intent", "loop", "page":
 		setters[key](p, value)
 	case "rendering-intent":
 		setters["intent"](p, value)
 	case "units":
 		setName(&p.Resolution.Unit, "units", value) // This does not change the resolution.
-	case "compose", "gravity", "intensity", "interpolate", "tile-offset":
+	case "compose", "gravity", "interpolate", "tile-offset":
 		p.Attributes.Set(key, value)
 	case "delay":
 		setDelay(p, value)
@@ -201,7 +201,7 @@ func (c *Call) addProfile(p *Picture, text string) error {
 	if name == "" {
 		name = extension(n.path)
 	}
-	data, err := os.ReadFile(n.path)
+	data, err := c.ReadData(n.path)
 	if err != nil {
 		return fmt.Errorf("unable to open file '%s': %w", n.path, reason(err))
 	}

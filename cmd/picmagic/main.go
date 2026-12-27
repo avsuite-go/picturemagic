@@ -31,6 +31,7 @@ import (
 	"github.com/avsuite-go/picturemagic/command"
 	_ "github.com/avsuite-go/picturemagic/command/operators"
 	_ "github.com/avsuite-go/picturemagic/format/all"
+	"github.com/avsuite-go/picturemagic/policy"
 )
 
 // main runs the program.
@@ -60,6 +61,11 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 // start does the arguments that show information about the program, the arguments for a tool such as "identify", or a full command
 // line.
 func start(s *command.Session, args []string) error {
+	rules, err := policy.Load()
+	if err != nil {
+		return err
+	}
+	s.UsePolicy(rules)
 	run, usage := s.Run, command.Usage
 	if len(args) > 0 {
 		if t := command.FindTool(args[0]); t != nil {

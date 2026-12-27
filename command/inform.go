@@ -290,11 +290,7 @@ func (r *report) settings() {
 	}
 	r.line(1, "Transparent color", "%s", transparent)
 	r.line(1, "Interlace", "%s", r.value("interlace"))
-	intensity, known := MatchName("intensity", attribute(r.Picture, "intensity"))
-	if !known {
-		intensity = "Undefined"
-	}
-	r.line(1, "Intensity", "%s", intensity)
+	r.line(1, "Intensity", "%s", r.Intensity)
 	r.line(1, "Compose", "%s", r.value("compose"))
 	if r.Page != (raster.Page{}) {
 		r.line(1, "Page geometry", "%s", pageText(r.Picture))

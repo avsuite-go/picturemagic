@@ -50,8 +50,8 @@ var calculated = []string{"date:", "exif:", "icc:", "signature", "xmp:"}
 //   - format: the name of its format.
 func (p Program) SameMetadata(t testing.TB, got *raster.Image, file []byte, format string) {
 	t.Helper()
-	var all []struct{ Image description }
-	if err := json.Unmarshal(p.Run(t, file, format+":-[0]", "json:-"), &all); err != nil || len(all) != 1 {
+	all := []struct{ Image description }{{description{Iterations: 1}}} // The C program does not write the value 1.
+	if err := json.Unmarshal(p.Run(t, file, append(firstImage(format), "json:-")...), &all); err != nil || len(all) != 1 {
 		t.Fatalf("the C program gives JSON for %d images: %v", len(all), err)
 	}
 	want := all[0].Image
@@ -74,12 +74,25 @@ func (p Program) SameMetadata(t testing.TB, got *raster.Image, file []byte, form
 	compare("chromaticities", fmt.Sprintf("%.6g", [...]raster.Point{c.Red, c.Green, c.Blue, c.White}),
 		fmt.Sprintf("%.6g", [...]raster.Point{w.RedPrimary, w.GreenPrimary, w.BluePrimary, w.WhitePrimary}))
 	b := got.Background
-	compare("background", fmt.Sprintf("#%04X%04X%04X", raster.To16(b.Red), raster.To16(b.Green), raster.To16(b.Blue)), want.BackgroundColor)
+	background := fmt.Sprintf("#%04X%04X%04X", raster.To16(b.Red), raster.To16(b.Green), raster.To16(b.Blue))
+	if b.Alpha != raster.Max {
+		background += fmt.Sprintf("%04X", raster.To16(b.Alpha))
+	}
+	compare("background", background, want.BackgroundColor)
 	compare("interlace", got.Interlace.String(), want.Interlace)
 	compare("compression", got.Compression.String(), want.Compression)
 	compare("iterations", strconv.Itoa(got.Animation.Iterations), strconv.Itoa(want.Iterations))
 	p.sameProperties(t, got, want.Properties)
 	p.sameProfiles(t, got, slices.Sorted(maps.Keys(want.Profiles)), file, format)
+}
+
+// firstImage returns the arguments that let the C program read a full file and keep only the first image. The index "[0]" is not the
+// same: some readers then stop before they apply the information after the image.
+//
+// Parameters:
+//   - format: the name of the format.
+func firstImage(format string) []string {
+	return []string{format + ":-", "(", "-clone", "0", ")", "-delete", "0--2"}
 }
 
 // sameProperties compares the properties. It ignores those that the C program calculates.
@@ -122,7 +135,7 @@ func (p Program) sameProfiles(t testing.TB, got *raster.Image, names []string, f
 	for name, data := range contents {
 		switch name {
 		case "exif", "xmp", "iptc", "icc", "8bim":
-			if want := p.Run(t, file, format+":-[0]", name+":-"); string(want) != string(data) {
+			if want := p.Run(t, file, append(firstImage(format), name+":-")...); string(want) != string(data) {
 				t.Errorf("profile %s: %.100q, the C program has %.100q", name, data, want)
 			}
 		}

@@ -152,19 +152,15 @@ func histogram(m *raster.Image, light func(p []float32) float64) *[raster.Max + 
 	return &counts
 }
 
-// intensity returns a function that calculates the brightness of the first pixel in a row.
+// intensity returns a function that calculates the brightness of the first pixel in a row. The image selects the method.
 func intensity(m *raster.Image) func(row []float32) float64 {
 	if len(m.Channels()) == 1 {
 		return func(row []float32) float64 { return float64(row[0]) }
 	}
 	r, g, b := m.ColorOffsets()
-	linear := m.Space == raster.RGB || m.Space == raster.LinearGRAY
+	light := transfer(m.Intensity, m.Space == raster.SRGB || m.Space == raster.GRAY, m.Space == raster.RGB || m.Space == raster.LinearGRAY)
 	return func(row []float32) float64 {
-		p := pixel{x: float64(row[r]), y: float64(row[g]), z: float64(row[b])}
-		if linear {
-			p = p.each(Encode)
-		}
-		return lumaSum(p).x
+		return brightness(m.Intensity, pixel{x: float64(row[r]), y: float64(row[g]), z: float64(row[b])}.each(light))
 	}
 }
 

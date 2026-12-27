@@ -60,7 +60,7 @@ func TestDecodeDamaged(t *testing.T) {
 
 // TestLimits makes sure that the reader obeys the limits, and that it does not use memory for a small file with a very large size.
 func TestLimits(t *testing.T) {
-	small := simple(header{4, 2, 8, typeRGB, false})
+	small := simple(header{4, 2, 8, typeRGB, false, false})
 	for name, test := range map[string]struct {
 		data   []byte
 		limits format.Limits
@@ -69,7 +69,7 @@ func TestLimits(t *testing.T) {
 		"width":      {small, format.Limits{Width: 3}, format.ErrLimit},
 		"memory":     {small, format.Limits{Memory: 4*4*2*3 - 1}, format.ErrLimit},
 		"sufficient": {small, format.Limits{Memory: 4 * 4 * 2 * 3}, nil},
-		"too large": {assemble(piece("IHDR", headerData(header{1 << 20, 1 << 20, 16, typeRGBA, false})...),
+		"too large": {assemble(piece("IHDR", headerData(header{1 << 20, 1 << 20, 16, typeRGBA, false, false})...),
 			piece("IDAT", deflate(make([]byte, 100))...), piece("IEND")), format.Limits{Memory: 1 << 62}, format.ErrCorrupt},
 	} {
 		if _, err := format.Decode(test.data, "", &format.DecodeOptions{Limits: &test.limits}); !errors.Is(err, test.want) {
