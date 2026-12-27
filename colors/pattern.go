@@ -146,7 +146,7 @@ func RandomThreshold(m *raster.Image, low, high float64, o NoiseOptions) (*raste
 		switch {
 		case v < low:
 			return 0
-		case v <= high && v <= raster.Max*random.next():
+		case v <= high && v <= raster.Max*random.Next():
 			return 0
 		}
 		return raster.Max

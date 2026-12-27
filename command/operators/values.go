@@ -107,7 +107,7 @@ func evaluate(c *command.Call, p *command.Picture) (*raster.Image, error) {
 		return nil, c.Invalid(strings.Join(c.Args, " "))
 	}
 	limit, _ := c.Setting(p, "evaluate:clamp")
-	o := colors.EvaluateOptions{Channels: p.Selection, Clamp: isTrue(limit), Seed: seed(c, p)}
+	o := colors.EvaluateOptions{Channels: p.Selection, Clamp: isTrue(limit), Seed: c.Seed(p)}
 	return colors.Evaluate(p.Image, operator, command.ParseInterval(c.Args[1], raster.Max+1), o)
 }
 

@@ -115,5 +115,5 @@ func randomThreshold(c *command.Call, p *command.Picture) (*raster.Image, error)
 		v.Sigma = v.Rho
 	}
 	f := percent(flags, raster.Max)
-	return colors.RandomThreshold(p.Image, v.Rho*f, v.Sigma*f, colors.NoiseOptions{Channels: p.Selection, Seed: seed(c, p)})
+	return colors.RandomThreshold(p.Image, v.Rho*f, v.Sigma*f, colors.NoiseOptions{Channels: p.Selection, Seed: c.Seed(p)})
 }

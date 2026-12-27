@@ -108,20 +108,9 @@ func sized(change func(c *command.Call, p *command.Picture, width, height int) (
 	}
 }
 
-// named returns the constant for a setting. The value is 0 if the setting is not there or if its name is not known.
-//
-// Parameters:
-//   - p: the image that can have its own setting.
-//   - setting: the name of the setting, such as "filter:window".
-//   - list: the name of the list for [command.MatchName].
-//   - parse: the function that finds the constant for a name.
+// named returns the constant for a setting. For the parameters, refer to [command.Named].
 func named[T ~uint8](c *command.Call, p *command.Picture, setting, list string, parse func(string) (T, bool)) T {
-	text, _ := c.Setting(p, setting)
-	name, _ := command.MatchName(list, text)
-	if v, known := parse(name); known {
-		return v
-	}
-	return 0
+	return command.Named(c.Session, p, setting, list, parse)
 }
 
 // numeric returns a setting as a number, or nil if the setting is not there.
