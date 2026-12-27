@@ -42,11 +42,18 @@ type Format struct {
 	// Detect tells if a file has this format. The parameter is the start of the file. It is nil if only the name of the file
 	// can tell this.
 	Detect func(start []byte) bool
+	// Single tells that a file can have only one image. The command line then writes each image to its own file.
+	Single bool
+	// Generate makes images from the text after the name, such as "red" for "xc:red". It is nil if the format has files.
+	Generate func(text string, o *DecodeOptions) ([]*raster.Image, error)
 	// Decode reads all images of a file. It is nil if the port cannot read the format.
 	Decode func(s *Source, o *DecodeOptions) ([]*raster.Image, error)
 	// Encode writes images. It is nil if the port cannot write the format. It does not change the images.
 	Encode func(w io.Writer, images []*raster.Image, o *EncodeOptions) error
 }
+
+// CanRead tells if the port can get images from the format.
+func (f *Format) CanRead() bool { return f.Decode != nil || f.Generate != nil }
 
 // DecodeOptions has the options for all readers. The value nil is not permitted for a [Format], but [Decode] accepts it.
 type DecodeOptions struct {
@@ -97,12 +104,12 @@ func All() []*Format {
 	return list
 }
 
-// detect returns the format of a file. The start of the file has priority over the name.
+// Detect returns the format of a file. The start of the file has priority over the name.
 //
 // Parameters:
 //   - data: the file.
 //   - name: the name of the format that the caller expects, or an empty string.
-func detect(data []byte, name string) (*Format, error) {
+func Detect(data []byte, name string) (*Format, error) {
 	for _, f := range All() {
 		if f.Detect != nil && f.Detect(data) {
 			return f, nil
@@ -121,13 +128,15 @@ func detect(data []byte, name string) (*Format, error) {
 //   - name: the format for files that do not start with a signature, such as the extension of the file. It can be empty.
 //   - o: the options, or nil.
 func Decode(data []byte, name string, o *DecodeOptions) ([]*raster.Image, error) {
-	f, err := detect(data, name)
+	f, err := Detect(data, name)
 	if err != nil {
 		return nil, err
 	}
-	if f.Decode == nil {
-		return nil, fmt.Errorf("read %s: %w", f.Name, ErrUnsupported)
-	}
+	return f.Read(data, o)
+}
+
+// prepare returns a copy of the options, with the usual limits if there are none.
+func prepare(o *DecodeOptions) *DecodeOptions {
 	options := DecodeOptions{}
 	if o != nil {
 		options.Limits, options.Defines = o.Limits, o.Defines
@@ -135,9 +144,34 @@ func Decode(data []byte, name string, o *DecodeOptions) ([]*raster.Image, error)
 	if options.Limits == nil {
 		options.Limits = &DefaultLimits
 	}
-	images, err := f.Decode(NewSource(data), &options)
+	return &options
+}
+
+// Read reads all images of a file with this format. It does not examine the start of the file.
+//
+// Parameters:
+//   - data: the file.
+//   - o: the options, or nil.
+func (f *Format) Read(data []byte, o *DecodeOptions) ([]*raster.Image, error) {
+	if f.Decode == nil {
+		return nil, fmt.Errorf("read %s: %w", f.Name, ErrUnsupported)
+	}
+	images, err := f.Decode(NewSource(data), prepare(o))
 	if err != nil {
 		return nil, fmt.Errorf("read %s: %w", f.Name, err)
+	}
+	return images, nil
+}
+
+// Make makes images from a text. Use it if [Format.Generate] is not nil.
+//
+// Parameters:
+//   - text: the text after the name of the format and the colon.
+//   - o: the options, or nil.
+func (f *Format) Make(text string, o *DecodeOptions) ([]*raster.Image, error) {
+	images, err := f.Generate(text, prepare(o))
+	if err != nil {
+		return nil, fmt.Errorf("make %s: %w", f.Name, err)
 	}
 	return images, nil
 }

@@ -17,6 +17,7 @@ import (
 	"fmt"
 	"math"
 	"math/rand/v2"
+	"slices"
 	"testing"
 
 	"github.com/avsuite-go/picturemagic/raster"
@@ -29,11 +30,15 @@ import (
 //   - args: the arguments for the change, such as "-crop" and "10x10+1+2".
 func (p Program) Apply(t testing.TB, m *raster.Image, args ...string) []Image {
 	t.Helper()
-	all := append([]string{"MIFF:-"}, args...)
-	all = append(all, "-define", "quantum:format=floating-point", "-depth", "64", "MIFF:-")
-	images := p.Read(t, p.Run(t, miff(m), all...), "MIFF")
+	file := miff(m)
+	images := parseDetails(t, p.Run(t, file, slices.Concat([]string{"MIFF:-"}, args, []string{"-format", detailsFormat, "info:-"})...))
+	if len(images) == 0 {
+		t.Fatal("the C program gives no image")
+	}
+	raw := p.Run(t, file, slices.Concat([]string{"MIFF:-"}, args, exact, []string{images[0].channels() + ":-"})...)
 	for i := range images {
 		images[i].Depth = m.Depth // The depth of the file above is only for the transfer.
+		images[i].Pix, raw = unpack(t, raw, images[i])
 	}
 	return images
 }

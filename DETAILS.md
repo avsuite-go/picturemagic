@@ -5,9 +5,10 @@
 | Package | Contents |
 |---|---|
 | `raster` | The image type, color spaces, and the change between integers and samples. |
-| `transform` | Crop, trim, extent, turn, mirror, and other changes of size and position. |
+| `transform` | Resize with all filters, crop, trim, extent, turn, mirror, and other changes of size and position. |
 | `format` | The list of the formats, detection, limits, and the functions `Decode` and `Encode`. |
 | `format/pnm` | PBM, PGM, PPM, PNM, PAM, PFM and PHM. |
+| `format/canvas` | XC, CANVAS and NULL, which make images with one color. |
 | `format/all` | Registers all formats. |
 | `geometry` | Reads the geometry arguments, such as `50%x20+3-4!`, and applies the gravity. |
 | `colors` | Changes between color spaces, the reduction of colors, types, depth and contrast, the names of the colors, and the text form of colors, such as `rgb(255,0,0)`. |
@@ -48,7 +49,6 @@ Some behavior of ImageMagick is not usual, and the port does the same:
 - OHTA, YCC, Rec601YCbCr, Rec709YCbCr and Log round the samples to 16 bits. The other color spaces do not.
 - An image in CMYK does not use linear light, but one color, such as a background, does.
 - PGM, PFM and PHM files from CMYK contain the samples of the inks. PPM files contain sRGB.
-
 - `colors.Stretch` and `colors.Threshold` also change the alpha channel.
 - The Floyd-Steinberg method of `colors.SetDepth` gives differences only to the next pixel in the row.
 
@@ -64,6 +64,14 @@ alpha channel. The results are identical to those of the C program for all dithe
 The result has the channel `raster.Index` with the number of the color, and also the colors themselves. Thus the operations that do
 not know palettes work without a change.
 
+## Resize
+
+`transform.Resize` calculates the weights for each column and each row one time, and then goes through the image two times. The
+order of the two steps and the order of the additions are the same as in ImageMagick, because they have an effect on the rounding.
+The rows are independent, so all processors work at the same time. The result does not depend on the number of processors.
+
+Do not merge or sort the weights of `transform.Scale`. Their order and small remainders come from the method of ImageMagick.
+
 ## Add a format
 
 1. Make the package `format/NAME`. Register each name in `init` with a `format.Format`.
@@ -72,10 +80,11 @@ not know palettes work without a change.
 3. Use `raster.Layout` for samples with full bytes.
 4. Return an error that wraps `format.ErrCorrupt` for damaged files. Return `format.ErrUnsupported` for a part that is missing. Do
    not write a result that is different from the result of ImageMagick.
-5. Import the package in `format/all`.
-6. Add a comparison with the C program, a test with damaged files, a fuzz test and a benchmark. `format/pnm/pnm_test.go` is an
+5. Set `Format.Single` if a file can have only one image. For a format without files, such as `xc:red`, write `Format.Generate`.
+6. Import the package in `format/all`.
+7. Add a comparison with the C program, a test with damaged files, a fuzz test and a benchmark. `format/pnm/pnm_test.go` is an
    example.
-7. Change the state in `internal/ledger/ledger.csv`.
+8. Change the state in `internal/ledger/ledger.csv`.
 
 ## Add an operation
 
@@ -165,5 +174,16 @@ Benchmarks of `transform` with a color image with alpha of 1920×1080 pixels, on
 | Flop, turn by 90 degrees, trim | 9 to 10 ms |
 | Splice | 17 ms |
 | Extent, with an alpha channel | 32 ms |
+
+Benchmarks of the resize operations with a color image of 1920×1080 pixels without alpha:
+
+| Operation | Time |
+|---|---|
+| Resize to 800×450 | 7.4 ms |
+| Resize to 800×450, with an alpha channel | 13 ms |
+| Resize to 3840×2160 | 36 ms |
+| Scale to 800×450 | 3.1 ms |
+| Sample to 800×450 | 0.6 ms |
+| Thumbnail of 160×90 | 1.4 ms |
 
 Run them with `go test -run '^$' -bench . ./format/pnm ./colors ./transform`.

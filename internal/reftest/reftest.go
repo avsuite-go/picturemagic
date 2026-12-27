@@ -23,6 +23,7 @@ import (
 	"math"
 	"os"
 	"os/exec"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -102,24 +103,38 @@ type Image struct {
 //   - format: the name of its format.
 func (p Program) Read(t testing.TB, file []byte, format string) []Image {
 	t.Helper()
-	// The program cannot write the properties of several images as one JSON text, thus each line is one image.
-	const line = `[%w,%h,%z,"%[colorspace]","%A","%[orientation] %Wx%H%X%Y %xx%y %U %T %D"]` + "\n"
+	images := parseDetails(t, p.Run(t, file, format+":-", "-format", detailsFormat, "info:-"))
+	for index := range images {
+		m := &images[index]
+		source := format + ":-[" + strconv.Itoa(index) + "]"
+		m.Comment = string(p.Run(t, file, source, "-format", "%[comment]", "info:-"))
+		m.Pix = p.samples(t, file, source, *m)
+	}
+	return images
+}
+
+// detailsFormat lets the C program write the details of an image. The program cannot write the properties of several images as one
+// JSON text, thus each line is one image.
+const detailsFormat = `[%w,%h,%z,"%[colorspace]","%A","%[orientation] %Wx%H%X%Y %xx%y %U %T %D"]` + "\n"
+
+// parseDetails reads the lines that the C program writes with [detailsFormat].
+func parseDetails(t testing.TB, text []byte) []Image {
+	t.Helper()
 	var images []Image
-	decoder := json.NewDecoder(bytes.NewReader(p.Run(t, file, format+":-", "-format", line, "info:-")))
-	for index := 0; decoder.More(); index++ {
+	for decoder := json.NewDecoder(bytes.NewReader(text)); decoder.More(); {
 		var m Image
 		var alpha string
 		if err := decoder.Decode(&[]any{&m.Width, &m.Height, &m.Depth, &m.Space, &alpha, &m.Details}); err != nil {
 			t.Fatal(err)
 		}
 		m.Alpha = alpha != "Undefined" && alpha != "False"
-		source := format + ":-[" + strconv.Itoa(index) + "]"
-		m.Comment = string(p.Run(t, file, source, "-format", "%[comment]", "info:-"))
-		m.Pix = p.samples(t, file, source, m)
 		images = append(images, m)
 	}
 	return images
 }
+
+// exact has the arguments that let the C program write samples as numbers with 64 bits.
+var exact = []string{"-define", "quantum:format=floating-point", "-depth", "64", "-endian", "LSB"}
 
 // samples returns the samples of an image. The program writes them as numbers with 64 bits, thus they are exact.
 //
@@ -129,27 +144,35 @@ func (p Program) Read(t testing.TB, file []byte, format string) []Image {
 //   - m: the image with its size and color space.
 func (p Program) samples(t testing.TB, file []byte, source string, m Image) []float32 {
 	t.Helper()
-	channels := "RGBA"
-	if m.Space == "CMYK" {
-		channels = "CMYKA"
+	pix, rest := unpack(t, p.Run(t, file, slices.Concat([]string{source}, exact, []string{m.channels() + ":-"})...), m)
+	if len(rest) != 0 {
+		t.Fatalf("the C program gives %d more bytes", len(rest))
 	}
-	raw := p.Run(t, file, source, "-define", "quantum:format=floating-point", "-depth", "64", "-endian", "LSB", channels+":-")
-	return p.unpack(t, raw, channels, m)
+	return pix
 }
 
-// unpack changes the bytes of the program to samples.
+// channels returns the name of the format that has all samples of an image.
+func (m *Image) channels() string {
+	if m.Space == "CMYK" {
+		return "CMYKA"
+	}
+	return "RGBA"
+}
+
+// unpack reads the samples of an image. It returns the samples and the bytes after them.
 //
 // Parameters:
-//   - raw: the bytes, with 64 bits for each sample.
-//   - channels: "RGBA" or "CMYKA".
-//   - m: the image with its size.
-func (Program) unpack(t testing.TB, raw []byte, channels string, m Image) []float32 {
+//   - raw: the output of the C program with the arguments [exact].
+//   - m: the image with its size and color space.
+func unpack(t testing.TB, raw []byte, m Image) (pix []float32, rest []byte) {
 	t.Helper()
-	n := len(channels)
-	if len(raw) != 8*n*m.Width*m.Height {
+	n := len(m.channels())
+	size := 8 * n * m.Width * m.Height
+	if len(raw) < size {
 		t.Fatalf("the C program gives %d bytes for %d×%d pixels", len(raw), m.Width, m.Height)
 	}
-	pix := make([]float32, 0, 5*m.Width*m.Height)
+	raw, rest = raw[:size], raw[size:]
+	pix = make([]float32, 0, 5*m.Width*m.Height)
 	for ; len(raw) > 0; raw = raw[8*n:] {
 		var v [5]float32
 		for i := range n {
@@ -160,7 +183,7 @@ func (Program) unpack(t testing.TB, raw []byte, channels string, m Image) []floa
 		}
 		pix = append(pix, v[:]...)
 	}
-	return pix
+	return pix, rest
 }
 
 // Same reports the first difference between the images of the port and of the C program.
@@ -263,8 +286,6 @@ func expand(m *raster.Image) []float32 {
 //   - args: the operations and settings, for example "-colorspace", "Lab".
 func (p Program) Convert(t testing.TB, m *raster.Image, args ...string) Image {
 	t.Helper()
-	// Numbers with 64 bits keep all samples, also those outside of the usual range.
-	exact := []string{"-define", "quantum:format=floating-point", "-depth", "64", "-endian", "LSB"}
 	channels, all := "RGB", expand(m)
 	if m.Space == raster.CMYK {
 		channels = "CMYK"
@@ -278,7 +299,7 @@ func (p Program) Convert(t testing.TB, m *raster.Image, args ...string) Image {
 			raw = binary.LittleEndian.AppendUint64(raw, math.Float64bits(float64(v)/raster.Max))
 		}
 	}
-	command := append(exact, "-size", fmt.Sprintf("%dx%d", m.Width(), m.Height()), channels+":-",
+	command := append(slices.Clone(exact), "-size", fmt.Sprintf("%dx%d", m.Width(), m.Height()), channels+":-",
 		"-set", "colorspace", m.Space.String())
 	command = append(command, args...)
 	// The program would change the samples to SRGB when it writes them, thus the name of the space changes before that.
@@ -291,10 +312,6 @@ func (p Program) Convert(t testing.TB, m *raster.Image, args ...string) Image {
 	if space, _ := raster.ParseColorspace(result.Space); !space.IsSRGBCompatible() && space != raster.CMYK {
 		command = append(command, "-set", "colorspace", "sRGB")
 	}
-	channels = "RGBA"
-	if result.Space == "CMYK" {
-		channels = "CMYKA"
-	}
-	result.Pix = p.unpack(t, p.Run(t, raw, append(command, "-depth", "64", channels+":-")...), channels, result)
+	result.Pix, _ = unpack(t, p.Run(t, raw, slices.Concat(command, exact, []string{result.channels() + ":-"})...), result)
 	return result
 }

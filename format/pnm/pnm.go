@@ -31,29 +31,27 @@ import (
 	"github.com/avsuite-go/picturemagic/format"
 )
 
-// variants has the characters that can come after the letter P.
-const variants = "1234567fFhH"
-
 // commentProperty is the name of the property that contains the comments of a file.
 const commentProperty = "comment"
 
 // init registers the names. All names have the same reader and writer.
 func init() {
-	for _, f := range []format.Format{
-		{Name: "PAM", Description: "Common 2-dimensional bitmap format", MIME: "image/x-portable-anymap"},
-		{Name: "PBM", Description: "Portable bitmap format (black and white)", MIME: "image/x-portable-bitmap"},
-		{Name: "PFM", Description: "Portable float format"},
-		{Name: "PGM", Description: "Portable graymap format (gray scale)", MIME: "image/x-portable-greymap"},
-		{Name: "PHM", Description: "Portable half float format"},
-		{Name: "PNM", Description: "Portable anymap", MIME: "image/x-portable-pixmap", Detect: detect},
-		{Name: "PPM", Description: "Portable pixmap format (color)", MIME: "image/x-portable-pixmap"},
+	for _, v := range []struct {
+		format.Format
+		variants string // The characters that can come after the letter P in a file with this name.
+	}{
+		{format.Format{Name: "PAM", Description: "Common 2-dimensional bitmap format", MIME: "image/x-portable-anymap"}, "7"},
+		{format.Format{Name: "PBM", Description: "Portable bitmap format (black and white)", MIME: "image/x-portable-bitmap"}, "14"},
+		{format.Format{Name: "PFM", Description: "Portable float format"}, "fF"},
+		{format.Format{Name: "PGM", Description: "Portable graymap format (gray scale)", MIME: "image/x-portable-greymap"}, "25"},
+		{format.Format{Name: "PHM", Description: "Portable half float format"}, "hH"},
+		{format.Format{Name: "PNM", Description: "Portable anymap", MIME: "image/x-portable-pixmap"}, ""},
+		{format.Format{Name: "PPM", Description: "Portable pixmap format (color)", MIME: "image/x-portable-pixmap"}, "36"},
 	} {
-		f.Decode, f.Encode = decode, encode
-		format.Register(&f)
+		v.Decode, v.Encode = decode, encode
+		v.Detect = func(start []byte) bool {
+			return len(start) >= 2 && start[0] == 'P' && strings.IndexByte(v.variants, start[1]) >= 0
+		}
+		format.Register(&v.Format)
 	}
-}
-
-// detect tells if a file starts with the letter P and the character of a variant.
-func detect(start []byte) bool {
-	return len(start) >= 2 && start[0] == 'P' && strings.IndexByte(variants, start[1]) >= 0
 }

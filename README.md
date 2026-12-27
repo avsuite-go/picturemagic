@@ -4,7 +4,7 @@ PictureMagic reads, changes and writes images. It is a port of [ImageMagick](htt
 do not need a C compiler or other libraries.
 
 **The project is at its start.** It can change images between the PBM, PGM, PPM, PNM, PAM, PFM and PHM formats. Go
-programs can also crop, trim, extend, turn and mirror images. PNG, BMP, GIF and TIFF, and the operation to resize images, come next.
+programs can also resize, crop, trim, extend, turn and mirror images. PNG, BMP, GIF and TIFF come next.
 
 ```sh
 go install ./cmd/picmagic

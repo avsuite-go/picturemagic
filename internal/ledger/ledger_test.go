@@ -75,7 +75,7 @@ func TestFormats(t *testing.T) {
 			continue
 		}
 		if e.State == ledger.Done &&
-			(strings.Contains(e.Modes, "r") && f.Decode == nil || strings.Contains(e.Modes, "w") && f.Encode == nil) {
+			(strings.Contains(e.Modes, "r") && !f.CanRead() || strings.Contains(e.Modes, "w") && f.Encode == nil) {
 			t.Errorf("%s: the state is %q, but the port has not all of %q", e.Name, e.State, e.Modes)
 		}
 	}
