@@ -74,7 +74,7 @@ func init() {
 	format.Register(
 		// The writer of JPS makes one picture from all images, thus the format is not Single.
 		&format.Format{Name: "JPS", Module: "JPEG", Description: description, MIME: "image/jpeg", Decode: decode, Encode: encodeStereo},
-		&format.Format{Name: "MPO", Module: "JPEG", Description: description, MIME: "image/jpeg", Detect: detect, ByName: true,
+		&format.Format{Name: "MPO", Module: "JPEG", Description: description, MIME: "image/jpeg", ByName: true,
 			Decode: decodeAll},
 	)
 }

@@ -1,0 +1,7 @@
+kind,name,state,tolerance,note
+format,J2C,partial,,The reader ignores components that are not a color or alpha. It cannot read one tile by its number
+format,J2K,partial,,The reader ignores components that are not a color or alpha. It cannot read one tile by its number
+format,JP2,partial,,The reader ignores components that are not a color or alpha. It cannot read one tile by its number
+format,JPC,partial,,The reader ignores components that are not a color or alpha. It cannot read one tile by its number
+format,JPM,partial,,The reader ignores components that are not a color or alpha. It cannot read one tile by its number
+format,JPT,done,,
