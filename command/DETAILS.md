@@ -30,8 +30,8 @@ The options `-extract` and `file[50x50]` call the functions of `-crop` and `-res
 
 ## Tools
 
-`identify`, `convert`, `mogrify`, `compare`, `composite` and `stream` are tools with their own rules. The name of the tool is the first argument. `command.RegisterTool`
-adds a tool. `convert` has the usual rules, but it replaces percent escapes only in the options for texts, such as `-set`.
+`identify`, `convert`, `mogrify`, `compare`, `composite`, `stream` and `conjure` are tools with their own rules. The name of the tool is the
+first argument. `command.RegisterTool` adds a tool. `convert` has the usual rules, but it replaces percent escapes only in the options for texts, such as `-set`.
 
 `identify` and `mogrify` work on one file after the other with `Session.files`. All options before the name of a file change its
 images. The operations for the full list come after the operations for single images. An error in one file does not stop the work on
@@ -53,6 +53,8 @@ numbers. The options `-blur` and `-unsharp` do this too, and they also change th
 `stream` writes the samples of each file when it reads the file. Thus an option after a file has no effect on it. The area of `-extract` or
 of a name such as `a.png[50x50+10+10]` is a part of the image, and the tool never changes the size of the image. See the
 [details of the package](../stream/DETAILS.md).
+
+`conjure` does scripts in an XML language. See the [details of the package](msl/DETAILS.md).
 
 ## Security rules and limits
 

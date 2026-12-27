@@ -54,8 +54,8 @@ export LDFLAGS="-L$work/libraries/lib -Wl,--exclude-libs,libjpeg.a"
     --without-djvu --without-dmr --without-dps --without-flif --without-fontconfig --without-fpx --without-freetype \
     --without-gslib --without-gvc --without-heic --without-jbig --without-jxl --without-lcms \
     --without-lqr --without-lzma --without-openexr --without-openjp2 --without-pango --without-raqm --without-raw \
-    --without-rsvg --without-uhdr --without-webp --without-wmf --without-xml --without-zip --without-zstd \
-    --with-zlib --with-bzlib --with-png --with-tiff --with-jpeg
+    --without-rsvg --without-uhdr --without-webp --without-wmf --without-zip --without-zstd \
+    --with-zlib --with-bzlib --with-png --with-tiff --with-jpeg --with-xml
 make --silent -j"$(nproc)"
 make --silent install
 "$output/bin/magick" -version
