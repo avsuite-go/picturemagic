@@ -15,36 +15,140 @@
 
 package raster
 
+import "strings"
+
 // Colorspace tells which colors the components of a pixel give.
 type Colorspace uint8
 
-// These are the color spaces that the port supports.
+// These are the values of [Colorspace].
 const (
-	SRGB       Colorspace = iota // The usual colors of a screen.
-	GRAY                         // One component with the same curve as SRGB.
-	RGB                          // The primary colors of SRGB, with linear light.
-	LinearGRAY                   // One component with linear light.
-	CMYK
+	SRGB        Colorspace = iota // The usual colors of a screen.
+	GRAY                          // One component with the same curve as SRGB.
+	RGB                           // The primary colors of SRGB, with linear light.
+	LinearGRAY                    // One component with linear light.
+	CMYK                          // The inks of a printer.
+	SCRGB                         // The same samples as RGB.
+	Transparent                   // The same samples as SRGB.
+	Adobe98
+	DisplayP3
+	ProPhoto
+	CMY
+	HCL  // Hue, chroma and luma.
+	HCLp // HCL that keeps the luma of colors outside of SRGB.
+	HSB  // Hue, saturation and brightness.
+	HSI  // Hue, saturation and intensity.
+	HSL  // Hue, saturation and lightness.
+	HSV  // The same colors as HSB, with a different calculation.
+	HWB  // Hue, whiteness and blackness.
+	XYZ
+	XyY
+	Lab
+	LCH   // The same samples as LCHab.
+	LCHab // Lab with chroma and hue.
+	Luv
+	LCHuv // Luv with chroma and hue.
+	LMS
+	CAT02LMS // The same samples as LMS.
+	Jzazbz
+	Oklab
+	Oklch // Oklab with chroma and hue.
+	Log   // The densities of a film.
+	OHTA
+	YCC   // The colors of Photo CD.
+	YCbCr // The same samples as YPbPr.
+	Rec601YCbCr
+	Rec709YCbCr
+	YPbPr
+	YDbDr
+	YIQ
+	YUV
 	colorspaceCount
 )
 
-// colorspaces has the properties of each color space.
-var colorspaces = [colorspaceCount]struct {
-	name     string
-	channels []Channel
-}{
-	SRGB:       {"sRGB", []Channel{Red, Green, Blue}},
-	GRAY:       {"Gray", []Channel{Gray}},
-	RGB:        {"RGB", []Channel{Red, Green, Blue}},
-	LinearGRAY: {"LinearGray", []Channel{Gray}},
-	CMYK:       {"CMYK", []Channel{Red, Green, Blue, Black}},
+// colorspaces has the names that ImageMagick uses.
+var colorspaces = [colorspaceCount]string{
+	SRGB:        "sRGB",
+	GRAY:        "Gray",
+	RGB:         "RGB",
+	LinearGRAY:  "LinearGray",
+	CMYK:        "CMYK",
+	SCRGB:       "scRGB",
+	Transparent: "Transparent",
+	Adobe98:     "Adobe98",
+	DisplayP3:   "DisplayP3",
+	ProPhoto:    "ProPhoto",
+	CMY:         "CMY",
+	HCL:         "HCL",
+	HCLp:        "HCLp",
+	HSB:         "HSB",
+	HSI:         "HSI",
+	HSL:         "HSL",
+	HSV:         "HSV",
+	HWB:         "HWB",
+	XYZ:         "XYZ",
+	XyY:         "xyY",
+	Lab:         "CIELab",
+	LCH:         "LCH",
+	LCHab:       "LCHab",
+	Luv:         "Luv",
+	LCHuv:       "LCHuv",
+	LMS:         "LMS",
+	CAT02LMS:    "CAT02LMS",
+	Jzazbz:      "Jzazbz",
+	Oklab:       "Oklab",
+	Oklch:       "Oklch",
+	Log:         "Log",
+	OHTA:        "OHTA",
+	YCC:         "YCC",
+	YCbCr:       "YCbCr",
+	Rec601YCbCr: "Rec601YCbCr",
+	Rec709YCbCr: "Rec709YCbCr",
+	YPbPr:       "YPbPr",
+	YDbDr:       "YDbDr",
+	YIQ:         "YIQ",
+	YUV:         "YUV",
 }
 
+// These are the channels of the colors.
+var (
+	grayChannels  = []Channel{Gray}
+	colorChannels = []Channel{Red, Green, Blue}
+	inkChannels   = []Channel{Red, Green, Blue, Black}
+)
+
 // String returns the name that ImageMagick uses.
-func (c Colorspace) String() string { return colorspaces[c].name }
+func (c Colorspace) String() string { return name(c, colorspaces[:]...) }
 
-// Channels returns the color channels. The caller must not change the result.
-func (c Colorspace) Channels() []Channel { return colorspaces[c].channels }
+// ParseColorspace returns the color space with a name. The second result tells if the name is known. The function ignores the case
+// of the letters.
+func ParseColorspace(text string) (Colorspace, bool) {
+	if strings.EqualFold(text, "Lab") {
+		return Lab, true
+	}
+	return parse[Colorspace](text, colorspaces[:])
+}
 
-// IsSRGBCompatible tells if the values of the pixels are correct for a screen without a conversion.
-func (c Colorspace) IsSRGBCompatible() bool { return c == SRGB || c == GRAY }
+// Channels returns the channels of the colors, in the order that they have in a pixel. Do not change the result.
+func (c Colorspace) Channels() []Channel {
+	switch {
+	case c.IsGray():
+		return grayChannels
+	case c == CMYK:
+		return inkChannels
+	default:
+		return colorChannels
+	}
+}
+
+// IsGray tells if the color space has only one component.
+func (c Colorspace) IsGray() bool { return c == GRAY || c == LinearGRAY }
+
+// IsSRGBCompatible tells if the components are red, green and blue, or gray. Equal components are then a gray color.
+func (c Colorspace) IsSRGBCompatible() bool {
+	switch c {
+	case SRGB, GRAY, RGB, LinearGRAY, SCRGB, Transparent, Adobe98, DisplayP3, ProPhoto:
+		return true
+	default:
+		return false
+	}
+}

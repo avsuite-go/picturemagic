@@ -21,6 +21,9 @@ import (
 	"fmt"
 	"math"
 	"slices"
+	"strings"
+
+	"github.com/avsuite-go/picturemagic/internal/parallel"
 )
 
 // Channel tells what a sample contains. The channels Red, Green and Blue also contain the first three components of the other
@@ -41,7 +44,7 @@ const (
 // Gray is the only color channel of an image with one component.
 const Gray = Red
 
-// Type tells which kind of pixels an image has. A reader sets it if the file gives this information.
+// Type is the group of colors that an image or a file has.
 type Type uint8
 
 // These are the values of [Type].
@@ -50,8 +53,34 @@ const (
 	Bilevel          // Black and white.
 	Grayscale
 	GrayscaleAlpha
+	Paletted
+	PalettedAlpha
+	PalettedBilevelAlpha // A palette, and each pixel is opaque or not visible.
 	TrueColor
+	TrueColorAlpha
+	ColorSeparation // The inks of a printer.
+	ColorSeparationAlpha
+	Optimize // The writer of the file selects the type.
 )
+
+// types has the names that ImageMagick uses.
+var types = [...]string{
+	"Undefined", "Bilevel", "Grayscale", "GrayscaleAlpha", "Palette", "PaletteAlpha", "PaletteBilevelAlpha", "TrueColor",
+	"TrueColorAlpha", "ColorSeparation", "ColorSeparationAlpha", "Optimize",
+}
+
+// String returns the name that ImageMagick uses.
+func (t Type) String() string { return name(t, types[:]...) }
+
+// ParseType returns the type with a name. The second result tells if the name is known. The function ignores the case of the
+// letters. It also accepts the old names, which end with "Matte".
+func ParseType(text string) (Type, bool) {
+	const old = "matte"
+	if n := len(text) - len(old); n > 0 && strings.EqualFold(text[n:], old) {
+		text = text[:n] + "Alpha"
+	}
+	return parse[Type](text, types[:])
+}
 
 // IsGray tells if the type has only gray colors.
 func (t Type) IsGray() bool { return t == Bilevel || t == Grayscale || t == GrayscaleAlpha }
@@ -109,11 +138,35 @@ func New(width, height int, space Colorspace, more ...Channel) (*Image, error) {
 // Parameters:
 //   - width, height: the size in pixels.
 func (m *Image) NewLike(width, height int) (*Image, error) {
-	result, err := New(width, height, m.Space, m.channels[len(m.Space.Channels()):]...)
+	return m.newAs(width, height, m.Space, m.channels[len(m.Space.Channels()):], slices.Clone(m.Palette))
+}
+
+// NewSpace returns an empty image with the same size, alpha channel and metadata, but with a different color space. It has no
+// palette.
+//
+// Parameters:
+//   - space: the color space.
+//   - more: other channels, such as [Index].
+func (m *Image) NewSpace(space Colorspace, more ...Channel) (*Image, error) {
+	if m.Has(Alpha) {
+		more = append([]Channel{Alpha}, more...)
+	}
+	return m.newAs(m.width, m.height, space, more, nil)
+}
+
+// newAs returns an empty image with the type, the depth and the metadata of the image.
+//
+// Parameters:
+//   - width, height: the size in pixels.
+//   - space: the color space.
+//   - more: the channels that are not colors.
+//   - palette: the palette of the new image.
+func (m *Image) newAs(width, height int, space Colorspace, more []Channel, palette []Color) (*Image, error) {
+	result, err := New(width, height, space, more...)
 	if err != nil {
 		return nil, err
 	}
-	result.Type, result.Depth, result.Palette = m.Type, m.Depth, slices.Clone(m.Palette)
+	result.Type, result.Depth, result.Palette = m.Type, m.Depth, palette
 	result.Metadata = m.Metadata.Clone()
 	return result, nil
 }
@@ -149,4 +202,24 @@ func (m *Image) ColorOffsets() (red, green, blue int) {
 func (m *Image) Row(y int) []float32 {
 	n := m.width * len(m.channels)
 	return m.Pix[y*n : (y+1)*n : (y+1)*n]
+}
+
+// Map changes all samples and the colors of the palette with a function. It does not change the channel [Index]. The function gets
+// calls from several goroutines at the same time.
+func (m *Image) Map(f func(float32) float32) {
+	n, index := len(m.channels), m.Offset(Index)
+	parallel.Rows(m.height, func(y, end int) {
+		for ; y < end; y++ {
+			for row := m.Row(y); len(row) >= n; row = row[n:] {
+				for i, v := range row[:n] {
+					if i != index {
+						row[i] = f(v)
+					}
+				}
+			}
+		}
+	})
+	for i, c := range m.Palette {
+		m.Palette[i] = Color{f(c.Red), f(c.Green), f(c.Blue), f(c.Black), f(c.Alpha)}
+	}
 }

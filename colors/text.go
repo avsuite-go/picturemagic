@@ -13,7 +13,6 @@
 
 // Changed: ported to Go from MagickCore/color.c in ImageMagick 7.1.2-39.
 
-// Package colors has the names of the colors, and the text form of colors.
 package colors
 
 import (
@@ -208,7 +207,7 @@ func parseFunction(text string) (Spec, error) {
 	}
 	// The program ignores the text after a space, and the characters "-" and "_".
 	word, _, _ := strings.Cut(strings.NewReplacer("-", "", "_", "").Replace(name), " ")
-	convert, space := hueToRGB[name], raster.SRGB
+	convert, space := hues[name], raster.SRGB
 	if convert == nil {
 		var known bool
 		if space, known = spaces[word]; !known {
@@ -257,8 +256,8 @@ func parseFunction(text string) (Spec, error) {
 	}
 	if convert != nil {
 		hue := math.Mod(math.Mod(c.values[0], 360)+360, 360) / 360
-		r, g, b := convert(hue, c.values[1]*(1.0/255), c.values[2]*(1.0/255))
-		s.Red, s.Green, s.Blue = float32(raster.Max*r), float32(raster.Max*g), float32(raster.Max*b)
+		p := convert(pixel{x: hue, y: c.values[1] * (1.0 / 255), z: c.values[2] * (1.0 / 255)})
+		s.Red, s.Green, s.Blue = float32(p.x), float32(p.y), float32(p.z)
 	}
 	return s, nil
 }

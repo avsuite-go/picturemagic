@@ -21,6 +21,7 @@ import (
 	"io"
 	"strconv"
 
+	"github.com/avsuite-go/picturemagic/colors"
 	"github.com/avsuite-go/picturemagic/format"
 	"github.com/avsuite-go/picturemagic/raster"
 )
@@ -97,12 +98,20 @@ func (e *encoder) gray() bool {
 
 // image writes the header and the pixels. The writer keeps the first error, thus only the end examines it.
 func (e *encoder) image() error {
-	bilevel := e.variant == '1' || e.variant == '4'
-	switch {
-	case bilevel && e.m.GrayType() != raster.Bilevel:
-		return fmt.Errorf("an image with gray or color as black and white: %w", format.ErrUnsupported)
-	case e.variant != '7' && !e.m.Space.IsSRGBCompatible():
-		return fmt.Errorf("the color space %v in this variant: %w", e.m.Space, format.ErrUnsupported)
+	var err error
+	switch e.variant {
+	case '1', '4':
+		if e.m.GrayType() != raster.Bilevel {
+			e.m, err = colors.SetType(e.m, raster.Bilevel, colors.Riemersma)
+		}
+	case '3', '6':
+		if !e.m.Space.IsSRGBCompatible() {
+			// The other variants contain the samples of the image without a change, as in ImageMagick.
+			e.m, err = colors.Convert(e.m, raster.SRGB, colors.Options{})
+		}
+	}
+	if err != nil {
+		return err
 	}
 	fmt.Fprintf(e, "P%c\n", e.variant)
 	e.comment()

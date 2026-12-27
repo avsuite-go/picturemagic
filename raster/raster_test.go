@@ -122,3 +122,17 @@ func TestProperties(t *testing.T) {
 		t.Errorf("the properties are %q", text)
 	}
 }
+
+// TestParseType reads the names of the types.
+func TestParseType(t *testing.T) {
+	for text, want := range map[string]Type{
+		"bilevel": Bilevel, "PaletteMatte": PalettedAlpha, "TrueColorAlpha": TrueColorAlpha, "Undefined": TypeUnknown,
+	} {
+		if got, ok := ParseType(text); !ok || got != want {
+			t.Errorf("%s gives %v, %v", text, got, ok)
+		}
+	}
+	if _, ok := ParseType("matte"); ok {
+		t.Error("the function accepts a name that is not known")
+	}
+}
