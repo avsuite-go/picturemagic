@@ -325,11 +325,12 @@ func opaqueOrClear(m *raster.Image) (*raster.Image, error) {
 	if !space.IsGray() {
 		space = raster.SRGB
 	}
-	m, err := Convert(m, space, Options{})
+	converted, err := Convert(m, space, Options{})
 	if err != nil {
 		return nil, err
 	}
-	if m, err = m.Arrange(space, raster.Alpha); err != nil {
+	m, err = converted.Arrange(space, raster.Alpha)
+	if err != nil {
 		return nil, err
 	}
 	alpha, n := m.Offset(raster.Alpha), len(m.Channels())
@@ -340,5 +341,5 @@ func opaqueOrClear(m *raster.Image) (*raster.Image, error) {
 			m.Pix[i] = raster.Max
 		}
 	}
-	return m, nil
+	return m.Protect(converted, 0)
 }

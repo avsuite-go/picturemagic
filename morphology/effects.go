@@ -101,11 +101,8 @@ func Emboss(m *raster.Image, radius, sigma float64, o Options) (*raster.Image, e
 		return 8 * density(u, v)
 	})
 	k.multiply(number.Reciprocal(sum(k.Values)))
-	result, err := Apply(m, Convolve, 1, []*Kernel{k}, o)
-	if err != nil {
-		return nil, err
-	}
-	return colors.Equalize(result, o.Channels), nil
+	return m.Steps(o.Channels, func(m *raster.Image) (*raster.Image, error) { return Apply(m, Convolve, 1, []*Kernel{k}, o) },
+		func(m *raster.Image) (*raster.Image, error) { return colors.Equalize(m, o.Channels), nil })
 }
 
 // Unsharp makes the edges in the image stronger. It adds the difference between the image and a blurred copy.
@@ -117,9 +114,13 @@ func Emboss(m *raster.Image, radius, sigma float64, o Options) (*raster.Image, e
 //   - threshold: samples with a smaller difference do not change. The value 1 is the full range.
 //   - o: the settings.
 func Unsharp(m *raster.Image, radius, sigma, gain, threshold float64, o Options) (*raster.Image, error) {
-	result, err := Blur(m, radius, sigma, o)
+	blurred, err := Blur(m, radius, sigma, o)
 	if err != nil {
 		return nil, err
+	}
+	result := blurred
+	if m.WriteMask != nil { // Without a mask, the function can use the memory of the blurred copy again.
+		result = blurred.Clone()
 	}
 	threshold *= raster.Max
 	// The blurred copy can have more channels than the image. Those do not change.
@@ -145,7 +146,7 @@ func Unsharp(m *raster.Image, radius, sigma, gain, threshold float64, o Options)
 			}
 		}
 	})
-	return result, nil
+	return result.Protect(blurred, o.Channels)
 }
 
 // emptySquare makes a kernel with the same width and height.

@@ -73,6 +73,7 @@ func highlight(c *command.Call, p *command.Picture, first, second compare.Side, 
 	style := compare.Style{
 		Different: colorSetting(c, p, "compare:highlight-color", compare.Red),
 		Equal:     colorSetting(c, p, "compare:lowlight-color", compare.White),
+		Hidden:    colorSetting(c, p, "compare:masklight-color", compare.Gray),
 	}
 	style.Method, style.Compose = composeMethod(c.Setting(p, "compose")), composition(c, p)
 	if _, found := c.Setting(p, "compose:clamp"); !found {

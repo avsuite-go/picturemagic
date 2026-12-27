@@ -110,9 +110,28 @@ func Filter(m *raster.Image, kind Kind, width, height int, o FilterOptions) (*ra
 			row := result.Row(y)
 			copy(row, m.Row(y)) // The channels that are not in the selection do not change.
 			line.calculate(window.Rows(y-height/2), row)
+			if m.WriteMask != nil {
+				keepWritable(m, row, y)
+			}
 		}
 	})
 	return result, nil
+}
+
+// keepWritable gives the old samples to the pixels that an operation can change. ImageMagick does this, thus the mask must be between
+// gray and white for an effect.
+//
+// Parameters:
+//   - m: the image with the write mask.
+//   - row: the row of the result.
+//   - y: the number of the row.
+func keepWritable(m *raster.Image, row []float32, y int) {
+	n, old := len(m.Channels()), m.Row(y)
+	for x, v := range m.WriteMask[y*m.Width() : (y+1)*m.Width()] {
+		if v <= raster.Max/2 {
+			copy(row[x*n:x*n+n], old[x*n:])
+		}
+	}
 }
 
 // newLine makes the calculation for a value.

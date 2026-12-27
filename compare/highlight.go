@@ -26,12 +26,14 @@ import (
 var (
 	Red   = raster.Color{Red: 0xf1 * 257, Blue: 0x1e * 257, Alpha: 0xcc * 257}
 	White = raster.Color{Red: raster.Max, Green: raster.Max, Blue: raster.Max, Alpha: 0xcc * 257}
+	Gray  = raster.Color{Red: 0x88 * 257, Green: 0x88 * 257, Blue: 0x88 * 257, Alpha: 0xcc * 257}
 )
 
 // Style tells how [Highlight] shows the differences.
 type Style struct {
 	Different raster.Color      // The color of the pixels that are different.
 	Equal     raster.Color      // The color of the pixels that are equal.
+	Hidden    raster.Color      // The color of the pixels that a read mask does not accept.
 	Method    composite.Method  // The method to put the colors on the image.
 	Compose   composite.Options // The settings of the method.
 }
@@ -47,7 +49,7 @@ func Highlight(first, second Side, s Style, o Options) (*raster.Image, error) {
 	if err != nil {
 		return nil, err
 	}
-	m := first.Image
+	m := first.SetMasks(nil, first.WriteMask)
 	canvas, err := transform.NewCanvas(m, p.width, p.height, m.Background)
 	if err != nil {
 		return nil, err
@@ -61,7 +63,7 @@ func Highlight(first, second Side, s Style, o Options) (*raster.Image, error) {
 		return nil, err
 	}
 	var more []raster.Channel
-	if m.Has(raster.Alpha) || s.Different.Alpha != raster.Max || s.Equal.Alpha != raster.Max {
+	if m.Has(raster.Alpha) || s.Different.Alpha != raster.Max || s.Equal.Alpha != raster.Max || s.Hidden.Alpha != raster.Max {
 		more = append(more, raster.Alpha)
 	}
 	colors, err := raster.New(p.width, p.height, m.Space, more...)
@@ -82,13 +84,13 @@ func opaque(m *raster.Image) (*raster.Image, error) {
 	return m, nil
 }
 
-// paint gives each pixel the color for different pixels or the color for equal pixels.
+// paint gives each pixel the color for different pixels, for equal pixels or for hidden pixels.
 //
 // Parameters:
 //   - m: the image to paint.
 //   - s: the colors.
 func (p *pair) paint(m *raster.Image, s Style) {
-	different, equal := pixelOf(m, s.Different), pixelOf(m, s.Equal)
+	different, equal, hidden := pixelOf(m, s.Different), pixelOf(m, s.Equal), pixelOf(m, s.Hidden)
 	n, channels := len(p.channels), len(different)
 	parallel.Rows(p.height, func(y, end int) {
 		var r row
@@ -97,7 +99,9 @@ func (p *pair) paint(m *raster.Image, s Style) {
 			target := m.Row(y)
 			for x := range p.width {
 				color := equal
-				if p.differs(r.a[x*n:(x+1)*n], r.b[x*n:(x+1)*n]) {
+				if !p.accepts(x, y) {
+					color = hidden
+				} else if p.differs(r.a[x*n:(x+1)*n], r.b[x*n:(x+1)*n]) {
 					color = different
 				}
 				copy(target[x*channels:], color)

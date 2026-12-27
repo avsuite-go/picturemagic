@@ -31,7 +31,7 @@ func init() {
 		return vision.Integral(p.Image, p.Selection), nil
 	})
 	command.Register("deskew", command.Handler{Image: deskew})
-	register("connected-components", connected)
+	command.Register("connected-components", command.Handler{Image: command.Fresh(connected)})
 }
 
 // deskew turns a scanned page. The option "+deskew" uses a limit of 40%.

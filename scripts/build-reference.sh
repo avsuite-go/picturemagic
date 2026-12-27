@@ -56,6 +56,16 @@ fetch https://github.com/libjpeg-turbo/libjpeg-turbo/releases/download/3.2.2/lib
     6d47c2b56790451c118a7a5d6a905c7a0f0ca51ba7adeaf5321f576d95ed385a "$work/jpeg"
 install_library "$work/jpeg" -DENABLE_SHARED=0 -DWITH_SIMD=0 -DWITH_TURBOJPEG=0 -DWITH_JPEG8=1
 
+# The type Release of OpenJPEG has the option -ffast-math, which changes the results.
+fetch https://github.com/uclouvain/openjpeg/archive/refs/tags/v2.5.4.tar.gz \
+    a695fbe19c0165f295a8531b1e4e855cd94d0875d2f88ec4b61080677e27188a "$work/openjpeg"
+install_library "$work/openjpeg" -DCMAKE_BUILD_TYPE=None -DCMAKE_C_FLAGS="-O2 -DNDEBUG" -DBUILD_SHARED_LIBS=OFF -DBUILD_CODEC=OFF
+
+fetch https://github.com/webmproject/libwebp/archive/refs/tags/v1.6.0.tar.gz \
+    93a852c2b3efafee3723efd4636de855b46f9fe1efddd607e1f42f60fc8f2136 "$work/webp"
+install_library "$work/webp" -DWEBP_ENABLE_SIMD=OFF \
+    -DWEBP_BUILD_{ANIM_UTILS,CWEBP,DWEBP,GIF2WEBP,IMG2WEBP,VWEBP,WEBPINFO,WEBPMUX,EXTRAS}=OFF
+
 # The commits of the libraries in third_party are those in the file deps.sh of libjxl.
 fetch https://github.com/libjxl/libjxl/archive/refs/tags/v0.13.0.tar.gz \
     24d18c9af2d1f5a17730b3f8d3f70a5c16e5ac303f5d9d5fe9dc00cf7ca82af2 "$work/jxl"
@@ -113,18 +123,19 @@ sed -i -e 's/^Libs:.*/Libs: -L${libdir} -lheif -lde265 -ldav1d -lopenh264 -lstdc
 # The standard build: 16-bit samples that are stored as floating-point numbers.
 # OpenMP is off, so that the order of the operations is always the same.
 # The libraries are explicit, so that the program does not depend on the machine.
-# libtiff has its own copy of libjpeg. The linker must not connect it to the pinned version.
+# libtiff has its own copies of libjpeg and libwebp. The linker must not connect it to the pinned versions.
 export PKG_CONFIG_PATH="$work/libraries/lib/pkgconfig" CPPFLAGS="-I$work/libraries/include"
-export LDFLAGS="-L$work/libraries/lib -Wl,--exclude-libs,libjpeg.a"
+export LDFLAGS="-L$work/libraries/lib -Wl,--exclude-libs,ALL"
+export LIBS=-lsharpyuv # A part of libwebp that configure does not find.
 ./configure --prefix="$output" --quiet \
     --with-quantum-depth=16 --enable-hdri \
     --disable-shared --enable-static --disable-docs --disable-openmp --disable-opencl --disable-dpc \
     --without-magick-plus-plus --without-perl --without-modules --without-x \
     --without-djvu --without-dmr --without-dps --without-flif --without-fontconfig --without-fpx --without-freetype \
     --without-gslib --without-gvc --without-jbig --without-lcms \
-    --without-lqr --without-lzma --without-openexr --without-openjp2 --without-pango --without-raqm --without-raw \
-    --without-rsvg --without-uhdr --without-webp --without-wmf --without-xml --without-zip --without-zstd \
-    --with-zlib --with-bzlib --with-png --with-tiff --with-jpeg --with-jxl --with-heic --with-fftw
+    --without-lqr --without-lzma --without-openexr --without-pango --without-raqm --without-raw \
+    --without-rsvg --without-uhdr --without-wmf --without-xml --without-zip --without-zstd \
+    --with-zlib --with-bzlib --with-png --with-tiff --with-jpeg --with-openjp2 --with-webp --with-jxl --with-heic --with-fftw
 # With FFTW, the program finds a part of an image with an approximate method. The port uses the exact method, which is the usual one
 # without FFTW. Thus only the operations "-fft" and "-ift" can use the library.
 sed -i 's/defined(MAGICKCORE_FFTW_DELEGATE)/0/' MagickCore/compare.c

@@ -201,6 +201,7 @@ func Kuwahara(m *raster.Image, radius, sigma float64, o Options) (*raster.Image,
 		return nil, raster.ErrSize
 	}
 	size := int(max(radius, 0)) + 1
+	before := m
 	m, err := morphology.Blur(m, radius, sigma, o.around())
 	if err != nil {
 		return nil, err
@@ -212,7 +213,7 @@ func Kuwahara(m *raster.Image, radius, sigma float64, o Options) (*raster.Image,
 	m = view.Image()
 	variances := spreads(view, size)
 	o.Seed = nil
-	return move(m, m.Height(), o, func() place {
+	result, err := move(m, m.Height(), o, func() place {
 		return func(x, y int) (float64, float64, bool) {
 			// The row of a plane has size-1 numbers before the first pixel.
 			above, below := variances.row(y-size+1), variances.row(y)
@@ -231,6 +232,10 @@ func Kuwahara(m *raster.Image, radius, sigma float64, o Options) (*raster.Image,
 			return float64(left) + float64(size)/2, float64(top) + float64(size)/2, false
 		}
 	})
+	if err != nil {
+		return nil, err
+	}
+	return result.SetMasks(nil, nil).Protect(before, o.Channels)
 }
 
 // spreads calculates the variance of the brightness in squares. The position of a number is the top left pixel of the square.
