@@ -13,6 +13,7 @@ package operators
 
 import (
 	"errors"
+	"image"
 	"slices"
 	"strings"
 	"unicode"
@@ -31,6 +32,7 @@ import (
 // init registers the options that operate on a list of images, and those that make new pixels.
 func init() {
 	command.Register("poly", command.Handler{List: polynomial})
+	command.Register("copy", command.Handler{List: copyPixels})
 	command.Register("morph", command.Handler{List: morph})
 	command.Register("shuffle", command.Handler{List: shuffle})
 	register("sparse-color", sparseColor)
@@ -55,6 +57,26 @@ func polynomial(c *command.Call, images []*command.Picture) ([]*command.Picture,
 		return nil, err
 	}
 	return []*command.Picture{images[base].With(m)}, nil
+}
+
+// copyPixels replaces a part of the first image with pixels of the second image. If there is only one image, the pixels are also from it. The
+// first argument is the part, and the second one is its new position.
+func copyPixels(c *command.Call, images []*command.Picture) ([]*command.Picture, error) {
+	for _, text := range c.Args {
+		if !geometry.IsValid(text) {
+			return nil, c.Invalid(text)
+		}
+	}
+	p, source := images[0], images[min(1, len(images)-1)]
+	to, _, _ := geometry.Page(c.Args[1], p.Image)
+	from, _, _ := geometry.Page(c.Args[0], source.Image)
+	o := transform.CopyOptions{Channels: p.Selection, Virtual: effectOptions(c, source).Virtual}
+	area := image.Rect(from.X, from.Y, from.X+from.Width, from.Y+from.Height)
+	m, err := transform.Copy(p.Image, source.Image, area, image.Pt(to.X, to.Y), o)
+	if err != nil {
+		return images, err
+	}
+	return append([]*command.Picture{p.With(m)}, images[1:]...), nil
 }
 
 // morph puts new images between the images. If there is only one image, it makes copies.

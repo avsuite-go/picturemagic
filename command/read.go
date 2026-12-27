@@ -123,7 +123,7 @@ func (s *Session) readFile(source, name string) ([]*Picture, error) {
 	if n.part != "" && !isScenes(n.part) { // The readers of raw samples use this setting.
 		settings.Set("extract", n.part)
 	}
-	options := &format.DecodeOptions{Limits: s.limits(), Defines: settings.Properties, Open: s.open}
+	options := &format.DecodeOptions{Limits: s.limits(), Defines: settings.Properties, Open: s.open, IPTC: s.IPTC}
 	var images []*raster.Image
 	var err error
 	info := fileInfo{modified: time.Now()}
