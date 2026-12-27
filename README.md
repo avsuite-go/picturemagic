@@ -31,8 +31,10 @@ The tests compare the results with those of ImageMagick 7.1.2-39.
 Install [Go](https://go.dev/dl) 1.27 or later, and then install the command:
 
 ```
-go install github.com/avsuite-go/picturemagic/cmd/picmagic@latest
+GOEXPERIMENT=simd go install github.com/avsuite-go/picturemagic/cmd/picmagic@latest
 ```
+
+The setting `GOEXPERIMENT=simd` makes the program faster. In PowerShell, use `$env:GOEXPERIMENT = "simd"` before `go install`.
 
 Make a picture smaller, turn it, and show information about it:
 
