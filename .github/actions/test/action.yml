@@ -27,7 +27,8 @@ runs:
       run: |
         read -ra packages <<< "$PACKAGES"
         go vet "${packages[@]}"
-        go test "${packages[@]}"
+        # The tests of the command line start the C program many times. On a slow computer, they need more than the usual 10 minutes.
+        go test -timeout 25m "${packages[@]}"
     # The tests above use the best version of each function. This step tests the other levels: no vector package, as after "go install"
     # without settings, then no assembly, and then only plain Go.
     - shell: bash
