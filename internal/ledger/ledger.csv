@@ -5,7 +5,7 @@ format,3GP,todo,r,,
 format,8BIM,todo,rw,,
 format,8BIMTEXT,todo,rw,,
 format,8BIMWTEXT,todo,rw,,
-format,A,todo,rw,,
+format,A,partial,rw,,Without -interlace partition
 format,AAI,todo,rw,,
 format,AI,todo,rw,,
 format,APNG,done,rw,,Own code and not FFmpeg; the tests against FFmpeg do not run in CI
@@ -20,18 +20,18 @@ format,AVCI,todo,rw,,
 format,AVI,todo,r,,
 format,AVIF,todo,rw,,
 format,AVS,todo,rw,,
-format,B,todo,rw,,
-format,BAYER,todo,rw,,
-format,BAYERA,todo,rw,,
-format,BGR,todo,rw,,
-format,BGRA,todo,rw,,
-format,BGRO,todo,rw,,
+format,B,partial,rw,,Without -interlace partition
+format,BAYER,partial,rw,,Without the filter defines
+format,BAYERA,partial,rw,,Without the filter defines
+format,BGR,partial,rw,,Without -interlace partition
+format,BGRA,partial,rw,,Without -interlace partition
+format,BGRO,partial,rw,,Without -interlace partition
 format,BIE,todo,rw,,
-format,BMP,partial,rw,,Images with a JPEG file in them need the package for JPEG
-format,BMP2,partial,rw,,Images with a JPEG file in them need the package for JPEG
-format,BMP3,partial,rw,,Images with a JPEG file in them need the package for JPEG
+format,BMP,done,rw,,
+format,BMP2,done,rw,,
+format,BMP3,done,rw,,
 format,BRF,todo,w,,
-format,C,todo,rw,,
+format,C,partial,rw,,Without -interlace partition
 format,C2PA,todo,r,,
 format,CACHE,todo,,,
 format,CAL,todo,rw,,
@@ -42,8 +42,8 @@ format,CIN,todo,rw,,
 format,CIP,todo,w,,
 format,CLIP,todo,rw,,
 format,CLIPBOARD,todo,rw,,
-format,CMYK,todo,rw,,
-format,CMYKA,todo,rw,,
+format,CMYK,partial,rw,,Without -interlace partition
+format,CMYKA,partial,rw,,Without -interlace partition
 format,CR2,todo,r,,
 format,CR3,todo,r,,
 format,CRW,todo,r,,
@@ -95,15 +95,15 @@ format,FRACTAL,todo,r,,
 format,FTP,todo,,,
 format,FTS,todo,rw,,
 format,FTXT,todo,rw,,
-format,G,todo,rw,,
+format,G,partial,rw,,Without -interlace partition
 format,G3,todo,rw,,
 format,G4,todo,rw,,
 format,GIF,done,rw,,
 format,GIF87,done,rw,,
 format,GRADIENT,todo,r,,
 format,GRANITE,todo,r,,
-format,GRAY,todo,rw,,
-format,GRAYA,todo,rw,,
+format,GRAY,partial,rw,,Without -interlace partition
+format,GRAYA,partial,rw,,Without -interlace partition
 format,GROUP4,done,rw,,
 format,GV,todo,r,,
 format,H,todo,w,,
@@ -141,43 +141,43 @@ format,JNG,todo,,,
 format,JNX,todo,r,,
 format,JP2,todo,rw,,
 format,JPC,todo,rw,,
-format,JPE,todo,rw,,
-format,JPEG,todo,rw,,
-format,JPG,todo,rw,,
+format,JPE,partial,rw,,The EXIF data do not change the orientation and the resolution. No gain maps of Ultra HDR
+format,JPEG,partial,rw,,The EXIF data do not change the orientation and the resolution. No gain maps of Ultra HDR
+format,JPG,partial,rw,,The EXIF data do not change the orientation and the resolution. No gain maps of Ultra HDR
 format,JPM,todo,rw,,
-format,JPS,todo,rw,,
+format,JPS,partial,rw,,The EXIF data do not change the orientation and the resolution. No gain maps of Ultra HDR
 format,JPT,todo,rw,,
 format,JSON,todo,w,,
 format,JXL,todo,rw,,
-format,K,todo,rw,,
+format,K,partial,rw,,Without -interlace partition
 format,K25,todo,r,,
 format,KDC,todo,r,,
 format,KERNEL,todo,w,,
 format,LABEL,todo,r,,
 format,LOGO,todo,rw,,
 format,LOTTIE,todo,r,,
-format,M,todo,rw,,
+format,M,partial,rw,,Without -interlace partition
 format,M2V,todo,rw,,
 format,M4V,todo,rw,,
 format,MAC,todo,r,,
 format,MAGICK,todo,rw,,
-format,MAP,todo,rw,,
+format,MAP,done,rw,,
 format,MASK,todo,rw,,
 format,MAT,todo,rw,,
 format,MATTE,todo,w,,
 format,MDC,todo,r,,
 format,MEF,todo,r,,
-format,MIFF,todo,rw,,
+format,MIFF,partial,rw,,The writer has no BZip. Without LZMA and meta channels and montage lists
 format,MKV,todo,rw,,
 format,MNG,partial,rw,,Without JNG images and delta images; objects above 255 and MAGN for objects other than 0 give an error
-format,MONO,todo,rw,,
+format,MONO,done,rw,,
 format,MOS,todo,r,,
 format,MOV,todo,rw,,
 format,MP4,todo,rw,,
 format,MPC,todo,rw,,
 format,MPEG,todo,rw,,
 format,MPG,todo,rw,,
-format,MPO,todo,r,,
+format,MPO,partial,r,,The EXIF data do not change the orientation and the resolution. No gain maps of Ultra HDR
 format,MPR,todo,rw,,
 format,MPRI,todo,rw,,
 format,MRW,todo,r,,
@@ -189,12 +189,12 @@ format,NEF,todo,r,,
 format,NETSCAPE,todo,r,,
 format,NRW,todo,r,,
 format,NULL,done,rw,,
-format,O,todo,rw,,
+format,O,partial,rw,,Without -interlace partition
 format,ORA,todo,,,
 format,ORF,todo,r,,
 format,OTB,todo,rw,,
 format,OTF,todo,r,,
-format,PAL,todo,rw,,
+format,PAL,done,rw,,
 format,PALM,todo,rw,,
 format,PAM,done,rw,,
 format,PANGO,todo,,,
@@ -219,7 +219,7 @@ format,PHM,done,rw,,
 format,PICON,todo,rw,,
 format,PICT,todo,rw,,
 format,PIX,todo,r,,
-format,PJPEG,todo,rw,,
+format,PJPEG,partial,rw,,The EXIF data do not change the orientation and the resolution. No gain maps of Ultra HDR
 format,PLASMA,todo,r,,
 format,PM,todo,rw,,
 format,PNG,partial,rw,,Without the define png:preserve-colormap
@@ -240,15 +240,15 @@ format,PSD,todo,rw,,
 format,PTIF,partial,rw,,Without the compressions LERC and JBIG and old JPEG and without the layers of Photoshop
 format,PWP,todo,r,,
 format,QOI,todo,rw,,
-format,R,todo,rw,,
+format,R,partial,rw,,Without -interlace partition
 format,RADIAL-GRADIENT,todo,r,,
 format,RAF,todo,r,,
 format,RAS,todo,rw,,
 format,RAW,todo,r,,
-format,RGB,todo,rw,,
-format,RGB565,todo,r,,
-format,RGBA,todo,rw,,
-format,RGBO,todo,rw,,
+format,RGB,partial,rw,,Without -interlace partition
+format,RGB565,partial,r,,Without -interlace partition
+format,RGBA,partial,rw,,Without -interlace partition
+format,RGBO,partial,rw,,Without -interlace partition
 format,RGF,todo,rw,,
 format,RLA,todo,r,,
 format,RLE,todo,r,,
@@ -292,7 +292,7 @@ format,UBRL,todo,w,,
 format,UBRL6,todo,w,,
 format,UHDR,todo,rw,,
 format,UIL,todo,w,,
-format,UYVY,todo,rw,,
+format,UYVY,done,rw,,
 format,VDA,todo,rw,,
 format,VICAR,todo,rw,,
 format,VID,todo,rw,,
@@ -318,11 +318,11 @@ format,XPM,todo,rw,,
 format,XPS,todo,r,,
 format,XV,todo,rw,,
 format,XWD,todo,rw,,
-format,Y,todo,rw,,
+format,Y,partial,rw,,Without -interlace partition
 format,YAML,todo,w,,
-format,YCBCR,todo,rw,,
-format,YCBCRA,todo,rw,,
-format,YUV,todo,rw,,
+format,YCBCR,partial,rw,,Without -interlace partition
+format,YCBCRA,partial,rw,,Without -interlace partition
+format,YUV,partial,rw,,Without -interlace partition
 colorspace,Adobe98,done,,,
 colorspace,CAT02LMS,done,,,
 colorspace,CIELab,done,,,
@@ -481,7 +481,7 @@ command,+render,partial,,,Only the setting. No operation uses it
 command,+repage,done,,,
 command,+respect-parentheses,done,,,
 command,+respect-parenthesis,done,,,
-command,+sampling-factor,partial,,,Only the setting. No operation uses it
+command,+sampling-factor,partial,,,Only YUV uses it
 command,+scene,done,,,
 command,+scenes,todo,,,
 command,+screen,todo,,,
@@ -742,7 +742,7 @@ command,-roll,done,,,
 command,-rotate,done,,,
 command,-rotational-blur,todo,,,
 command,-sample,done,,,
-command,-sampling-factor,partial,,,Only the setting. No operation uses it
+command,-sampling-factor,partial,,,Only YUV uses it
 command,-scale,done,,,
 command,-scene,done,,,
 command,-scenes,todo,,,

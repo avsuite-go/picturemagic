@@ -19,8 +19,8 @@ an icon, and has only a reader.
 - A pixel with a color number that is too high is an error. If a pixel has one bit, the reader uses the color 0. ImageMagick does the same.
 - The reader refuses two files that are one after the other, because the size in the first header is not correct. The writer can make
   such a file. ImageMagick does the same.
-- A file can contain a JPEG or PNG image. The reader uses the registered package for this format, or returns
-  `format.ErrUnsupported`.
+- A BMP file can contain a JPEG or PNG image. The reader uses the registered package for this format, or returns
+  `format.ErrUnsupported`. A DIB file cannot contain them. ImageMagick does the same.
 - ImageMagick also synchronizes the resolution and other metadata with the profiles of Photoshop. The port does not do this yet.
 
 ## Measured speed
