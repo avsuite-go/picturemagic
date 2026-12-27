@@ -55,6 +55,18 @@ func (p Program) ApplyList(t testing.TB, list []*raster.Image, args ...string) [
 	return images
 }
 
+// Composite lets the tool "composite" of the C program combine two images. Compare only the samples of the result.
+//
+// Parameters:
+//   - m: the image below.
+//   - top: the image above.
+//   - args: the arguments, such as "-stereo" and "+3+0".
+func (p Program) Composite(t testing.TB, m, top *raster.Image, args ...string) Image {
+	t.Helper()
+	files := []string{File(t, top), File(t, m), "MIFF:-"}
+	return p.Read(t, p.Run(t, nil, slices.Concat([]string{"composite"}, exact, args, files)...), "MIFF")[0]
+}
+
 // File writes an image for the C program, and returns the name of the file.
 func File(t testing.TB, m *raster.Image) string {
 	t.Helper()
