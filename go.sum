@@ -1,5 +1,7 @@
 github.com/avsuite-go/imagelibs/jpeg v0.0.0-20261227013509-ff66ff82aa75 h1:VAfUGOlRawM1xvmK+lS/LZqzGnDq30OiaWFxPBbd+I4=
 github.com/avsuite-go/imagelibs/jpeg v0.0.0-20261227013509-ff66ff82aa75/go.mod h1:Iuz7uxBU2d29ZQSBDNS2AIWI/kNWBQYSgw1F8VfhdGQ=
+github.com/avsuite-go/imagelibs/jxl v0.0.0-20261227015956-f0540d853787 h1:mq7JkrVYsDFDDPt0/4iRYXXhgF1K0cIhdjdg4ahkdxE=
+github.com/avsuite-go/imagelibs/jxl v0.0.0-20261227015956-f0540d853787/go.mod h1:CdPqz1iZfwLZzFMczpFLIZJO6k8QfhgPeHmjmqFqy8Y=
 github.com/avsuite-go/imagelibs/webp v0.0.0-20261227013509-ff66ff82aa75 h1:Sa1/VDR5vw+obdqpespEANFQCDmr/gwifCRoJrqsxZM=
 github.com/avsuite-go/imagelibs/webp v0.0.0-20261227013509-ff66ff82aa75/go.mod h1:VxJWZp1lwxSQk1bJpCvEytfsZkkxenF1knQQiIK911o=
 github.com/klauspost/compress v1.21.0 h1:sGk6j2IOVftytfzKQhHFlCqk29knNsn5S4tp4k0vNGw=
