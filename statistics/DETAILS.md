@@ -12,12 +12,41 @@ the same. The median uses groups of samples, and sorts only the group that conta
 | 32,768 | 105 ms | 22 ms |
 | 970,000 | 793 ms | 121 ms |
 
+## Values from adjacent pixels
+
+`statistics.Filter` replaces each sample with a value from a rectangle around it, such as the median. There are three calculations:
+
+- `sums`, for the means and the standard deviation. It adds the samples of each column, and then the sums of the columns.
+- `extremes`, for the maximum, the minimum and their difference. It uses the columns in the same way.
+- `ranked`, for `Median`, `Mode` and `NonPeak`. It keeps an `order`, which counts equal integers with 16 bits. For each step to the
+  right, it adds one column of samples and removes one.
+
+An `order` also has the counts for groups of 64 and 4096 integers, and thus it finds a position quickly. A test with random samples and
+one processor gave these times for the median of one sample:
+
+| Size of the rectangle | `order` | Sorted list with changes | New sort for each sample |
+|---|---|---|---|
+| 3×3 | 49 ns | 110 ns | 84 ns |
+| 9×9 | 61 ns | 640 ns | 1970 ns |
+| 61×61 | 250 ns | 11,000 ns | not measured |
+
+`statistics.Combine` calculates one image from the pixels at the same position in several images. The median uses all channels of one
+pixel. It is the pixel in the middle of the order of the sums of the channels.
+
+Some behavior of ImageMagick is not usual, and `Combine` does the same:
+
+- `RootMeanSquare` does not square the samples of the first image.
+- For all operators but the median, an image with fewer channels has an effect only on the first channels of the result.
+
 ## Differences from ImageMagick
 
 ImageMagick calculates with 80 bits, and the port calculates with 64 bits. The results agree in 11 digits or more.
 
 `statistics.Depth` reads the samples in their order on one processor. A sample that fits in 2 bits does not always fit in 3 bits, and
 thus the result can depend on the order. The port does the same as the C program without OpenMP.
+
+In the result of `Combine`, the channels that are not in the selection are 0. ImageMagick does not write them, and they contain old
+memory.
 
 ## Measured speed
 
@@ -30,3 +59,16 @@ program do not include the time to read the file.
 | Depth | 8 ms | 13 ms |
 | Number of colors | 130 to 170 ms | 647 ms |
 | Signature | 14 ms | 44 ms |
+
+The times of `Filter` for a color image of 1920×1080 pixels. The C program uses one processor.
+
+| Value | Size | Port | C program |
+|---|---|---|---|
+| Mean | 3×3 | 14 ms | 44 ms |
+| Mean | 9×9 | 26 ms | 74 ms |
+| Maximum | 9×9 | 40 ms | 100 ms |
+| Median | 3×3 | 110 ms | 1480 ms |
+| Median | 9×9 | 160 ms | 7800 ms |
+| Mode | 9×9 | 200 ms | 8650 ms |
+
+`Combine` with five of these images: 25 ms for the mean, and 51 ms for the median.
