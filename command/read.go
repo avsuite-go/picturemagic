@@ -23,6 +23,7 @@ import (
 	"io/fs"
 	"math"
 	"os"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strconv"
@@ -110,6 +111,22 @@ func (s *Session) ReadFull(text string) (images []*Picture, area string, err err
 	return images, area, nil
 }
 
+// readBeside reads a file for [format.DecodeOptions.Beside].
+//
+// Parameters:
+//   - path: the name of the image file.
+//   - extension: the extension of the other file, which replaces the extension of the image file.
+func (s *Session) readBeside(path, extension string) ([]byte, error) {
+	other := strings.TrimSuffix(path, filepath.Ext(path)) + extension
+	if err := s.Policy.CheckPath(policy.Read, other); err != nil {
+		return nil, err
+	}
+	if !exists(other) {
+		return nil, nil
+	}
+	return s.ReadData(other)
+}
+
 // readFile reads one file.
 //
 // Parameters:
@@ -150,6 +167,7 @@ func (s *Session) readFile(source, name string) ([]*Picture, error) {
 		if err := s.Policy.CheckFormat(policy.Read, f.Name, f.Group()); err != nil {
 			return nil, err
 		}
+		options.Beside = func(extension string) ([]byte, error) { return s.readBeside(path, extension) }
 		images, err = f.Read(data, options)
 	}
 	if err != nil {

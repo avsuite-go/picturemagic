@@ -16,4 +16,7 @@ runs:
         key: go-${{ github.job }}-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('go.work', '**/go.sum') }}-${{ github.sha }}
         restore-keys: go-${{ github.job }}-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('go.work', '**/go.sum') }}-
     - shell: bash
-      run: echo "CGO_ENABLED=0" >> "$GITHUB_ENV"
+      # Go has its vector package only with this experiment. The Makefile uses the same setting.
+      run: |
+        echo "CGO_ENABLED=0" >> "$GITHUB_ENV"
+        echo "GOEXPERIMENT=simd" >> "$GITHUB_ENV"

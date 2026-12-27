@@ -167,7 +167,7 @@ func reader(m *raster.Image, table []byte, bits int) func(y int, src []byte) {
 	}
 	numbers := make([]byte, m.Width())
 	return func(y int, src []byte) {
-		dib.Unpack(numbers, src, bits)
+		indexed.Unpack(numbers, src, bits)
 		indexed.Paint(painter, m.Row(y), numbers)
 	}
 }

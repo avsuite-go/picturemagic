@@ -32,6 +32,22 @@ func (s *Source) Size() int { return len(s.data) }
 // Left returns the number of bytes after the current position.
 func (s *Source) Left() int { return len(s.data) - s.position }
 
+// Position returns the number of bytes before the current position.
+func (s *Source) Position() int { return s.position }
+
+// Seek goes to a different position. The result is false if the file is too short, and then the position is the end.
+//
+// Parameters:
+//   - position: the number of bytes before the new position.
+func (s *Source) Seek(position int) bool {
+	if position < 0 || position > len(s.data) {
+		s.position, s.short = len(s.data), true
+		return false
+	}
+	s.position = position
+	return true
+}
+
 // Short tells if a function tried to read after the end of the file.
 func (s *Source) Short() bool { return s.short }
 

@@ -556,3 +556,26 @@ func BenchmarkEncode(b *testing.B) {
 		}
 	}
 }
+
+// TestGrayPalette makes sure that a gray image has a palette, as in ImageMagick. Formats such as GIF then keep the exact samples.
+func TestGrayPalette(t *testing.T) {
+	var file bytes.Buffer
+	if err := format.Encode(&file, []*raster.Image{reftest.Noise(t, 20, 10, raster.GRAY)}, "JPEG", nil); err != nil {
+		t.Fatal(err)
+	}
+	images, err := format.Decode(file.Bytes(), "JPEG", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := images[0]
+	if len(m.Palette) != 256 || !m.Has(raster.Index) {
+		t.Fatalf("the palette has %d colors", len(m.Palette))
+	}
+	for y := range m.Height() {
+		for row := m.Row(y); len(row) > 0; row = row[len(m.Channels()):] {
+			if number := int(row[m.Offset(raster.Index)]); m.Palette[number].Red != row[0] {
+				t.Fatalf("the color %d does not agree with the sample %g", number, row[0])
+			}
+		}
+	}
+}

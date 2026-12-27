@@ -37,6 +37,29 @@ no longer correct, such as the page after a crop.
 `Image.Direct` removes the palette and adds an alpha channel or color channels. Use it for an operation that makes new colors.
 `Image.NewFilled` makes an image with one color. `raster.Matcher` has the rule of ImageMagick for colors that are almost equal.
 
+## Vector code
+
+Some functions have a version with the vector instructions of the processor. It operates on four numbers at the same time.
+
+| Build | Result |
+|---|---|
+| `make`, or `GOEXPERIMENT=simd` with a `go` command | Vector code on amd64 (AVX2), arm64 and WebAssembly |
+| A `go` command without the setting | Plain Go code |
+
+Go 1.27 has its vector package only with this setting, and a module cannot set it for its users. If your program uses PictureMagic as a
+library, set the variable in your build. If an amd64 processor does not have AVX2, the program uses the plain code.
+
+All versions give the same bits. Do not use fused operations, and do not change the sequence of the additions.
+
+1. Measure first. Use one processor (`GOMAXPROCS=1`) and all processors, in different runs. If one run measures the two with
+   `-cpu 1,4`, the results of the inner benchmarks are all for the last number.
+2. Write the plain function in `internal/rows`, and put it in a table from `internal/kernel`.
+3. Write the vector function with the types of `internal/vec`, in a file `*_vector.go` with the constraint
+   `goexperiment.simd && (amd64 || arm64 || wasm)`. Add it to the table in `init`. Call `vec.Finish` at its end.
+4. Add the function to `internal/rows/rows_test.go`. The test compares all versions with the plain version.
+
+`make bench` measures all versions.
+
 ## Add a format
 
 1. Make the package `format/NAME`. Register each name in `init` with a `format.Format`. If several names use one coder of
@@ -97,7 +120,8 @@ go run ./internal/tools/ledger update PROGRAM SOURCE   # Get the parts of a new 
 
 A pull request tests only the changed packages and the packages that import them. `internal/tools/affected` finds them. A change to
 `go.mod`, `scripts` or `.github` tests all packages. A merge to `main` tests all packages and builds for Windows, macOS and
-WebAssembly. CI keeps the compiled Go packages and the C program between runs.
+WebAssembly. CI uses the vector code, and also tests the convolutions without it.
+CI keeps the compiled Go packages and the C program between runs.
 
 ## Licence rules
 

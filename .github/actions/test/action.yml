@@ -29,3 +29,11 @@ runs:
         read -ra packages <<< "$PACKAGES"
         go vet "${packages[@]}"
         go test "${packages[@]}"
+    # The tests above compare each fast version of a function with its plain version. This step makes sure that the program also operates
+    # without vectors, as after "go install" without settings.
+    - shell: bash
+      env:
+        GOEXPERIMENT: nosimd
+      run: |
+        go build ./cmd/picmagic
+        go test ./internal/rows ./morphology

@@ -168,7 +168,7 @@ func (h *header) paint(m *raster.Image, raw []byte, palette []raster.Color, tole
 	m.Palette = palette
 	painter, numbers := indexed.NewPainter(m, palette), make([]byte, m.Width())
 	return h.each(m, raw, func(y int, src []byte) error {
-		dib.Unpack(numbers, src, bits)
+		indexed.Unpack(numbers, src, bits)
 		if !indexed.Paint(painter, m.Row(y), numbers) && !tolerant {
 			return invalid("number of a color")
 		}

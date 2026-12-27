@@ -88,6 +88,10 @@ type DecodeOptions struct {
 	// Open reads the images of a different file, for formats such as "tile:a.png". Its parameter is a file argument. The value nil tells
 	// that the caller does not permit this.
 	Open func(name string) ([]*raster.Image, error)
+	// Beside reads a file that has the name of the image file, but a different extension such as ".pal", or no extension. It is for
+	// formats whose palette is in its own file. The result is nil if there is no such file. The value nil tells that the caller does
+	// not permit this.
+	Beside func(extension string) ([]byte, error)
 	// IPTC is the IPTC profile that the format APP1JPEG puts in the file.
 	IPTC []byte
 
@@ -109,6 +113,15 @@ type EncodeOptions struct {
 	Selection raster.Selection
 	// Defines has the special settings of the formats, such as "png:compression-level". The names are the same as in ImageMagick.
 	Defines raster.Properties
+	// Path is the name of the file, or empty. The formats that are C source code use it for the names of the variables.
+	Path string
+}
+
+// Type returns the type of the image that the setting "type" selects, or [raster.TypeUnknown].
+func (o *EncodeOptions) Type() raster.Type {
+	text, _ := o.Defines.Get("type")
+	kind, _ := raster.ParseType(text)
+	return kind
 }
 
 // formats has the registered formats by name.
@@ -177,6 +190,7 @@ func prepare(o *DecodeOptions) *DecodeOptions {
 	options := DecodeOptions{}
 	if o != nil {
 		options.Limits, options.Defines, options.Open, options.IPTC = o.Limits, o.Defines, o.Open, o.IPTC
+		options.Beside = o.Beside
 	}
 	if options.Limits == nil {
 		options.Limits = &DefaultLimits
