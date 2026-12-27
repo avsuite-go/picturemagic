@@ -42,7 +42,8 @@ no longer correct, such as the page after a crop.
 
 ## Vector code and assembly
 
-Some functions have faster versions with the vector instructions of the processor. The program selects the best one:
+Some functions have faster versions with the vector instructions of the processor. They are in the package `magick/rows` of the repository
+[avsuite-go/kernels](https://github.com/avsuite-go/kernels), so other projects can use them also. The program selects the best version:
 
 | Level | Processors | Build |
 |---|---|---|
@@ -57,12 +58,15 @@ All versions give the same bits. Do not use fused operations, and do not change 
 
 1. Measure first. Use one processor (`GOMAXPROCS=1`) and all processors, in different runs. If one run measures the two with
    `-cpu 1,4`, the results of the inner benchmarks are all for the last number.
-2. Write the plain function in `internal/rows`, and put it in a table from `internal/kernel`.
-3. Write the vector function with the types of `internal/vec`, in a file `*_vector.go` with the constraint
-   `goexperiment.simd && (amd64 || arm64 || wasm)`. Add it to the table in `init`. Call `vec.Finish` at its end.
-4. Add the function to `internal/rows/rows_test.go`. The test compares all versions with the plain version.
+2. In the repository `kernels`, write the plain function in `magick/rows`, and put it in a table from `base/kernel`.
+3. Write the vector function with the types of `base/vec`, in a file `*_vector.go` with the constraint
+   `goexperiment.simd && (amd64 || arm64 || wasm)`. Add it to the table in `init`. Call `vec.ClearUpperHalves` at its end.
+4. Add the function to `magick/rows/rows_test.go`. The test compares all versions with the plain version.
 5. Write assembly only if a benchmark shows that it is necessary. Use `*_asm_amd64.s` and `*_asm_arm64.s` with the constraint
    `!purego`. The Go function that calls it must examine the lengths of all lists.
+
+6. After the merge, use `go get github.com/avsuite-go/kernels/magick` with the new commit here. To test the two changes together, add the
+   directories `base` and `magick` of your copy to `go.work`, but do not commit this.
 
 `make bench` measures all versions.
 

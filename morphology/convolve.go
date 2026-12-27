@@ -18,8 +18,8 @@ package morphology
 import (
 	"math"
 
+	lines "github.com/avsuite-go/kernels/magick/rows"
 	"github.com/avsuite-go/picturemagic/internal/number"
-	lines "github.com/avsuite-go/picturemagic/internal/rows"
 	"github.com/avsuite-go/picturemagic/raster"
 )
 
