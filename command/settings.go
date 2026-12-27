@@ -19,10 +19,16 @@ import (
 
 // Settings has the values that the setting options change, such as "gravity" and "fuzz". The name of a setting is the name of the
 // option without its sign. The option -define also makes settings, such as "png:compression-level".
-type Settings struct{ raster.Properties }
+type Settings struct {
+	raster.Properties
+
+	// newPage is the value of the option -page for the images that the program reads. The property "page" is only for the images that
+	// are already in the list, and [Session.sync] deletes it after the first use.
+	newPage string
+}
 
 // Clone returns a separate copy.
-func (s *Settings) Clone() Settings { return Settings{s.Properties.Clone()} }
+func (s *Settings) Clone() Settings { return Settings{s.Properties.Clone(), s.newPage} }
 
 // Text returns a setting, or an empty text if the setting is not there.
 func (s *Settings) Text(name string) string {
