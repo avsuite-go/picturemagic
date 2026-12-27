@@ -76,6 +76,9 @@ type DecodeOptions struct {
 	Limits *Limits
 	// Defines has the special settings of the formats, such as "png:swap-bytes". The names are the same as in ImageMagick.
 	Defines raster.Properties
+	// Open reads the images of a different file, for formats such as "tile:a.png". Its parameter is a file argument. The value nil tells
+	// that the caller does not permit this.
+	Open func(name string) ([]*raster.Image, error)
 
 	used int64 // The number of bytes that the images of the file use.
 }
@@ -160,7 +163,7 @@ func Decode(data []byte, name string, o *DecodeOptions) ([]*raster.Image, error)
 func prepare(o *DecodeOptions) *DecodeOptions {
 	options := DecodeOptions{}
 	if o != nil {
-		options.Limits, options.Defines = o.Limits, o.Defines
+		options.Limits, options.Defines, options.Open = o.Limits, o.Defines, o.Open
 	}
 	if options.Limits == nil {
 		options.Limits = &DefaultLimits

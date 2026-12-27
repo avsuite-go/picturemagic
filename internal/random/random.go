@@ -19,8 +19,11 @@ package random
 import (
 	"crypto/sha256"
 	"encoding/binary"
+	"math"
 	"math/bits"
 	"math/rand/v2"
+	"strconv"
+	"strings"
 )
 
 // Generator makes random numbers with the algorithm xoshiro256+. Only one goroutine can use a generator at a time.
@@ -43,6 +46,20 @@ func New(seed *uint64) *Generator {
 		g[i] = binary.LittleEndian.Uint64(digest[8*i:])
 	}
 	return &g
+}
+
+// ParseSeed reads the value of the option "-seed" for [New].
+//
+// Parameters:
+//   - text: the number. Without digits, it is 0. The largest number selects a random sequence.
+func ParseSeed(text string) *uint64 {
+	text = strings.TrimPrefix(strings.TrimSpace(text), "+")
+	digits := len(text) - len(strings.TrimLeft(text, "0123456789"))
+	v, _ := strconv.ParseUint(text[:digits], 10, 64) // A number that is too large becomes the maximum.
+	if v == math.MaxUint64 {
+		return nil
+	}
+	return &v
 }
 
 // Next returns a random number that is not less than 0 and is less than 1.

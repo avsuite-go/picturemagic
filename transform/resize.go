@@ -49,12 +49,12 @@ func Resize(m *raster.Image, width, height int, options FilterOptions) (*raster.
 	// The order of the two steps has an effect on the rounding, thus it is the same as in ImageMagick.
 	var err error
 	if factorX > 1.15*factorY {
-		if m, err = resizeRows(m, width, factorX, k); err == nil {
-			m, err = resizeColumns(m, height, factorY, k)
+		if m, err = resizeRows(m, width, factorX, k, options.Channels); err == nil {
+			m, err = resizeColumns(m, height, factorY, k, options.Channels)
 		}
 	} else {
-		if m, err = resizeColumns(m, height, factorY, k); err == nil {
-			m, err = resizeRows(m, width, factorX, k)
+		if m, err = resizeColumns(m, height, factorY, k, options.Channels); err == nil {
+			m, err = resizeRows(m, width, factorX, k, options.Channels)
 		}
 	}
 	if err != nil {
@@ -169,13 +169,15 @@ func prepare(m *raster.Image, width, height int, repeats bool) (source, result *
 }
 
 // copied returns the positions of the channels that do not get a mean of pixels, but the sample of the nearest pixel.
-func copied(m *raster.Image) []int {
+//
+// Parameters:
+//   - channels: the channels that the user selected.
+func copied(m *raster.Image, channels raster.Selection) []int {
 	var places []int
-	if m.Has(raster.Index) {
-		places = append(places, m.Offset(raster.Index))
-	}
-	if m.Has(raster.Alpha) && m.AlphaMode == raster.AlphaCopy {
-		places = append(places, m.Offset(raster.Alpha))
+	for i, c := range m.Channels() {
+		if !m.Changes(channels, c) {
+			places = append(places, i)
+		}
 	}
 	return places
 }
@@ -186,14 +188,15 @@ func copied(m *raster.Image) []int {
 //   - width: the new number of columns.
 //   - factor: the new number divided by the old number.
 //   - k: the filter.
-func resizeRows(m *raster.Image, width int, factor float64, k *kernel) (*raster.Image, error) {
+//   - channels: the channels to calculate. Refer to [FilterOptions].
+func resizeRows(m *raster.Image, width int, factor float64, k *kernel, channels raster.Selection) (*raster.Image, error) {
 	mixes, repeats := newMixes(k, m.Width(), width, factor)
 	m, result, err := prepare(m, width, m.Height(), repeats)
 	if err != nil {
 		return nil, err
 	}
 	mixRow := rowMixer(m)
-	n, still := len(m.Channels()), copied(m)
+	n, still := len(m.Channels()), copied(m, channels)
 	parallel.Rows(result.Height(), func(first, last int) {
 		for y := first; y < last; y++ {
 			source, target := m.Row(y), result.Row(y)
@@ -325,13 +328,14 @@ func store(q []float32, sums []float64, gamma float64, colors, alpha int) {
 //   - height: the new number of rows.
 //   - factor: the new number divided by the old number.
 //   - k: the filter.
-func resizeColumns(m *raster.Image, height int, factor float64, k *kernel) (*raster.Image, error) {
+//   - channels: the channels to calculate. Refer to [FilterOptions].
+func resizeColumns(m *raster.Image, height int, factor float64, k *kernel, channels raster.Selection) (*raster.Image, error) {
 	mixes, repeats := newMixes(k, m.Height(), height, factor)
 	m, result, err := prepare(m, m.Width(), height, repeats)
 	if err != nil {
 		return nil, err
 	}
-	n, still := len(m.Channels()), copied(m)
+	n, still := len(m.Channels()), copied(m, channels)
 	parallel.Rows(height, func(first, last int) {
 		sums, gammas := make([]float64, m.Width()*n), make([]float64, m.Width())
 		for y := first; y < last; y++ {

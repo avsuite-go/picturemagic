@@ -20,6 +20,8 @@ import (
 	"strings"
 
 	"github.com/avsuite-go/picturemagic/internal/number"
+
+	"github.com/avsuite-go/picturemagic/raster"
 )
 
 // Filter is a method to calculate a new pixel from the pixels near it.
@@ -163,6 +165,9 @@ func ParseFilter(text string) (Filter, bool) {
 // Most programs use only the field Filter. A nil pointer selects the usual value.
 type FilterOptions struct {
 	Filter Filter
+
+	// Channels has the channels that [Resize] calculates with the filter. The other channels get the sample of the nearest pixel.
+	Channels raster.Selection
 
 	Weight Filter // Replaces the function of the filter. If Window is not set, there is no window.
 	Window Filter // Replaces the window of the filter. If Weight is not set, the function is a sinc or a jinc.

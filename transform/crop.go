@@ -36,7 +36,7 @@ func Crop(m *raster.Image, width, height, x, y int) (*raster.Image, error) {
 	left, columns, insideX := cropSide(m.Width(), page.Width, page.X, width, x)
 	top, rows, insideY := cropSide(m.Height(), page.Height, page.Y, height, y)
 	if !insideX || !insideY {
-		result, err := transparentPixel(m, page.Width, page.Height)
+		result, err := TransparentPixel(m, page.Width, page.Height)
 		if err != nil {
 			return nil, err
 		}

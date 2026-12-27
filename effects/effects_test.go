@@ -104,6 +104,11 @@ func TestEffects(t *testing.T) {
 		}
 	}
 	list["-despeckle"] = Despeckle
+	for _, v := range [][2]float64{{0, 1}, {2, 0.6}, {3, 4}, {1, 0}} {
+		text := fmt.Sprintf(" %vx%v", v[0], v[1])
+		list["-adaptive-blur"+text] = func(m *raster.Image, o Options) (*raster.Image, error) { return AdaptiveBlur(m, v[0], v[1], o) }
+		list["-adaptive-sharpen"+text] = func(m *raster.Image, o Options) (*raster.Image, error) { return AdaptiveSharpen(m, v[0], v[1], o) }
+	}
 
 	images := reftest.Kinds(t, 37, 26)
 	images["large"] = reftest.Noise(t, 70, 65, raster.SRGB, raster.Alpha)
@@ -238,6 +243,7 @@ func BenchmarkEffects(b *testing.B) {
 		},
 		"kuwahara":       func(m *raster.Image, o Options) (*raster.Image, error) { return Kuwahara(m, 3, 2.5, o) },
 		"local contrast": func(m *raster.Image, o Options) (*raster.Image, error) { return LocalContrast(m, 10, 12.5, o) },
+		"adaptive blur":  func(m *raster.Image, o Options) (*raster.Image, error) { return AdaptiveBlur(m, 0, 1, o) },
 		"despeckle":      Despeckle,
 		"wavelet":        func(m *raster.Image, _ Options) (*raster.Image, error) { return WaveletDenoise(m, 3000, 0) },
 		"enhance":        Enhance,

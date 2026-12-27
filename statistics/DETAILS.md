@@ -72,3 +72,9 @@ The times of `Filter` for a color image of 1920×1080 pixels. The C program uses
 | Mode | 9×9 | 200 ms | 8650 ms |
 
 `Combine` with five of these images: 25 ms for the mean, and 51 ms for the median.
+
+## Polynomial
+
+`statistics.Polynomial` adds the powers of the samples of several images. As in the C program, it adds the channels at the same position
+in a pixel, and not the channels with the same name. For example, it adds the alpha channel of a gray image to the green
+channel of a color image.

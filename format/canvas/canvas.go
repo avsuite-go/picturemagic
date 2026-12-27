@@ -50,7 +50,15 @@ func uniform(text string, o *format.DecodeOptions) ([]*raster.Image, error) {
 	if err != nil {
 		return nil, err
 	}
-	return fill(color, o)
+	return one(New(color, o))
+}
+
+// one returns a list with one image, or an error.
+func one(m *raster.Image, err error) ([]*raster.Image, error) {
+	if err != nil {
+		return nil, err
+	}
+	return []*raster.Image{m}, nil
 }
 
 // background makes an image with the background color. The text has no effect.
@@ -61,23 +69,33 @@ func background(_ string, o *format.DecodeOptions) ([]*raster.Image, error) {
 		return nil, err
 	}
 	color.Alpha, color.HasAlpha = raster.Max, true // The C program has an alpha channel, but it is opaque.
-	return fill(color, o)
+	return one(New(color, o))
 }
 
 // discard writes nothing.
 func discard(io.Writer, []*raster.Image, *format.EncodeOptions) error { return nil }
 
-// fill makes an image with a color in all pixels.
-func fill(color colors.Spec, o *format.DecodeOptions) ([]*raster.Image, error) {
+// Size returns the size of a new image from the setting "size". The usual size is one pixel.
+func Size(o *format.DecodeOptions) (width, height int) {
 	size := geometry.Rect{}
 	if text, found := o.Defines.Get("size"); found {
 		geometry.Absolute(text, &size)
 	}
+	return max(size.Width, 1), max(size.Height, 1)
+}
+
+// New makes an image with a color in all pixels. The setting "size" gives its size.
+//
+// Parameters:
+//   - color: the color. It also selects the color space and the alpha channel.
+//   - o: the options.
+func New(color colors.Spec, o *format.DecodeOptions) (*raster.Image, error) {
 	var more []raster.Channel
 	if color.HasAlpha {
 		more = []raster.Channel{raster.Alpha}
 	}
-	m, err := o.NewImage(max(size.Width, 1), max(size.Height, 1), color.Space, more...)
+	width, height := Size(o)
+	m, err := o.NewImage(width, height, color.Space, more...)
 	if err != nil {
 		return nil, err
 	}
@@ -90,5 +108,5 @@ func fill(color colors.Spec, o *format.DecodeOptions) ([]*raster.Image, error) {
 	for done := len(m.Channels()); done < len(m.Pix); done *= 2 {
 		copy(m.Pix[done:], m.Pix[:done])
 	}
-	return []*raster.Image{m}, nil
+	return m, nil
 }

@@ -27,6 +27,7 @@ import (
 
 	"github.com/avsuite-go/picturemagic/colors"
 	"github.com/avsuite-go/picturemagic/format"
+	"github.com/avsuite-go/picturemagic/geometry"
 	"github.com/avsuite-go/picturemagic/internal/number"
 	"github.com/avsuite-go/picturemagic/raster"
 	"github.com/avsuite-go/picturemagic/statistics"
@@ -105,7 +106,9 @@ func (r *report) file() {
 		}
 	}
 	r.line(1, "Class", "%s", class(r.Picture))
-	r.line(1, "Geometry", "%dx%d+0+0", r.Width(), r.Height())
+	start := geometry.Rect{}
+	geometry.Absolute(attribute(r.Picture, "tile-offset"), &start)
+	r.line(1, "Geometry", "%dx%d%+d%+d", r.Width(), r.Height(), start.X, start.Y)
 	if r.BaseWidth != 0 && (r.BaseWidth != r.Width() || r.BaseHeight != r.Height()) {
 		r.line(1, "Base geometry", "%dx%d", r.BaseWidth, r.BaseHeight)
 	}

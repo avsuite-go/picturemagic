@@ -28,34 +28,67 @@ cd "$work"
 git fetch --quiet --depth 1 "$URL" "$COMMIT"
 git checkout --quiet FETCH_HEAD
 
-# The libraries of these formats have a pinned version, because the libraries of imagelibs are ports of these versions. The plain C
-# code gives the same results on each processor.
-
-# library builds a library and installs it for the build of ImageMagick.
+# fetch downloads an archive, compares it with its checksum, and extracts it.
 #
-# Usage: library NAME SHA256 URL CMAKE_OPTIONS...
-library() {
-    local name=$1 checksum=$2 url=$3
-    shift 3
-    curl --fail --silent --show-error --location --retry 3 --output "$work/$name.tar.gz" "$url"
-    echo "$checksum  $work/$name.tar.gz" | sha256sum --check --quiet
-    mkdir "$work/$name"
-    tar -xzf "$work/$name.tar.gz" -C "$work/$name" --strip-components=1
-    cmake -S "$work/$name" -B "$work/$name/out" -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$work/libraries" \
-        -DCMAKE_INSTALL_LIBDIR=lib "$@" > /dev/null
-    cmake --build "$work/$name/out" --target install --parallel "$(nproc)" > /dev/null
+# Arguments: the address, the SHA-256 checksum, the directory for the files.
+fetch() {
+    curl --fail --silent --show-error --location --retry 5 --output "$work/archive.tar.gz" "$1"
+    echo "$2  $work/archive.tar.gz" | sha256sum --check --quiet
+    mkdir -p "$3"
+    tar -xzf "$work/archive.tar.gz" -C "$3" --strip-components=1
 }
 
-library jpeg 6d47c2b56790451c118a7a5d6a905c7a0f0ca51ba7adeaf5321f576d95ed385a \
-    https://github.com/libjpeg-turbo/libjpeg-turbo/releases/download/3.2.2/libjpeg-turbo-3.2.2.tar.gz \
-    -DENABLE_SHARED=0 -DWITH_SIMD=0 -DWITH_TURBOJPEG=0 -DWITH_JPEG8=1
+# install_library builds a static library with CMake and installs it for the build of ImageMagick.
+#
+# Arguments: the directory of the source, the settings for CMake.
+install_library() {
+    local source=$1
+    shift
+    cmake -S "$source" -B "$source/build" -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$work/libraries" \
+        -DCMAKE_INSTALL_LIBDIR=lib "$@" > "$work/library.log" 2>&1 &&
+        cmake --build "$source/build" --target install --parallel "$(nproc)" >> "$work/library.log" 2>&1 ||
+        { tail -n 100 "$work/library.log"; exit 1; }
+}
+
+# The libraries with a loss have pinned versions, because the packages in imagelibs are ports of these versions.
+# The plain C code of libjpeg-turbo gives the same results on each processor.
+fetch https://github.com/libjpeg-turbo/libjpeg-turbo/releases/download/3.2.2/libjpeg-turbo-3.2.2.tar.gz \
+    6d47c2b56790451c118a7a5d6a905c7a0f0ca51ba7adeaf5321f576d95ed385a "$work/jpeg"
+install_library "$work/jpeg" -DENABLE_SHARED=0 -DWITH_SIMD=0 -DWITH_TURBOJPEG=0 -DWITH_JPEG8=1
+
 # The type Release of OpenJPEG has the option -ffast-math, which changes the results.
-library openjpeg a695fbe19c0165f295a8531b1e4e855cd94d0875d2f88ec4b61080677e27188a \
-    https://github.com/uclouvain/openjpeg/archive/refs/tags/v2.5.4.tar.gz \
-    -DCMAKE_BUILD_TYPE=None -DCMAKE_C_FLAGS="-O2 -DNDEBUG" -DBUILD_SHARED_LIBS=OFF -DBUILD_CODEC=OFF
-library webp 93a852c2b3efafee3723efd4636de855b46f9fe1efddd607e1f42f60fc8f2136 \
-    https://github.com/webmproject/libwebp/archive/refs/tags/v1.6.0.tar.gz \
-    -DWEBP_ENABLE_SIMD=OFF -DWEBP_BUILD_{ANIM_UTILS,CWEBP,DWEBP,GIF2WEBP,IMG2WEBP,VWEBP,WEBPINFO,WEBPMUX,EXTRAS}=OFF
+fetch https://github.com/uclouvain/openjpeg/archive/refs/tags/v2.5.4.tar.gz \
+    a695fbe19c0165f295a8531b1e4e855cd94d0875d2f88ec4b61080677e27188a "$work/openjpeg"
+install_library "$work/openjpeg" -DCMAKE_BUILD_TYPE=None -DCMAKE_C_FLAGS="-O2 -DNDEBUG" -DBUILD_SHARED_LIBS=OFF -DBUILD_CODEC=OFF
+
+fetch https://github.com/webmproject/libwebp/archive/refs/tags/v1.6.0.tar.gz \
+    93a852c2b3efafee3723efd4636de855b46f9fe1efddd607e1f42f60fc8f2136 "$work/webp"
+install_library "$work/webp" -DWEBP_ENABLE_SIMD=OFF \
+    -DWEBP_BUILD_{ANIM_UTILS,CWEBP,DWEBP,GIF2WEBP,IMG2WEBP,VWEBP,WEBPINFO,WEBPMUX,EXTRAS}=OFF
+
+# The commits of the libraries in third_party are those in the file deps.sh of libjxl.
+fetch https://github.com/libjxl/libjxl/archive/refs/tags/v0.13.0.tar.gz \
+    24d18c9af2d1f5a17730b3f8d3f70a5c16e5ac303f5d9d5fe9dc00cf7ca82af2 "$work/jxl"
+fetch https://github.com/google/brotli/archive/db24a98aed38a16de78cc05ca15cdd8dc2a0d92d.tar.gz \
+    113b9685dfc14dd2f3360d077283266eec2fbdfb0fe3e5600f11be151da0d68e "$work/jxl/third_party/brotli"
+fetch https://github.com/google/highway/archive/457c891775a7397bdb0376bb1031e6e027af1c48.tar.gz \
+    5124b0501c98d9930dbb065bfa1a5bbbd59ce0f12facb7e1e33aaef01a5f1f1a "$work/jxl/third_party/highway"
+fetch https://github.com/google/skcms/archive/96d9171c94b937a1b5f0293de7309ac16311b722.tar.gz \
+    9bb4b5bba0b7c04f6c2bce9ff713d61e23c9a20c4945161ae16290498ad74627 "$work/jxl/third_party/skcms"
+install_library "$work/jxl" -DBUILD_SHARED_LIBS=OFF -DBUILD_TESTING=OFF -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ \
+    -DJPEGXL_ENABLE_TOOLS=OFF -DJPEGXL_ENABLE_BENCHMARK=OFF -DJPEGXL_ENABLE_EXAMPLES=OFF -DJPEGXL_ENABLE_DOXYGEN=OFF \
+    -DJPEGXL_ENABLE_MANPAGES=OFF -DJPEGXL_ENABLE_JNI=OFF -DJPEGXL_ENABLE_SJPEG=OFF -DJPEGXL_ENABLE_OPENEXR=OFF
+# The libraries depend on each other. In one archive, their order is not important.
+{
+    echo "create $work/libraries/lib/libjxl_all.a"
+    printf "addlib $work/libraries/lib/lib%s.a\n" jxl jxl_threads jxl_cms brotlienc brotlidec brotlicommon hwy
+    printf 'save\nend\n'
+} | ar -M
+# The configuration script reads the flags only from these files.
+for name in libjxl libjxl_threads; do
+    printf '%s\n' "Name: $name" "Description: JPEG XL" "Version: 0.13.0" "Cflags: -I$work/libraries/include" \
+        "Libs: -L$work/libraries/lib -ljxl_all -lstdc++ -lpthread -lm" > "$work/libraries/lib/pkgconfig/$name.pc"
+done
 
 # The standard build: 16-bit samples that are stored as floating-point numbers.
 # OpenMP is off, so that the order of the operations is always the same.
@@ -69,10 +102,10 @@ export LIBS=-lsharpyuv # A part of libwebp that configure does not find.
     --disable-shared --enable-static --disable-docs --disable-openmp --disable-opencl --disable-dpc \
     --without-magick-plus-plus --without-perl --without-modules --without-x \
     --without-djvu --without-dmr --without-dps --without-flif --without-fontconfig --without-fpx --without-freetype \
-    --without-gslib --without-gvc --without-heic --without-jbig --without-jxl --without-lcms \
+    --without-gslib --without-gvc --without-heic --without-jbig --without-lcms \
     --without-lqr --without-lzma --without-openexr --without-pango --without-raqm --without-raw \
     --without-rsvg --without-uhdr --without-wmf --without-xml --without-zip --without-zstd \
-    --with-zlib --with-bzlib --with-png --with-tiff --with-jpeg --with-openjp2 --with-webp
+    --with-zlib --with-bzlib --with-png --with-tiff --with-jpeg --with-openjp2 --with-webp --with-jxl
 make --silent -j"$(nproc)"
 make --silent install
 "$output/bin/magick" -version

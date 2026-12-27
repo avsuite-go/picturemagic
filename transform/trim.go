@@ -63,7 +63,7 @@ type TrimBackground struct {
 func Trim(m *raster.Image, options TrimOptions) (*raster.Image, error) {
 	box, _ := BoundingBox(m, options)
 	if box.Width == 0 || box.Height == 0 {
-		result, err := transparentPixel(m, m.Width(), m.Height())
+		result, err := TransparentPixel(m, m.Width(), m.Height())
 		if err != nil {
 			return nil, err
 		}

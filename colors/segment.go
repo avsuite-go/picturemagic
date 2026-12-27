@@ -517,3 +517,16 @@ func findSpans(histogram *[256]float64, smooth float64) []span {
 		spans = append(spans, span{first, i - 1})
 	}
 }
+
+// SetIndexes sets the pixels of an image with a palette.
+//
+// Parameters:
+//   - m: the image. It has the channel [raster.Index].
+//   - list: the number of the color for each pixel.
+func SetIndexes(m *raster.Image, list []int) {
+	n, index := len(m.Channels()), m.Offset(raster.Index)
+	for i, v := range list {
+		m.Pix[i*n+index] = float32(v)
+	}
+	applyPalette(m)
+}
