@@ -84,8 +84,14 @@ type Named struct {
 //go:embed names.txt
 var table string
 
-// named has the result of [All].
-var named = sync.OnceValue(func() []Named { return slices.Collect(All()) })
+// byColor has the names by the color, in the order of [All].
+var byColor = sync.OnceValue(func() map[raster.Color][]Named {
+	m := map[raster.Color][]Named{}
+	for n := range All() {
+		m[n.Color] = append(m[n.Color], n)
+	}
+	return m
+})
 
 // byName has the colors by the name in small letters. A name can have different colors in different standards.
 var byName = func() map[string][]Named {
@@ -370,10 +376,18 @@ func (s Spec) StandardName(allowed Standard) string {
 	if s.Space != raster.SRGB {
 		return ""
 	}
-	near := func(a, b float32) bool { return math.Abs(float64(a)-float64(b)) < epsilon }
-	for _, n := range named() {
-		if n.Standards&allowed != 0 && near(n.Red, s.Red) && near(n.Green, s.Green) && near(n.Blue, s.Blue) &&
-			(near(n.Alpha, s.Alpha) || !s.HasAlpha && n.Alpha == raster.Max) {
+	c := raster.Color{Red: s.Red, Green: s.Green, Blue: s.Blue, Alpha: raster.Max}
+	if s.HasAlpha {
+		c.Alpha = s.Alpha
+	}
+	// All other samples of the names are so large that the next number is more than epsilon away.
+	for _, v := range []*float32{&c.Red, &c.Green, &c.Blue, &c.Alpha} {
+		if math.Abs(float64(*v)) < epsilon {
+			*v = 0
+		}
+	}
+	for _, n := range byColor()[c] {
+		if n.Standards&allowed != 0 {
 			return n.Name
 		}
 	}

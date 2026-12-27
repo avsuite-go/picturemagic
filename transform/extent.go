@@ -47,7 +47,7 @@ func Extent(m *raster.Image, width, height, x, y int, background raster.Color) (
 //   - width, height: the size in pixels.
 //   - background: the color, in the color space [raster.SRGB].
 func NewCanvas(m *raster.Image, width, height int, background raster.Color) (*raster.Image, error) {
-	result, err := newFilled(m, width, height, background)
+	result, err := NewFilled(m, width, height, background)
 	if err == nil {
 		result.Page = scalePage(m, width, height)
 	}
@@ -107,7 +107,7 @@ func Splice(m *raster.Image, width, height, x, y int, background raster.Color) (
 	if width < 0 || height < 0 {
 		return nil, raster.ErrSize
 	}
-	result, err := newFilled(m, m.Width()+width, m.Height()+height, background)
+	result, err := NewFilled(m, m.Width()+width, m.Height()+height, background)
 	if err != nil {
 		return nil, err
 	}

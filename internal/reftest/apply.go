@@ -91,7 +91,16 @@ func miff(list ...*raster.Image) []byte {
 			b.WriteString("red-primary=0,0  green-primary=0,0  blue-primary=0,0  white-point=0,0\n")
 		}
 		a := m.Animation
+		if a.Ticks != 0 {
+			fmt.Fprintf(&b, "ticks-per-second=%d\n", a.Ticks)
+		}
+		var profiles []byte
+		for name, data := range m.Profiles.All {
+			profiles = append(binary.BigEndian.AppendUint32(profiles, uint32(len(data))), data...)
+			fmt.Fprintf(&b, "profile=%s\n", name)
+		}
 		fmt.Fprintf(&b, "orientation=%v\nrendering-intent=%v\ndispose=%v\ndelay=%d\niterations=%d\n\f\n:\x1a", m.Orientation, m.Intent, a.Dispose, a.Delay, a.Iterations)
+		b.Write(profiles)
 		for _, v := range m.Pix {
 			b.Write(binary.BigEndian.AppendUint64(nil, math.Float64bits(float64(v)/raster.Max)))
 		}

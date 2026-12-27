@@ -17,14 +17,18 @@ package command
 
 import (
 	"bufio"
+	"cmp"
 	"errors"
 	"fmt"
 	"io"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/avsuite-go/picturemagic/format"
+	"github.com/avsuite-go/picturemagic/format/histogram"
+	"github.com/avsuite-go/picturemagic/geometry"
 	"github.com/avsuite-go/picturemagic/metadata"
 	"github.com/avsuite-go/picturemagic/policy"
 	"github.com/avsuite-go/picturemagic/raster"
@@ -78,9 +82,18 @@ func (s *Session) Write(images []*Picture, name string) error {
 	for _, p := range images {
 		p.File = path
 	}
+	if f.Name == histogram.Name {
+		// As in ImageMagick, all pictures get the same name, and the last one stays.
+		for _, p := range images {
+			if err := s.writeHistogram(p, s.fillName(p, path, p.Scene)); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
 	separate := f.Single || s.Settings.Text("adjoin") == "false" || s.fillName(images[0], path, images[0].Scene) != path
 	if f.Name == "NULL" || len(images) == 1 || !separate {
-		return s.writeFile(images, f, s.fillName(images[0], path, images[0].Scene))
+		return s.writeFile(images, f, s.fillName(images[0], path, images[0].Scene), len(images) == 1)
 	}
 	for i, p := range images {
 		file := s.fillName(p, path, p.Scene)
@@ -92,7 +105,7 @@ func (s *Session) Write(images []*Picture, name string) error {
 			}
 			file = fmt.Sprintf("%s-%d%s", root, p.Scene, end)
 		}
-		if err := s.writeFile(images[i:i+1], f, file); err != nil {
+		if err := s.writeFile(images[i:i+1], f, file, i == len(images)-1); err != nil {
 			return err
 		}
 	}
@@ -129,38 +142,95 @@ func numbered(images []*Picture) []*Picture {
 	return result
 }
 
+// counter is a destination that counts the bytes.
+type counter struct {
+	io.Writer
+	size int64
+}
+
+// Write writes some bytes.
+func (c *counter) Write(p []byte) (int, error) {
+	n, err := c.Writer.Write(p)
+	c.size += int64(n)
+	return n, err
+}
+
 // writeFile writes images to one file, or to the standard output if the name is "-".
 //
 // Parameters:
 //   - images: the images.
 //   - f: the format.
 //   - path: the name of the file.
-func (s *Session) writeFile(images []*Picture, f *format.Format, path string) (err error) {
+//   - last: tells that the first image is the last one of the list. As in ImageMagick, only the information line of this image has the
+//     size of the new file. The other lines have the size of the file that the program read.
+func (s *Session) writeFile(images []*Picture, f *format.Format, path string, last bool) (err error) {
 	if err := s.checkWrite(f, path); err != nil {
 		return err
 	}
 	for _, p := range images {
 		p.File = path
 	}
-	encode := func(w io.Writer) error { return s.encode(w, images, f) }
+	counter := &counter{}
+	encode := func(w io.Writer) error {
+		counter.Writer = w
+		return s.encode(counter, images, f)
+	}
 	switch {
 	case f.Name == "NULL":
 		err = encode(io.Discard)
-	case path == "-" || path == "" && f.Name == infoName:
+	case path == "-" || path == "":
 		w := bufio.NewWriter(s.Stdout)
 		err = errors.Join(encode(w), w.Flush())
 	default:
 		if err = createFile(path, encode); err != nil {
 			err = fmt.Errorf("'%s': %w", path, err)
-		} else if info, problem := os.Stat(path); problem == nil && len(images) == 1 {
-			images[0].Bytes = info.Size() // The line for -verbose shows it.
 		}
 	}
 	if err != nil {
 		return err
 	}
 	if s.Verbose() && f.Name != infoName {
-		fmt.Fprintln(s.Stdout, s.describe(images[0], 0, len(images)))
+		length := max(len(images), 2)
+		if last {
+			length = 1
+			images[0].Bytes = cmp.Or(counter.size, images[0].Bytes)
+		}
+		fmt.Fprintln(s.Stdout, s.describe(images[0], 0, length))
+	}
+	return nil
+}
+
+// writeHistogram writes a picture with the number of the samples for each intensity. The name of the file selects its format.
+//
+// Parameters:
+//   - p: the image.
+//   - path: the name of the file. If it has no format, the file is a MIFF file.
+func (s *Session) writeHistogram(p *Picture, path string) error {
+	size := geometry.Rect{Width: histogram.Width, Height: histogram.Height}
+	if text := s.Settings.Text("density"); text != "" {
+		size = geometry.Rect{Width: p.Width(), Height: p.Height()} // A number that is missing comes from the image.
+		geometry.Absolute(text, &size)
+	}
+	m, err := histogram.New(p.Image, size.Width, size.Height, p.Selection)
+	if err != nil {
+		return err
+	}
+	unique, _ := s.Setting(p, "histogram:unique-colors")
+	_, text := s.Settings.Get("format")
+	if text || isTrue(unique) || histogram.Few(p.Image) {
+		m.Properties.Set("comment", histogram.Comment(p.Image, s.Precision()))
+	}
+	p.File = path
+	result := p.Clone()
+	result.Image = m
+	if f, _, _ := splitWritten(path).find(path); f == nil || f.Name == histogram.Name {
+		path = "miff:" + path
+	}
+	if err := s.Write([]*Picture{result}, path); err != nil {
+		return err
+	}
+	if s.Verbose() {
+		fmt.Fprintln(s.Stdout, s.describe(p, 0, 1))
 	}
 	return nil
 }
@@ -231,6 +301,8 @@ func (s *Session) encode(w io.Writer, images []*Picture, f *format.Format) error
 	options := &format.EncodeOptions{Defines: s.Settings.Properties.Clone(), Path: images[0].File}
 	setName(&options.Compression, "compress", s.Settings.Text("compress"))
 	setName(&options.Interlace, "interlace", s.Settings.Text("interlace"))
+	options.Defines.Set("precision", strconv.Itoa(s.Precision()))
+	options.Selection = images[0].Selection
 	options.Quality = max(int(s.Settings.Number("quality", 0)), 0)
 	list := make([]*raster.Image, len(images))
 	for i, p := range images {

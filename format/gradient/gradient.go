@@ -32,12 +32,12 @@ import (
 func init() {
 	const clouds = "Plasma fractal image"
 	format.Register(
-		&format.Format{Name: "GRADIENT", Description: "Gradual linear passing from one shade to another", Single: true,
+		&format.Format{Name: "GRADIENT", PrefixOnly: true, Description: "Gradual linear passing from one shade to another", Single: true,
 			Generate: generator(gradient.Linear)},
-		&format.Format{Name: "RADIAL-GRADIENT", Module: "GRADIENT", Description: "Gradual radial passing from one shade to another",
+		&format.Format{Name: "RADIAL-GRADIENT", Module: "GRADIENT", PrefixOnly: true, Description: "Gradual radial passing from one shade to another",
 			Single: true, Generate: generator(gradient.Radial)},
-		&format.Format{Name: "PLASMA", Description: clouds, Single: true, Generate: plasma},
-		&format.Format{Name: "FRACTAL", Module: "PLASMA", Description: clouds, Single: true, Generate: plasma},
+		&format.Format{Name: "PLASMA", PrefixOnly: true, Description: clouds, Single: true, Generate: plasma},
+		&format.Format{Name: "FRACTAL", Module: "PLASMA", PrefixOnly: true, Description: clouds, Single: true, Generate: plasma},
 	)
 }
 
