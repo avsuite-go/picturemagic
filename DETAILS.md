@@ -13,6 +13,7 @@
 | `format/ico` | ICO, CUR, ICON and ICN. |
 | `format/internal` | Functions for palettes and for the pixels of Windows bitmaps, which several formats use. |
 | `format/png` | PNG and its variants from PNG8 to PNG64. |
+| `format/tiff` | TIFF, TIF, TIFF64, PTIF and GROUP4. |
 | `format/canvas` | XC, CANVAS and NULL, which make images with one color. |
 | `format/all` | Registers all formats. |
 | `geometry` | Reads the geometry arguments, such as `50%x20+3-4!`, and applies the gravity. |
@@ -21,7 +22,7 @@
 | `command` | The options, their order rules, the settings, the names of files, and the percent escapes. |
 | `command/operators` | Connects the operations of the library to the options. |
 | `cmd/picmagic` | The command-line program. |
-| `internal/parallel` | Divides the rows of an image between the processors. |
+| `internal/parallel` | Divides the rows of an image, or other work, between the processors. |
 | `internal/number` | Reads numbers with the rules of the C library. |
 | `internal/reftest` | Compares the port with the C program. |
 | `internal/ledger` | The list of all parts of ImageMagick, and which parts the port has. |
@@ -112,3 +113,4 @@ WebAssembly. CI keeps the compiled Go packages and the C program between runs.
   names of the C files.
 - Do not copy code from the FFmpeg port of this organization. Its licence, the LGPL, is not compatible with these rules.
 - Libraries that ImageMagick uses, such as libwebp, are in the repository `imagelibs`, with their own licences.
+- The package `format/tiff` has code from libtiff. The file `NOTICE` has its licence.
