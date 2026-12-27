@@ -50,7 +50,7 @@ var pure = map[string]setting{
 	"dissimilarity-threshold": {check: numbers, plus: "0.31830988618379067154"}, "dither": {check: "dither", plus: "none"},
 	"encoding": {plus: "undefined"}, "endian": {check: "endian", plus: "undefined"}, "extract": {}, "family": {},
 	"filter": {check: "filter", plus: "undefined"},
-	"font": {}, "format": {}, "fuzz": {check: numbers, plus: "0"}, "gravity": {check: "gravity", plus: "none"},
+	"font":   {}, "format": {}, "fuzz": {check: numbers, plus: "0"}, "gravity": {check: "gravity", plus: "none"},
 	"green-primary": {check: numbers, plus: "0.0"}, "highlight-color": {store: "compare:highlight-color"},
 	"illuminant": {store: "color:illuminant"}, "intensity": {check: "pixelintensity", plus: "undefined"},
 	"intent": {check: "intent", plus: "undefined"}, "interlace": {check: "interlace", plus: "undefined"},
