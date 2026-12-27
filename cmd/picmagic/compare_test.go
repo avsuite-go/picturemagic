@@ -13,9 +13,6 @@
 package main
 
 import (
-	"bytes"
-	"regexp"
-	"strings"
 	"testing"
 
 	"github.com/avsuite-go/picturemagic/internal/reftest"
@@ -92,10 +89,7 @@ a.ppm b.ppm nodir/out.ppm
 -- a.ppm -- b.ppm null:
 `
 
-// messages finds the messages of the two programs. Their texts are not the same.
-var messages = regexp.MustCompile(`(?:(?:compare|picmagic): [^\n]*\n)+`)
-
-// TestCompare compares the tool "compare" with the C program, together with its text on stderr.
+// TestCompare compares the tool "compare" with the C program.
 func TestCompare(t *testing.T) {
 	program := reftest.Find(t)
 	files := map[string][]string{
@@ -111,31 +105,5 @@ func TestCompare(t *testing.T) {
 			program.Run(t, nil, append(files[name], name)...)
 		}
 	}
-	for line := range strings.Lines(strings.TrimSpace(compareLines)) {
-		args := append([]string{"compare"}, strings.Fields(line)...)
-		compareResults(t, program, args, prepare, func(text string) string {
-			if before, _, usage := strings.Cut(text, "Version: "); usage {
-				return before // The C program writes its help to stdout.
-			}
-			return text
-		})
-		text := func(run func() string) string {
-			return inDirectory(t, func() (string, int) {
-				prepare()
-				return messages.ReplaceAllString(run(), "MESSAGE"), 0
-			}).Output
-		}
-		want := text(func() string { text, _ := program.Messages(args...); return text })
-		got := text(func() string {
-			var stderr bytes.Buffer
-			run(args, strings.NewReader(""), &bytes.Buffer{}, &stderr)
-			return stderr.String()
-		})
-		if usage := strings.Index(got, "Usage"); usage >= 0 {
-			got = got[:usage]
-		}
-		if got != want {
-			t.Errorf("%q:\nthe messages are %q\nand not          %q", args, got, want)
-		}
-	}
+	sameTools(t, program, "compare", compareLines, prepare)
 }

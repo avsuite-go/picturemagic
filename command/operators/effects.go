@@ -36,6 +36,12 @@ type effect struct {
 func init() {
 	const either = geometry.HasWidth | geometry.HasHeight
 	for name, e := range map[string]effect{
+		"adaptive-blur": {either, 1, func(m *raster.Image, v geometry.Values, o effects.Options) (*raster.Image, error) {
+			return effects.AdaptiveBlur(m, v.Rho, v.Sigma, o)
+		}},
+		"adaptive-sharpen": {either, 1, func(m *raster.Image, v geometry.Values, o effects.Options) (*raster.Image, error) {
+			return effects.AdaptiveSharpen(m, v.Rho, v.Sigma, o)
+		}},
 		"charcoal": {either, 1, func(m *raster.Image, v geometry.Values, o effects.Options) (*raster.Image, error) {
 			return effects.Charcoal(m, v.Rho, v.Sigma, o)
 		}},

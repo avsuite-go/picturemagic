@@ -1,0 +1,12 @@
+kind,name,state,tolerance,note
+command,+blend,done,,Only for the tool composite
+command,+displace,done,,Only for the tool composite
+command,+dissolve,done,,Only for the tool composite
+command,+stegano,done,,Only for the tool composite
+command,+watermark,done,,Only for the tool composite
+command,-blend,done,,Only for the tool composite
+command,-displace,done,,Only for the tool composite
+command,-dissolve,done,,Only for the tool composite
+command,-stegano,done,,Only for the tool composite
+command,-stereo,done,,Only for the tool composite
+command,-watermark,done,,Only for the tool composite

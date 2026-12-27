@@ -89,7 +89,6 @@ command,+taint,partial,,Only the setting. No operation uses it
 command,+texture,partial,,Only the setting. No operation uses it
 command,+threshold,done,,
 command,+tile,partial,,Only the setting. No operation uses it
-command,+tile-offset,partial,,Only the setting. No operation uses it
 command,+tint,done,,
 command,+transparent,done,,
 command,+transparent-color,done,,
@@ -197,7 +196,6 @@ command,-interword-spacing,partial,,Only the setting. No operation uses it
 command,-kerning,partial,,Only the setting. No operation uses it
 command,-kmeans,done,,
 command,-label,done,,
-command,-layers,partial,,Only the methods that are done in the list of the layers methods
 command,-level,done,,
 command,-level-colors,done,,
 command,-limit,partial,,"area, file and throttle do not change the speed or the memory"
@@ -267,7 +265,6 @@ command,-texture,partial,,Only the setting. No operation uses it
 command,-threshold,done,,
 command,-thumbnail,partial,,Does not write the property software
 command,-tile,partial,,Only the setting. No operation uses it
-command,-tile-offset,partial,,Only the setting. No operation uses it
 command,-tint,done,,
 command,-transparent,done,,
 command,-transparent-color,done,,

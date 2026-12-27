@@ -85,6 +85,29 @@ func (s *Session) Read(name string) ([]*Picture, error) {
 	return images, nil
 }
 
+// ReadFull reads the images of a file argument as [Session.Read] does, but it does not cut an area out of them. The second result is the
+// geometry of this area from the name, or an empty text. The argument can be a pattern for several files.
+//
+// Parameters:
+//   - text: the file argument.
+func (s *Session) ReadFull(text string) (images []*Picture, area string, err error) {
+	if n := splitName(text); n.part != "" && !isScenes(n.part) {
+		text, area = strings.TrimSuffix(text, "["+n.part+"]"), n.part
+	}
+	names, err := s.expandFiles(text)
+	if err != nil {
+		return nil, "", err
+	}
+	for _, name := range names {
+		more, err := s.Read(name)
+		images = append(images, more...)
+		if err != nil {
+			return images, area, err
+		}
+	}
+	return images, area, nil
+}
+
 // readFile reads one file.
 //
 // Parameters:
@@ -100,7 +123,7 @@ func (s *Session) readFile(source, name string) ([]*Picture, error) {
 	if n.part != "" && !isScenes(n.part) { // The readers of raw samples use this setting.
 		settings.Set("extract", n.part)
 	}
-	options := &format.DecodeOptions{Limits: s.limits(), Defines: settings.Properties}
+	options := &format.DecodeOptions{Limits: s.limits(), Defines: settings.Properties, Open: s.open}
 	var images []*raster.Image
 	var err error
 	info := fileInfo{modified: time.Now()}
@@ -163,6 +186,24 @@ func (s *Session) readFile(source, name string) ([]*Picture, error) {
 		}
 	}
 	return pictures, nil
+}
+
+// open reads the images of a file that a different file argument contains, such as "a.png" in "tile:a.png". The setting "size" is not
+// for this file.
+//
+// Parameters:
+//   - name: the file argument.
+func (s *Session) open(name string) ([]*raster.Image, error) {
+	settings, silent := s.Settings, s.silent
+	defer func() { s.Settings, s.silent = settings, silent }()
+	s.Settings, s.silent = settings.Clone(), true
+	s.Settings.Delete("size")
+	pictures, err := s.Read(name)
+	images := make([]*raster.Image, len(pictures))
+	for i, p := range pictures {
+		images[i] = p.Image
+	}
+	return images, err
 }
 
 // fileInfo has the information of a file. The size is 0 if a format makes the image without a file.

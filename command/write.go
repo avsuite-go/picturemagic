@@ -152,6 +152,8 @@ func (s *Session) writeFile(images []*Picture, f *format.Format, path string) (e
 	default:
 		if err = createFile(path, encode); err != nil {
 			err = fmt.Errorf("'%s': %w", path, err)
+		} else if info, problem := os.Stat(path); problem == nil && len(images) == 1 {
+			images[0].Bytes = info.Size() // The line for -verbose shows it.
 		}
 	}
 	if err != nil {
@@ -177,6 +179,25 @@ func (s *Session) checkWrite(f *format.Format, path string) error {
 		path = "-"
 	}
 	return s.Policy.CheckPath(policy.Write, path)
+}
+
+// WriteData writes a file that is not an image. The security rules must permit it.
+//
+// Parameters:
+//   - path: the name of the file, or "-" for stdout.
+//   - data: the contents.
+func (s *Session) WriteData(path string, data []byte) error {
+	if err := s.Policy.CheckPath(policy.Write, path); err != nil {
+		return err
+	}
+	write := func(w io.Writer) error {
+		_, err := w.Write(data)
+		return err
+	}
+	if path == "-" {
+		return write(s.Stdout)
+	}
+	return createFile(path, write)
 }
 
 // createFile writes a file. It removes the file if there is an error.

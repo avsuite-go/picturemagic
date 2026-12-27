@@ -25,6 +25,9 @@ Some methods first calculate a new source image:
 - `Blur`, `Displace` and `Distort` get its colors from the canvas. `warp` has a loop for them, and each method has a `reader`.
 - `SaliencyBlend` and `SeamlessBlend` repeat a mean of the neighbors until the colors do not change much. Refer to `relaxer`.
 
+`Texture` repeats a small image on a canvas. For most methods, it first makes one source image with all copies, and then calls `Apply`
+one time. The formats PATTERN and TILE use it.
+
 ## Alpha channel
 
 `SetAlpha` does the changes of the option `-alpha`. Some of them set `Metadata.AlphaMode`, which has an effect on later operations:
@@ -59,6 +62,15 @@ These differences from the C program stay:
 
 The results are the same as those of the C program, bit for bit. The order of the multiplications and additions is important for
 this.
+
+## Pairs of images
+
+The file `pairs.go` has two functions that are not methods. The tool `composite` uses them for `-stegano` and `-stereo`.
+
+- `Hide` puts a watermark in the low bits of the samples. The highest bit of the watermark goes to the lowest bit of the image. The next
+  bits follow, until all pixels have data.
+- `Anaglyph` joins two images for glasses with one red and one cyan side. The alpha value of the result is the mean of the two images. In
+  the C program, this value is calculated but not stored, and the result is transparent.
 
 ## Measured speed
 

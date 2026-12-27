@@ -32,10 +32,35 @@ func (e ExitError) Error() string { return fmt.Sprint(e.Err) }
 // Unwrap returns the error without the exit code.
 func (e ExitError) Unwrap() error { return e.Err }
 
+// Collection tells how [Session.Collect] does the command line of a tool.
+type Collection struct {
+	Permitted func(name string) bool // Tells if the tool has an option.
+	// Own does the options that only this tool has. It tells if it knows the option. If not, the option has its usual function.
+	Own        func(o *Option, args []string) (bool, error)
+	Arguments  map[string]int          // The number of arguments for the options for which this number is not usual. The names have a sign.
+	Read       func(name string) error // Reads a file in place of the option -read. It can be nil.
+	ListsFirst bool                    // Do the operations for the full list before the operations for single images.
+}
+
+// find returns the option with a name, or nil.
+func (c *Collection) find(name string) *Option {
+	o := FindOption(name)
+	if n, special := c.Arguments[strings.ToLower(name)]; special {
+		changed := Option{Name: strings.ToLower(name)}
+		if o != nil {
+			changed = *o
+		}
+		changed.Args = n
+		return &changed
+	}
+	return o
+}
+
 // collector reads the images for a tool that needs all images before its work, such as "compare". The options that change images wait in
 // a list. The next file, parenthesis or option with the flag [Fire] starts them.
 type collector struct {
 	*Session
+	Collection
 	waiting []instruction
 	changes bool // There is an option after the last image.
 }
@@ -45,11 +70,10 @@ type collector struct {
 //
 // Parameters:
 //   - args: the arguments without the name of the output file.
-//   - permitted: tells if the tool has an option.
-//   - own: does the options that only this tool has. It tells if it knows the option.
-func (s *Session) Collect(args []string, permitted func(name string) bool, own func(o *Option, args []string) (bool, error)) (bool, error) {
+//   - tool: the options of the tool.
+func (s *Session) Collect(args []string, tool Collection) (bool, error) {
 	s.escapes = false
-	c := collector{Session: s}
+	c := collector{Session: s, Collection: tool}
 	for len(args) > 0 {
 		name := args[0]
 		args = args[1:]
@@ -72,17 +96,20 @@ func (s *Session) Collect(args []string, permitted func(name string) bool, own f
 				name, args = args[0], args[1:]
 			}
 			err = c.add(name)
-		case !permitted(name):
+		case !tool.Permitted(name):
 			err = fmt.Errorf("unrecognized option '%s'", name)
 		default:
-			o := FindOption(name)
+			o := tool.find(name)
+			if o == nil {
+				return false, fmt.Errorf("unrecognized option '%s'", name)
+			}
 			if len(args) < o.Args {
 				return false, fmt.Errorf("missing required argument '%s'", name)
 			}
 			if strings.EqualFold(name, "-list") || strings.EqualFold(name, "-version") {
 				return true, s.Do(name, args[:o.Args]...)
 			}
-			err = c.option(o, args[:o.Args], own)
+			err = c.option(o, args[:o.Args])
 			args = args[o.Args:]
 		}
 		if err != nil {
@@ -92,6 +119,7 @@ func (s *Session) Collect(args []string, permitted func(name string) bool, own f
 	if len(s.lists) > 0 {
 		return false, fmt.Errorf("unbalanced parenthesis '(end of cli)'")
 	}
+	c.ListsFirst = false // The end of the line has the usual order.
 	err := c.finish()
 	s.sync()
 	return false, err
@@ -102,10 +130,9 @@ func (s *Session) Collect(args []string, permitted func(name string) bool, own f
 // Parameters:
 //   - o: the option.
 //   - args: its arguments.
-//   - own: refer to [Session.Collect].
-func (c *collector) option(o *Option, args []string, own func(o *Option, args []string) (bool, error)) error {
+func (c *collector) option(o *Option, args []string) error {
 	c.changes = len(c.Images) > 0
-	if known, err := own(o, args); err != nil {
+	if known, err := c.Own(o, args); err != nil {
 		return err
 	} else if !known {
 		c.waiting = append(c.waiting, instruction{o, args})
@@ -127,14 +154,14 @@ func (c *collector) add(name string) error {
 			return err
 		}
 	} else if c.changes {
-		if err := c.repeat(c.waiting, Setting|Global|List); err != nil {
-			return err
-		}
-		if err := c.repeat(c.waiting, Setting|Each); err != nil {
+		if err := c.change(c.waiting, true); err != nil {
 			return err
 		}
 	}
 	c.changes = false
+	if c.Collection.Read != nil {
+		return c.Collection.Read(name)
+	}
 	return c.Do("-read", name)
 }
 
@@ -146,8 +173,23 @@ func (c *collector) finish() error {
 	}
 	options := c.waiting
 	c.waiting = nil
-	if err := c.repeat(options, Setting|Each); err != nil {
-		return err
+	return c.change(options, c.ListsFirst)
+}
+
+// change does options for the images that are there.
+//
+// Parameters:
+//   - options: the options.
+//   - listsFirst: do the operations for the full list before the operations for single images.
+func (c *collector) change(options []instruction, listsFirst bool) error {
+	order := [2]Flags{Setting | Each, Global | List}
+	if listsFirst {
+		order = [2]Flags{Setting | Global | List, Setting | Each}
 	}
-	return c.repeat(options, Global|List)
+	for _, parts := range order {
+		if err := c.repeat(options, parts); err != nil {
+			return err
+		}
+	}
+	return nil
 }

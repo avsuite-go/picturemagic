@@ -30,7 +30,7 @@ The options `-extract` and `file[50x50]` call the functions of `-crop` and `-res
 
 ## Tools
 
-`identify`, `convert`, `mogrify` and `compare` are tools with their own rules. The name of the tool is the first argument. `command.RegisterTool`
+`identify`, `convert`, `mogrify`, `compare`, `composite` and `stream` are tools with their own rules. The name of the tool is the first argument. `command.RegisterTool`
 adds a tool. `convert` has the usual rules, but it replaces percent escapes only in the options for texts, such as `-set`.
 
 `identify` and `mogrify` work on one file after the other with `Session.files`. All options before the name of a file change its
@@ -45,6 +45,14 @@ file, parenthesis or option with the flag `Fire`. As in ImageMagick, an option b
 before the program reads the second file, and again together with the second image. Use parentheses to prevent this. The tool writes the
 result to stderr, because the output file can be stdout. `Tool.ErrorCode` and `ExitError` give the exit codes: 0 for equal images, 1
 for different images and 2 for an error.
+
+`composite` puts the first image on the second image. The third image is a mask. It also uses `Session.Collect`, but it does the
+operations for the full list first. The options `-blend`, `-dissolve`, `-displace`, `-distort` and `-watermark` select a method and its
+numbers. The options `-blur` and `-unsharp` do this too, and they also change the images before the composition.
+
+`stream` writes the samples of each file when it reads the file. Thus an option after a file has no effect on it. The area of `-extract` or
+of a name such as `a.png[50x50+10+10]` is a part of the image, and the tool never changes the size of the image. See the
+[details of the package](../stream/DETAILS.md).
 
 ## Security rules and limits
 
@@ -74,6 +82,8 @@ go run ./internal/tools/options PATH_TO_IMAGEMAGICK_SOURCE
 - After an error in one file, `identify` shows the information of the subsequent files. ImageMagick does not show it.
 - `mogrify` and `identify` do not permit parentheses.
 - With `-verbose`, `mogrify` shows the name of the new file, and not the name of the temporary file.
+- `composite` writes no file after an error in the composition. ImageMagick writes the unchanged canvas. Thus `composite -distort` operates in
+  the port, but it always gives an error in ImageMagick.
 - An unmatched bracket in a percent escape is always an error.
 
 ## Measured speed
