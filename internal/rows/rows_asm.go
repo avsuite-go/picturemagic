@@ -42,7 +42,7 @@ func mixBlocks(sums *float64, n int, from *[]float64, rows int, weights *float64
 func mixSharesBlocks(sums *float64, n int, from, shares *[]float64, rows int, weights *float64)
 
 // examine stops the program if a row is too short, because the assembly does not examine the lengths.
-func examine(rows [][]float64, n int) {
+func examine[T any](rows [][]T, n int) {
 	for _, row := range rows {
 		_ = row[n-1]
 	}

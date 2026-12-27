@@ -123,7 +123,7 @@ go run ./internal/tools/ledger update PROGRAM SOURCE   # Get the parts of a new 
 
 A pull request tests only the changed packages and the packages that import them. `internal/tools/affected` finds them. A change to
 `go.mod`, `scripts` or `.github` tests all packages. A merge to `main` tests all packages and builds for Windows, macOS and
-WebAssembly. CI uses the vector code, and also tests the convolutions with each of the other levels.
+WebAssembly. CI uses the vector code, and also tests the packages that use them with each of the other levels.
 CI keeps the compiled Go packages and the C program between runs.
 
 ## Licence rules
