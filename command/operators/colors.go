@@ -34,7 +34,6 @@ func init() {
 		"colorspace":       colorspace,
 		"colors":           reduce,
 		"contrast-stretch": stretch,
-		"depth":            depth,
 		"monochrome":       monochrome,
 		"normalize": func(_ *command.Call, p *command.Picture) (*raster.Image, error) {
 			return colors.Normalize(p.Image, p.Selection)
@@ -44,6 +43,13 @@ func init() {
 	} {
 		command.Register(name, command.Handler{Image: command.Single(operation)})
 	}
+	command.Register("depth", command.Handler{Image: func(c *command.Call, p *command.Picture) ([]*command.Picture, error) {
+		list, err := command.Single(depth)(c, p)
+		if len(list) > 0 && list[0].Depth >= 16 {
+			list[0].Tainted = p.Tainted // The samples did not change.
+		}
+		return list, err
+	}})
 	command.Register("remap", command.Handler{Image: command.Single(remap), List: remapAll})
 }
 
@@ -127,6 +133,7 @@ func remap(c *command.Call, p *command.Picture) (*raster.Image, error) {
 	if err != nil {
 		return nil, err
 	}
+	images[0].Type = raster.TypeUnknown // The colors are not from the file.
 	return images[0], nil
 }
 

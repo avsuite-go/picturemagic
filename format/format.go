@@ -55,6 +55,11 @@ type Format struct {
 	Single bool
 	// SizeInFirst tells that the first image of a file knows the size of the file. In the other formats, it is the last image.
 	SizeInFirst bool
+	// HostOrder tells that the images have the byte order of the processor, because the format does not select one. The port always
+	// uses little endian, and then the results do not depend on the computer.
+	HostOrder bool
+	// Hidden tells that the list of the formats does not show the format, because it has no pixels.
+	Hidden bool
 	// Generate makes images from the text after the name, such as "red" for "xc:red". It is nil if the format has files.
 	Generate func(text string, o *DecodeOptions) ([]*raster.Image, error)
 	// Decode reads all images of a file. It is nil if the port cannot read the format.
@@ -83,6 +88,8 @@ type DecodeOptions struct {
 	// Open reads the images of a different file, for formats such as "tile:a.png". Its parameter is a file argument. The value nil tells
 	// that the caller does not permit this.
 	Open func(name string) ([]*raster.Image, error)
+	// IPTC is the IPTC profile that the format APP1JPEG puts in the file.
+	IPTC []byte
 
 	used int64 // The number of bytes that the images of the file use.
 }
@@ -169,7 +176,7 @@ func Decode(data []byte, name string, o *DecodeOptions) ([]*raster.Image, error)
 func prepare(o *DecodeOptions) *DecodeOptions {
 	options := DecodeOptions{}
 	if o != nil {
-		options.Limits, options.Defines, options.Open = o.Limits, o.Defines, o.Open
+		options.Limits, options.Defines, options.Open, options.IPTC = o.Limits, o.Defines, o.Open, o.IPTC
 	}
 	if options.Limits == nil {
 		options.Limits = &DefaultLimits
@@ -193,12 +200,20 @@ func (f *Format) Read(data []byte, o *DecodeOptions) ([]*raster.Image, error) {
 	if o == nil {
 		o = &DecodeOptions{}
 	}
+	f.setOrder(images)
 	file := &raster.File{Format: f.Name}
 	for _, m := range images {
 		m.File = file
 		metadata.Load(m, !Disabled(&o.Defines, "exif:sync-image"), !Disabled(&o.Defines, "tiff:sync-image"))
 	}
 	return images, nil
+}
+
+// setOrder writes the byte order into new images. For the reason, refer to [Format.HostOrder].
+func (f *Format) setOrder(images []*raster.Image) {
+	for _, m := range images {
+		m.LittleEndian = m.LittleEndian || f.HostOrder
+	}
 }
 
 // Make makes images from a text. Use it if [Format.Generate] is not nil.
@@ -211,6 +226,7 @@ func (f *Format) Make(text string, o *DecodeOptions) ([]*raster.Image, error) {
 	if err != nil {
 		return nil, fmt.Errorf("make %s: %w", f.Name, err)
 	}
+	f.setOrder(images)
 	return images, nil
 }
 

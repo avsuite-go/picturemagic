@@ -31,6 +31,7 @@ import (
 	"github.com/avsuite-go/picturemagic/composite"
 	"github.com/avsuite-go/picturemagic/geometry"
 	"github.com/avsuite-go/picturemagic/internal/number"
+	"github.com/avsuite-go/picturemagic/metadata"
 	"github.com/avsuite-go/picturemagic/raster"
 	"github.com/avsuite-go/picturemagic/transform"
 )
@@ -47,6 +48,7 @@ func init() {
 		"interpolative-resize": sized(func(c *command.Call, p *command.Picture, width, height int) (*raster.Image, error) {
 			return transform.InterpolativeResize(p.Image, width, height, interpolation(c, p))
 		}),
+		"liquid-rescale": liquidRescale,
 		"reshape": sized(func(_ *command.Call, p *command.Picture, width, height int) (*raster.Image, error) {
 			return transform.Reshape(p.Image, width, height)
 		}),
@@ -94,6 +96,23 @@ func keep(run operation) operation {
 // simple makes an operation from a function without settings.
 func simple(change func(*raster.Image) (*raster.Image, error)) operation {
 	return func(_ *command.Call, p *command.Picture) (*raster.Image, error) { return change(p.Image) }
+}
+
+// liquidRescale changes the size and keeps the important parts. The offsets in the argument are the largest step of a seam and its
+// rigidity.
+func liquidRescale(c *command.Call, p *command.Picture) (*raster.Image, error) {
+	r, flags, err := geometry.Region(c.Arg(), p.Width(), p.Height())
+	if err != nil {
+		return nil, c.Invalid(c.Arg())
+	}
+	o := transform.CarveOptions{Step: r.X, Rigidity: float64(r.Y)}
+	if flags&geometry.HasX == 0 {
+		o.Step = 1
+	}
+	if r.Width <= 2 || r.Height <= 2 {
+		return transform.Resize(p.Image, r.Width, r.Height, filter(c, p))
+	}
+	return transform.Carve(p.Image, r.Width, r.Height, o)
 }
 
 // sized makes an operation for an option whose argument is the new size of the image.
@@ -324,7 +343,12 @@ func extent(c *command.Call, p *command.Picture) (*raster.Image, error) {
 	if _, found := c.Setting(p, "compose:clamp"); !found {
 		o.NoClamp = true
 	}
-	return composite.Draw(canvas, p.Image, method, o)
+	result, err := composite.Draw(canvas, p.Image, method, o)
+	if err != nil {
+		return nil, err
+	}
+	metadata.MovePaths(&result.Metadata, p.Width(), p.Height(), r)
+	return result, nil
 }
 
 // splice puts empty columns and rows into an image.

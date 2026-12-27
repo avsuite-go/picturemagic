@@ -93,7 +93,7 @@ func (s *Session) Write(images []*Picture, name string) error {
 	}
 	separate := f.Single || s.Settings.Text("adjoin") == "false" || s.fillName(images[0], path, images[0].Scene) != path
 	if f.Name == "NULL" || len(images) == 1 || !separate {
-		return s.writeFile(images, f, s.fillName(images[0], path, images[0].Scene), len(images) == 1)
+		return s.writeFile(images, f, s.fillName(images[0], path, images[0].Scene), len(images), len(images) == 1)
 	}
 	for i, p := range images {
 		file := s.fillName(p, path, p.Scene)
@@ -105,7 +105,7 @@ func (s *Session) Write(images []*Picture, name string) error {
 			}
 			file = fmt.Sprintf("%s-%d%s", root, p.Scene, end)
 		}
-		if err := s.writeFile(images[i:i+1], f, file, i == len(images)-1); err != nil {
+		if err := s.writeFile(images[i:i+1], f, file, len(images), i == len(images)-1); err != nil {
 			return err
 		}
 	}
@@ -161,9 +161,10 @@ func (c *counter) Write(p []byte) (int, error) {
 //   - images: the images.
 //   - f: the format.
 //   - path: the name of the file.
+//   - scenes: the number of images in the list. It can be more than in this file.
 //   - last: tells that the first image is the last one of the list. As in ImageMagick, only the information line of this image has the
 //     size of the new file. The other lines have the size of the file that the program read.
-func (s *Session) writeFile(images []*Picture, f *format.Format, path string, last bool) (err error) {
+func (s *Session) writeFile(images []*Picture, f *format.Format, path string, scenes int, last bool) (err error) {
 	if err := s.checkWrite(f, path); err != nil {
 		return err
 	}
@@ -173,7 +174,7 @@ func (s *Session) writeFile(images []*Picture, f *format.Format, path string, la
 	counter := &counter{}
 	encode := func(w io.Writer) error {
 		counter.Writer = w
-		return s.encode(counter, images, f)
+		return s.encode(counter, images, scenes, f)
 	}
 	switch {
 	case f.Name == "NULL":
@@ -293,10 +294,14 @@ func createFile(path string, write func(io.Writer) error) (err error) {
 // Parameters:
 //   - w: the destination.
 //   - images: the images.
+//   - scenes: the number of images in the list. It can be more than in this file.
 //   - f: the format.
-func (s *Session) encode(w io.Writer, images []*Picture, f *format.Format) error {
+func (s *Session) encode(w io.Writer, images []*Picture, scenes int, f *format.Format) error {
 	if f.Name == infoName {
-		return s.writeInfo(w, images)
+		return s.writeInfo(w, images, scenes)
+	}
+	if d := dialects[f.Name]; d != nil {
+		return s.writeDocument(w, images, scenes, d)
 	}
 	options := &format.EncodeOptions{Defines: s.Settings.Properties.Clone()}
 	setName(&options.Compression, "compress", s.Settings.Text("compress"))
@@ -304,6 +309,9 @@ func (s *Session) encode(w io.Writer, images []*Picture, f *format.Format) error
 	options.Defines.Set("precision", strconv.Itoa(s.Precision()))
 	options.Selection = images[0].Selection
 	options.Quality = max(int(s.Settings.Number("quality", 0)), 0)
+	if source := format.Find(images[0].Format); source != nil && source.MIME != "" {
+		options.Defines.Set("inline:format", source.Name)
+	}
 	list := make([]*raster.Image, len(images))
 	for i, p := range images {
 		list[i] = p.withLayer(&s.Settings.Properties)
@@ -319,7 +327,8 @@ func (s *Session) encode(w io.Writer, images []*Picture, f *format.Format) error
 // Parameters:
 //   - w: the destination.
 //   - images: the images.
-func (s *Session) writeInfo(w io.Writer, images []*Picture) error {
+//   - scenes: the number of images in the list. It can be more than in this file.
+func (s *Session) writeInfo(w io.Writer, images []*Picture, scenes int) error {
 	// The escapes such as "%n" are about the images in this file. The file is new, and thus it has no permissions.
 	all := s.Images
 	s.Images = make([]*Picture, len(images))
@@ -334,7 +343,7 @@ func (s *Session) writeInfo(w io.Writer, images []*Picture) error {
 		s.Images[i] = c
 	}
 	for i, p := range s.Images {
-		if err := s.identify(w, p, i, len(images)); err != nil {
+		if err := s.identify(w, p, i, scenes); err != nil {
 			return err
 		}
 	}

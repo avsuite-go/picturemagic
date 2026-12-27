@@ -20,6 +20,7 @@ import (
 	"slices"
 
 	"github.com/avsuite-go/picturemagic/geometry"
+	"github.com/avsuite-go/picturemagic/metadata"
 	"github.com/avsuite-go/picturemagic/raster"
 )
 
@@ -76,6 +77,7 @@ func Trim(m *raster.Image, options TrimOptions) (*raster.Image, error) {
 	if result == nil {
 		return nil, err
 	}
+	metadata.MovePaths(&result.Metadata, m.Width(), m.Height(), box)
 	result.Page.Width, result.Page.Height = m.Width(), m.Height()
 	if result.Page.X == 0 {
 		result.Page.X = box.X

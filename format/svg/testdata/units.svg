@@ -1,0 +1,6 @@
+<svg width="2cm" height="1.5cm" viewBox="-10 -5 200 150">
+  <rect x="10%" y="10%" width="1cm" height="5mm"/>
+  <rect x="1in" y="10pt" width="1.5em" height="2ex" style="font-size:20px"/>
+  <circle cx="50%" cy="50%" r="1pc" transform="matrix(1 .2 -.3 1 5 6)"/>
+  <svg x="20" y="30" width="60" height="40"><circle cx="50%" cy="50%" r="20%" fill="green"/></svg>
+</svg>

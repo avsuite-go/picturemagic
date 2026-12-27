@@ -62,7 +62,8 @@ func files(t *testing.T) map[string]string {
 // timing agrees with the times at the end of an information line, and in the dates. They are different for each run. It also agrees
 // with the version, and with values that the C program does not round to 0 because it calculates with 80 bits.
 var timing = regexp.MustCompile(`[0-9.]+u [0-9]+:[0-9.]+|[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:+]+|` +
-	`(Pixels per second|User time|Elapsed time|Version): .*|(skewness): (0|-?[0-9.]+e-[12][0-9])\n`)
+	`(Pixels per second|User time|Elapsed time|Version|pixelsPerSecond"?|userTime"?|elapsedTime"?): .*|` +
+	`version"?: "?(Image|Picture)Magic.*|skewness"?: (0|-?[0-9.]+e-[12][0-9]),?\n`)
 
 // sources are the files for the tests.
 var sources = map[string]string{
@@ -135,7 +136,7 @@ var lines = [][]string{
 	{"noise.ppm", "-define", "color:illuminant=D50", "-colorspace", "lab", "-set", "colorspace", "srgb", "out.ppm"}, {"noise.ppm", "-set", "colorspace", "gray", "out.ppm"},
 	{"noise.ppm", "-monochrome", "out.pbm"}, {"noise.ppm", "-type", "grayscale", "out.ppm"}, {"noise.ppm", "-depth", "3", "out.ppm"}, {"noise.ppm", "+depth", "out.ppm"},
 	{"noise.ppm", "-normalize", "out.ppm"}, {"noise.ppm", "-contrast-stretch", "5%x10%", "out.ppm"}, {"noise.ppm", "-contrast-stretch", "2", "out.ppm"},
-	{"noise.ppm", "-threshold", "40%", "out.ppm"}, {"noise.ppm", "+threshold", "out.ppm"}, {"noise.ppm", "-remap", "red.ppm", "out.ppm"}, {"noise.ppm", "red.ppm", "+remap", "out.pam"},
+	{"noise.ppm", "-threshold", "40%", "out.ppm"}, {"noise.ppm", "+threshold", "out.ppm"}, {"noise.ppm", "-remap", "red.ppm", "-write", "info:", "out.ppm"}, {"noise.ppm", "red.ppm", "+remap", "out.pam"},
 	// The color tables.
 	{"noise.ppm", "gray.pgm", "-clut", "out.ppm"}, {"noise.ppm", "red.ppm", "gray.pgm", "-clut", "out.ppm"}, {"noise.ppm", "-clut", "out.ppm"},
 	{"gray.pgm", "noise.ppm", "-interpolate", "catrom", "-virtual-pixel", "tile", "-clut", "out.ppm"}, {"noise.ppm", "-hald-clut", "out.ppm"},
@@ -480,6 +481,9 @@ func TestModules(t *testing.T) {
 		}
 	}
 	for _, f := range format.All() {
+		if f.Module == "JBIG" {
+			continue // The reference build does not have the library for this module.
+		}
 		group, found := want[f.Name]
 		if !found {
 			group = f.Name

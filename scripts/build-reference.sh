@@ -120,6 +120,38 @@ PKG_CONFIG_PATH="$work/libraries/lib/pkgconfig" install_library "$work/libheif" 
 sed -i -e 's/^Libs:.*/Libs: -L${libdir} -lheif -lde265 -ldav1d -lopenh264 -lstdc++ -lpthread -ldl -lm/' \
     -e 's/^Cflags:.*/Cflags: -I${includedir} -DLIBHEIF_STATIC_BUILD/' "$work/libraries/lib/pkgconfig/libheif.pc"
 
+# Build the version of Little CMS that the library lcms of imagelibs is a port of. The results of pow, exp and log depend on the C
+# library of the system, so Little CMS uses the same functions as the port, from Arm Optimized Routines. The new names of these
+# functions prevent their use in ImageMagick.
+readonly LCMS_COMMIT=7717fce0d85447ef3b2df0cca2e99207c15eeecd     # Version 2.20
+readonly ROUTINES_COMMIT=864fb5e16e6fea44e74fd0f05bcd334e5d38c7ed # Version 24.01
+get_commit "$work/lcms" https://github.com/mm2/Little-CMS "$LCMS_COMMIT"
+get_commit "$work/routines" https://github.com/ARM-software/optimized-routines "$ROUTINES_COMMIT"
+mkdir "$work/objects"
+(
+    cd "$work/objects"
+    flags=(-O2 -ffp-contract=off -fno-builtin-pow -fno-builtin-exp -fno-builtin-log)
+    math=()
+    for name in pow exp log pow_log_data exp_data log_data math_err; do
+        math+=("$work/routines/math/$name.c")
+    done
+    cc "${flags[@]}" -DHAVE_FAST_FMA=0 -DHAVE_FAST_ROUND=0 -DUSE_GLIBC_ABI=0 -I"$work/routines/math/include" -c "${math[@]}"
+    # The directory "plugins" has a different licence. The build does not use it.
+    printf '%s\n' "$work"/lcms/src/*.c | xargs -P "$(nproc)" -I{} cc "${flags[@]}" -I"$work/lcms/include" -c {}
+    for object in *.o; do
+        objcopy --redefine-sym pow=lcms_pow --redefine-sym exp=lcms_exp --redefine-sym log=lcms_log "$object"
+    done
+    ar rcs "$work/libraries/lib/liblcms2.a" ./*.o
+)
+cp "$work"/lcms/include/*.h "$work/libraries/include"
+cat > "$work/libraries/lib/pkgconfig/lcms2.pc" << END
+Name: lcms2
+Description: Color profiles
+Version: 2.20
+Libs: -L$work/libraries/lib -llcms2 -lm
+Cflags: -I$work/libraries/include
+END
+
 # The standard build: 16-bit samples that are stored as floating-point numbers.
 # OpenMP is off, so that the order of the operations is always the same.
 # The libraries are explicit, so that the program does not depend on the machine.
@@ -132,10 +164,11 @@ export LIBS=-lsharpyuv # A part of libwebp that configure does not find.
     --disable-shared --enable-static --disable-docs --disable-openmp --disable-opencl --disable-dpc \
     --without-magick-plus-plus --without-perl --without-modules --without-x \
     --without-djvu --without-dmr --without-dps --without-flif --without-fontconfig --without-fpx --without-freetype \
-    --without-gslib --without-gvc --without-jbig --without-lcms \
+    --without-gslib --without-gvc --without-jbig \
     --without-lqr --without-lzma --without-openexr --without-pango --without-raqm --without-raw \
-    --without-rsvg --without-uhdr --without-wmf --without-xml --without-zip --without-zstd \
-    --with-zlib --with-bzlib --with-png --with-tiff --with-jpeg --with-openjp2 --with-webp --with-jxl --with-heic --with-fftw
+    --without-rsvg --without-uhdr --without-wmf --without-zip --without-zstd \
+    --with-zlib --with-bzlib --with-png --with-tiff --with-jpeg --with-openjp2 --with-webp --with-jxl --with-heic \
+    --with-xml --with-lcms --with-fftw
 # With FFTW, the program finds a part of an image with an approximate method. The port uses the exact method, which is the usual one
 # without FFTW. Thus only the operations "-fft" and "-ift" can use the library.
 sed -i 's/defined(MAGICKCORE_FFTW_DELEGATE)/0/' MagickCore/compare.c

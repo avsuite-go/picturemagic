@@ -31,8 +31,8 @@ import (
 // init registers the names.
 func init() {
 	format.Register(
-		&format.Format{Name: "XC", PrefixOnly: true, Description: "Constant image uniform color", Single: true, Generate: uniform},
-		&format.Format{Name: "CANVAS", Module: "XC", PrefixOnly: true, Description: "Constant image uniform color", Single: true, Generate: uniform},
+		&format.Format{Name: "XC", PrefixOnly: true, HostOrder: true, Description: "Constant image uniform color", Single: true, Generate: uniform},
+		&format.Format{Name: "CANVAS", Module: "XC", PrefixOnly: true, HostOrder: true, Description: "Constant image uniform color", Single: true, Generate: uniform},
 		&format.Format{Name: "NULL", PrefixOnly: true, Description: "Constant image of uniform color", Single: true, Generate: background, Encode: discard},
 	)
 }
@@ -90,11 +90,21 @@ func Size(o *format.DecodeOptions) (width, height int) {
 //   - color: the color. It also selects the color space and the alpha channel.
 //   - o: the options.
 func New(color colors.Spec, o *format.DecodeOptions) (*raster.Image, error) {
+	width, height := Size(o)
+	return Sized(color, width, height, o)
+}
+
+// Sized makes an image with a color in all pixels.
+//
+// Parameters:
+//   - color: the color. It also selects the color space and the alpha channel.
+//   - width, height: the size.
+//   - o: the options.
+func Sized(color colors.Spec, width, height int, o *format.DecodeOptions) (*raster.Image, error) {
 	var more []raster.Channel
 	if color.HasAlpha {
 		more = []raster.Channel{raster.Alpha}
 	}
-	width, height := Size(o)
 	m, err := o.NewImage(width, height, color.Space, more...)
 	if err != nil {
 		return nil, err

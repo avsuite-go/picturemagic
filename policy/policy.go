@@ -63,13 +63,13 @@ func (r Rights) String() string {
 // Domain is the group of objects for a rule.
 type Domain uint8
 
-// These are the domains. The program has no external programs and no filters, thus Delegate and Filter have no effect.
+// These are the domains. The program has no external programs, thus Delegate has no effect.
 const (
 	Undefined Domain = iota
 	Cache
 	Coder // The name of a file format.
 	Delegate
-	Filter
+	Filter // The name of an operation for the option -process.
 	Module // The name of a group of file formats, such as PNM for PPM and PGM.
 	Path   // The name of a file.
 	Resource
@@ -164,6 +164,22 @@ func (p *Policy) CheckFormat(rights Rights, name, module string) error {
 	// In ImageMagick, a module must have both rights, because the program loads its reader and its writer together.
 	if !p.allows(Coder, "", rights, is(name)) || !p.allows(Coder, "", rights, is(module)) ||
 		!p.allows(Module, "", Read|Write, is(module)) {
+		return fmt.Errorf("'%s': %w", name, ErrDenied)
+	}
+	return nil
+}
+
+// PermitsReferences tells if the rules permit that a drawing in the formats MVG and SVG reads other files.
+func (p *Policy) PermitsReferences() bool {
+	return p.allows(System, "svg", Read, func(pattern string) bool { return glob.Match("external-references", pattern) })
+}
+
+// CheckFilter returns [ErrDenied] if the rules do not permit an operation of the option -process.
+//
+// Parameters:
+//   - name: the name of the operation, such as "analyze".
+func (p *Policy) CheckFilter(name string) error {
+	if !p.allows(Filter, "", Read, func(pattern string) bool { return glob.Match(name, pattern) }) {
 		return fmt.Errorf("'%s': %w", name, ErrDenied)
 	}
 	return nil

@@ -88,10 +88,12 @@ type Session struct {
 	Stdout, Stderr io.Writer
 	Policy         *policy.Policy    // The security rules. The value nil permits everything.
 	Resources      *policy.Resources // The largest images that the program accepts.
+	IPTC           []byte            // The profile for a file that [Session.Read] reads with the format APP1JPEG. It is usually nil.
 
 	escapes  bool         // Percent escapes in the arguments of all options have an effect.
 	quiet    bool         // Do not show warnings.
 	silent   bool         // The option -verbose does not show a line for each file that the program reads.
+	depth    int          // The number of files that contain the file that the program reads now.
 	ping     bool         // The user wants only the information of the images.
 	lists    [][]*Picture // The lists outside of the open parentheses.
 	settings []Settings   // The settings outside of the open braces and parentheses.
@@ -108,6 +110,10 @@ func NewSession(stdin io.Reader, stdout, stderr io.Writer) *Session {
 	return &Session{Stdin: stdin, Stdout: stdout, Stderr: stderr, Resources: policy.NewResources(nil), escapes: true,
 		start: time.Now()}
 }
+
+// KeepEscapes makes the percent escapes in the arguments of most options have no effect. A tool that replaces the escapes itself, or
+// that does not have them, uses this function.
+func (s *Session) KeepEscapes() { s.escapes = false }
 
 // Warn shows a message about a problem that does not stop the program. The option -quiet prevents these messages.
 func (s *Session) Warn(err error) {

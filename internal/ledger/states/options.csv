@@ -5,7 +5,6 @@ command,+attenuate,done,,
 command,+authenticate,partial,,Only the setting. No operation uses it
 command,+background,done,,
 command,+bias,done,,
-command,+black-point-compensation,partial,,Only the setting. No operation uses it
 command,+blue-primary,done,,
 command,+bordercolor,done,,
 command,+cache,done,,
@@ -113,7 +112,6 @@ command,-auto-orient,done,,
 command,-auto-threshold,done,,
 command,-background,done,,
 command,-bias,done,,
-command,-black-point-compensation,partial,,Only the setting. No operation uses it
 command,-black-threshold,done,,
 command,-blue-primary,done,,
 command,-blur,done,,
@@ -183,7 +181,7 @@ command,-gravity,partial,,Not all operations that use it are there
 command,-grayscale,done,,
 command,-green-primary,done,,
 command,-hald-clut,done,,
-command,-identify,partial,,"Without moments, features, locations and clipping paths"
+command,-identify,partial,,Without clipping paths
 command,-illuminant,done,,
 command,-insert,done,,
 command,-intensity,done,,

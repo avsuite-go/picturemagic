@@ -30,6 +30,9 @@ import (
 func init() {
 	Register("set", Handler{Run: set})
 	Register("repage", Handler{Image: each(repage)})
+	// The program shows no progress, because each operation is short.
+	Register("monitor", Handler{Image: each(func(*Call, *Picture) error { return nil })})
+	Register("unique", Handler{Image: each(unique)})
 	Register("strip", Handler{Image: each(strip)})
 	Register("identify", Handler{Image: each(func(c *Call, p *Picture) error {
 		return c.identify(c.Stdout, p, slices.Index(c.Images, p), len(c.Images))
@@ -38,6 +41,17 @@ func init() {
 		_, err := fmt.Fprint(c.Stdout, c.Arg())
 		return err
 	}})
+}
+
+// unique selects the information about the colors for the option "-identify" and for the format INFO.
+func unique(c *Call, p *Picture) error {
+	if c.Plus() {
+		p.Artifacts.Delete("identify:unique-colors")
+		return nil
+	}
+	p.Artifacts.Set("identify:unique-colors", "true")
+	p.Artifacts.Set("verbose", "true")
+	return nil
 }
 
 // each makes the function [Handler.Image] for an operation that changes only the information of an image.
@@ -205,7 +219,7 @@ func (c *Call) addProfile(p *Picture, text string) error {
 	if err != nil {
 		return fmt.Errorf("unable to open file '%s': %w", n.path, reason(err))
 	}
-	p.Profiles.Set(strings.ToLower(name), data)
+	p.SetProfile(name, data)
 	return nil
 }
 
@@ -267,6 +281,12 @@ func (s *Session) identify(w io.Writer, p *Picture, index, length int) error {
 		if err == nil {
 			_, err = io.WriteString(w, text)
 		}
+		return err
+	}
+	r := &report{facts: facts{s, p, length}}
+	if l, found := r.locate(r.identifyOption); found {
+		r.locations(l)
+		_, err := io.WriteString(w, r.String())
 		return err
 	}
 	if s.Verbose() {

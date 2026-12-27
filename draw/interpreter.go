@@ -226,7 +226,7 @@ func (i *interpreter) skipTo(group string) (string, error) {
 	for {
 		start := i.Rest
 		word := i.Next()
-		if word == "" {
+		if word == "" && i.Rest == "" {
 			return "", ErrSyntax
 		}
 		if strings.EqualFold(word, "pop") && strings.EqualFold(i.Peek(), group) {
@@ -241,7 +241,7 @@ func findMacros(text string) map[string]string {
 	macros := map[string]string{}
 	for t := (token.Reader{Rest: text}); ; {
 		word := t.Next()
-		if word == "" {
+		if word == "" && t.Rest == "" {
 			return macros
 		}
 		if !strings.EqualFold(word, "push") {

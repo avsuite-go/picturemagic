@@ -22,6 +22,7 @@ import (
 
 	"github.com/avsuite-go/picturemagic/internal/glob"
 	"github.com/avsuite-go/picturemagic/metadata"
+	"github.com/avsuite-go/picturemagic/profile"
 	"github.com/avsuite-go/picturemagic/raster"
 )
 
@@ -162,8 +163,15 @@ func (s *Session) named(p *Picture, name string) (string, bool) {
 	if v, found := s.calculate(p, name); found {
 		return v, true
 	}
+	if _, found := cutPrefix(name, "icc:"); found && p != nil {
+		texts := profile.Texts(&p.Metadata)
+		for key, value := range properties.All { // The properties of the image have priority.
+			texts.Set(key, value)
+		}
+		return lookUp(&texts, name)
+	}
 	if p != nil {
-		if v, found := metadata.Property(&p.Metadata, name); found {
+		if v, found := metadata.Property(p.Image, name); found {
 			return v, true
 		}
 	}

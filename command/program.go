@@ -28,8 +28,16 @@ import (
 //   - args: the arguments after the name of the program.
 //   - stdin, stdout, stderr: the streams.
 func Main(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
-	s := NewSession(stdin, stdout, stderr)
-	err := start(s, args)
+	rules, err := policy.Load()
+	if err == nil {
+		s := NewSession(stdin, stdout, stderr)
+		s.UsePolicy(rules)
+		if b := findBenchmark(args); b.iterations != 1 {
+			err = b.run(s, func(s *Session) error { return start(s, args) })
+		} else {
+			err = start(s, args)
+		}
+	}
 	if err == nil {
 		return 0
 	}
@@ -50,14 +58,9 @@ func Main(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 // line.
 //
 // Parameters:
-//   - s: the session of the program.
+//   - s: a new session with the security rules.
 //   - args: the arguments after the name of the program.
 func start(s *Session, args []string) (err error) {
-	rules, err := policy.Load()
-	if err != nil {
-		return err
-	}
-	s.UsePolicy(rules)
 	run, usage := s.Run, Usage
 	if len(args) > 0 {
 		if t := FindTool(args[0]); t != nil {

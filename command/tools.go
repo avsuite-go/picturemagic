@@ -52,7 +52,7 @@ func FindTool(name string) *Tool { return tools[strings.ToLower(name)] }
 
 // init registers the tools of this package, and the names of the tools that the port does not have yet.
 func init() {
-	for _, name := range []string{"animate", "conjure", "display", "import", "montage"} {
+	for _, name := range []string{"animate", "display", "import", "montage"} {
 		if tools[name] == nil {
 			RegisterTool(name, &Tool{Run: func(*Session, []string) error { return fmt.Errorf("the tool %s: %w", name, format.ErrUnsupported) }})
 		}
@@ -272,7 +272,7 @@ func (s *Session) replace(images []*Picture, f *format.Format, path string, old 
 	file.Close()
 	temporary := file.Name()
 	defer os.Remove(temporary) // If all is correct, this file is not there at the end.
-	if err := createFile(temporary, func(w io.Writer) error { return s.encode(w, images, f) }); err != nil {
+	if err := createFile(temporary, func(w io.Writer) error { return s.encode(w, images, len(images), f) }); err != nil {
 		return fmt.Errorf("'%s': %w", path, err)
 	}
 	if err := os.Chmod(temporary, old.Mode().Perm()); err != nil {

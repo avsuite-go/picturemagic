@@ -12,11 +12,13 @@
 // Command picmagic changes, joins and examines images. It has the options of the program magick of ImageMagick.
 //
 //	picmagic INPUT… OPTION… OUTPUT
+//	picmagic -script FILE
 //	picmagic -list LIST
 //	picmagic -version
 //	picmagic identify FILE…
 //	picmagic mogrify OPTION… FILE…
 //	picmagic compare OPTION… FILE FILE OUTPUT
+//	picmagic conjure OPTION… msl:SCRIPT…
 //
 // The program does the options in the order of the command line. The last argument is the file to write. See the package command for
 // the rules.
@@ -25,14 +27,25 @@ package main
 import (
 	"io"
 	"os"
+	"path/filepath"
+	"strings"
 
 	"github.com/avsuite-go/picturemagic/command"
+	_ "github.com/avsuite-go/picturemagic/command/msl"
 	_ "github.com/avsuite-go/picturemagic/command/operators"
 	_ "github.com/avsuite-go/picturemagic/format/all"
 )
 
 // main runs the program.
-func main() { os.Exit(run(os.Args[1:], os.Stdin, os.Stdout, os.Stderr)) }
+func main() {
+	args := os.Args[1:]
+	name := strings.TrimSuffix(strings.ToLower(filepath.Base(os.Args[0])), ".exe")
+	// A link to the program with a name such as "picmagic-script" does the options in a file.
+	if strings.HasSuffix(name, "script") && len(args) > 0 && (args[0] == "-" || !strings.HasPrefix(args[0], "-")) {
+		args = append([]string{"-script"}, args...)
+	}
+	os.Exit(run(args, os.Stdin, os.Stdout, os.Stderr))
+}
 
 // run does the work of the program and returns its exit code.
 //
