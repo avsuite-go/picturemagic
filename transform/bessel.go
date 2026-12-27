@@ -32,7 +32,7 @@ func besselI0(x float64) float64 {
 	if x != x {
 		return 1
 	}
-	x = min(math.Abs(x), maxKaiserBeta)
+	x = min(math.Abs(x), MaxKaiserBeta)
 	y := x * x / 4
 	sum := 1.0
 	for i, term := 2, y; term > epsilon && i < 4096; i++ {

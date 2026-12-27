@@ -40,6 +40,8 @@ go run ./internal/tools/options PATH_TO_IMAGEMAGICK_SOURCE
 
 - The messages start with `picmagic:` and do not have the position in the C code.
 - The information line shows the time since the start of the program. It does not show the time of the processor.
+- `-thumbnail` does not write the property `software`, because it has the address of ImageMagick.
+- After `-shear`, `%[channels]` does not count the unused alpha channel of ImageMagick.
 - An unmatched bracket in a percent escape is always an error.
 
 ## Measured speed
