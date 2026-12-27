@@ -56,3 +56,37 @@ func TestSetProfile(t *testing.T) {
 		}
 	}
 }
+
+// TestPhotoshopCopy makes sure that the copy of a profile in a profile of Photoshop changes together with the profile.
+func TestPhotoshopCopy(t *testing.T) {
+	const start, end = "8BIM\x03\xe9\x00\x00\x00\x00\x00\x02ab", "8BIM\x04\x24\x00\x00\x00\x00\x00\x03<x>\x00"
+	const head = "8BIM\x04\x0f\x00\x00\x00\x00\x00"
+	for name, c := range map[string]struct{ data, want string }{
+		"even":   {"new one!", start + head + "\x08new one!" + end},
+		"odd":    {"new", start + head + "\x03new\x00" + end},
+		"remove": {"", start + end},
+	} {
+		var m Metadata
+		m.SetProfile("8bim", []byte(start+head+"\x05first\x00"+end))
+		if c.data == "" {
+			m.RemoveProfile("icc")
+		} else {
+			m.SetProfile("icc", []byte(c.data))
+		}
+		if got, _ := m.Profiles.Get("8bim"); string(got) != c.want {
+			t.Errorf("%s: %q, not %q", name, got, c.want)
+		}
+		if got, _ := m.Profiles.Get("icc"); string(got) != c.data {
+			t.Errorf("%s: the profile is %q", name, got)
+		}
+	}
+	// The part has no copy to change, or it is damaged.
+	for _, block := range []string{start, start + head + "\x09short"} {
+		var m Metadata
+		m.SetProfile("8bim", []byte(block))
+		m.SetProfile("icc", []byte("new"))
+		if got, _ := m.Profiles.Get("8bim"); string(got) != block {
+			t.Errorf("%q changed to %q", block, got)
+		}
+	}
+}

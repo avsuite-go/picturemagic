@@ -1,0 +1,7 @@
+kind,name,state,tolerance,note
+command,+black-point-compensation,done,,
+command,+profile,done,,
+command,-black-point-compensation,done,,
+command,-profile,done,,
+format,ICC,done,,
+format,ICM,done,,

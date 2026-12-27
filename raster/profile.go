@@ -39,6 +39,30 @@ func (m *Metadata) SetProfile(name string, data []byte) {
 	if len(data) == 0 {
 		return
 	}
+	name = m.storeProfile(name, data)
+	if name == "8bim" {
+		m.resources(data)
+		return
+	}
+	stored, _ := m.Profiles.Get(name)
+	m.updateResource(name, stored)
+}
+
+// RemoveProfile removes a profile, if it is there. It also removes the copy in a profile of Photoshop.
+//
+// Parameters:
+//   - name: the name of the profile.
+func (m *Metadata) RemoveProfile(name string) {
+	m.Profiles.Delete(name)
+	m.updateResource(strings.ToLower(name), nil)
+}
+
+// storeProfile corrects the usual errors of a profile, and adds or replaces it. It returns the name in the table, because some files
+// use a different name for an Exif profile.
+//
+// Parameters:
+//   - name, data: refer to [Metadata.SetProfile].
+func (m *Metadata) storeProfile(name string, data []byte) string {
 	name = strings.ToLower(name)
 	switch name {
 	case "xmp":
@@ -54,9 +78,7 @@ func (m *Metadata) SetProfile(name string, data []byte) {
 		}
 	}
 	m.Profiles.Set(name, slices.Clone(data))
-	if name == "8bim" {
-		m.resources(data)
-	}
+	return name
 }
 
 // These are the numbers of some parts of a profile of Photoshop.
@@ -67,6 +89,42 @@ const (
 
 // resourceProfiles has the names of the profiles in a profile of Photoshop.
 var resourceProfiles = map[uint16]string{0x0404: "iptc", 0x040f: "icc", ExifResource: "exif", 0x0424: "xmp"}
+
+// resourceNumbers has the numbers of the profiles that agree with their copy in a profile of Photoshop.
+var resourceNumbers = map[string]uint16{"iptc": 0x0404, "icc": 0x040f, "xmp": 0x0424}
+
+// updateResource changes or removes the copy of a profile in a profile of Photoshop. It does nothing if there is no copy.
+//
+// Parameters:
+//   - name: the name of the profile, in small letters.
+//   - data: the new profile. The value nil removes the copy.
+func (m *Metadata) updateResource(name string, data []byte) {
+	number, known := resourceNumbers[name]
+	if !known {
+		return
+	}
+	block, _ := m.Profiles.Get("8bim")
+	block = slices.Clip(block)
+	start := 0 // The position of the current part.
+	for id, contents := range Resources(block) {
+		first := len(block) - cap(contents) // The capacity of the contents continues to the end of the block.
+		end := first + len(contents) + len(contents)&1
+		if id != number {
+			start = end
+			continue
+		}
+		if end > len(block) {
+			return
+		}
+		var part []byte
+		if data != nil {
+			part = binary.BigEndian.AppendUint32(slices.Clone(block[start:first-4]), uint32(len(data)))
+			part = append(append(part, data...), make([]byte, len(data)&1)...)
+		}
+		m.Profiles.Set("8bim", slices.Concat(block[:start], part, block[end:]))
+		return
+	}
+}
 
 // Resources returns the numbers and the contents of the parts of a profile of Photoshop. It stops at the first part that is damaged.
 // A change of the contents changes the profile.
@@ -102,7 +160,7 @@ func Resources(data []byte) iter.Seq2[uint16, []byte] {
 func (m *Metadata) resources(data []byte) {
 	for id, contents := range Resources(data) {
 		if key := resourceProfiles[id]; key != "" {
-			m.SetProfile(key, contents)
+			m.storeProfile(key, contents)
 		} else if id == ResolutionResource && len(contents) >= 16 {
 			m.Resolution = resourceResolution(contents)
 		}
