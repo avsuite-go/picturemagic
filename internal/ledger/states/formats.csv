@@ -26,17 +26,17 @@ format,ICO,done,,
 format,ICODIB,done,,
 format,ICON,done,,
 format,INFO,partial,,"Without moments, features, locations and clipping paths"
-format,JPE,partial,,The EXIF data do not change the orientation and the resolution. No gain maps of Ultra HDR
-format,JPEG,partial,,The EXIF data do not change the orientation and the resolution. No gain maps of Ultra HDR
-format,JPG,partial,,The EXIF data do not change the orientation and the resolution. No gain maps of Ultra HDR
-format,JPS,partial,,The EXIF data do not change the orientation and the resolution. No gain maps of Ultra HDR
+format,JPE,partial,,No gain maps of Ultra HDR
+format,JPEG,partial,,No gain maps of Ultra HDR
+format,JPG,partial,,No gain maps of Ultra HDR
+format,JPS,partial,,No gain maps of Ultra HDR
 format,K,partial,,Without -interlace partition
 format,M,partial,,Without -interlace partition
 format,MAP,done,,
 format,MIFF,partial,,The writer has no BZip. Without LZMA and meta channels and montage lists
 format,MNG,partial,,Without delta images; objects above 255 and MAGN for objects other than 0 give an error
 format,MONO,done,,
-format,MPO,partial,,The EXIF data do not change the orientation and the resolution. No gain maps of Ultra HDR
+format,MPO,partial,,No gain maps of Ultra HDR
 format,NULL,done,,
 format,O,partial,,Without -interlace partition
 format,PAL,done,,
@@ -45,7 +45,7 @@ format,PBM,done,,
 format,PFM,done,,
 format,PGM,done,,
 format,PHM,done,,
-format,PJPEG,partial,,The EXIF data do not change the orientation and the resolution. No gain maps of Ultra HDR
+format,PJPEG,partial,,No gain maps of Ultra HDR
 format,PNG,partial,,Without the define png:preserve-colormap
 format,PNG00,partial,,Without the define png:preserve-colormap
 format,PNG24,partial,,Without the define png:preserve-colormap

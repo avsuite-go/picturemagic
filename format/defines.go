@@ -37,6 +37,20 @@ func Enabled(defines *raster.Properties, name string) bool {
 	return false
 }
 
+// Disabled tells if a special setting has a value that means no.
+//
+// Parameters:
+//   - defines: the settings.
+//   - name: the name of the setting.
+func Disabled(defines *raster.Properties, name string) bool {
+	value, _ := defines.Get(name)
+	switch strings.ToLower(value) {
+	case "false", "off", "no", "0":
+		return true
+	}
+	return false
+}
+
 // Integer returns the integer in a special setting. The second result tells if the setting is there.
 //
 // Parameters:
