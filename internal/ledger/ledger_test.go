@@ -17,6 +17,7 @@ import (
 	"strings"
 	"testing"
 
+	_ "github.com/avsuite-go/picturemagic/command" // The format INFO.
 	"github.com/avsuite-go/picturemagic/format"
 	_ "github.com/avsuite-go/picturemagic/format/all"
 	"github.com/avsuite-go/picturemagic/internal/ledger"

@@ -121,3 +121,14 @@ func BenchmarkRegion(b *testing.B) {
 		Region("50%x20+3-4", 640, 480)
 	}
 }
+
+// TestPaper examines the names of the paper sizes.
+func TestPaper(t *testing.T) {
+	for text, want := range map[string]string{
+		"a4": "595x842>", "A4+10+20": "595x842+10+20>", "letter>": "612x792>", "100x50": "100x50", "archa": "648x864>", "": "",
+	} {
+		if got := Paper(text); got != want {
+			t.Errorf("%q gives %q, not %q", text, got, want)
+		}
+	}
+}

@@ -1,0 +1,52 @@
+# Technical details of `command`
+
+A `Session` has the images, the settings and the streams. `Session.Run` does a full command line. `Session.Do` does one option.
+
+## Order of an option
+
+1. Copy the settings to the images. An operation reads the values of the image, not the settings of the program.
+2. Replace the percent escapes in the arguments. For an operation on each image, the escapes use that image.
+3. Change the setting (`Handler.Set`).
+4. Do the operation that needs no image (`Handler.Run`).
+5. Change each image (`Handler.Image`).
+6. Change the list of images (`Handler.List`).
+
+The flags of the option in `options.csv` select the steps. An error stops the program with exit code 1. An error in the arguments
+gives exit code 11. A warning does not stop the program.
+
+## Add an option
+
+1. Find the group of the option in the package `command/operators`, or add a file for a new group.
+2. In `init`, call `command.Register` with the name without its sign. The functions operate for `-` and `+`. `Call.Plus` tells which
+   sign the user gave.
+3. Use `command.Single` if the operation gives one image for each image. A result together with an error gives a warning.
+4. Get values that belong to an image with `Session.Setting`, such as `gravity`, `filter` or `filter:blur`. Get other settings from
+   `Session.Settings`. Do not register an option that only changes a setting. The table `pure` has all of them.
+5. Do not change the samples of an image. Copies of an image use the same samples.
+6. Add command lines to the comparison in `cmd/picmagic/main_test.go`, and change the state in the ledger.
+
+The options `-extract` and `file[50x50]` call the functions of `-crop` and `-resize`.
+
+## Tables
+
+`options.csv` has all options with their arguments and flags. `names.csv` has the names of values, such as the gravities. A tool makes
+the two files from the source code of ImageMagick:
+
+```sh
+go run ./internal/tools/options PATH_TO_IMAGEMAGICK_SOURCE
+```
+
+## Differences from ImageMagick
+
+- The messages start with `picmagic:` and do not have the position in the C code.
+- The information line shows the time since the start of the program. It does not show the time of the processor.
+- An unmatched bracket in a percent escape is always an error.
+
+## Measured speed
+
+`go test ./command -run '^$' -bench .` on a cloud computer with 4 processors:
+
+| Work | Time |
+|---|---|
+| A text with five percent escapes | 0.4 µs |
+| A command line with 9 options, without work on samples | 13 µs |

@@ -13,50 +13,184 @@ package main
 
 import (
 	"bytes"
-	"errors"
 	"os"
-	"path/filepath"
+	"os/exec"
+	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
-	"github.com/avsuite-go/picturemagic/format"
+	"github.com/avsuite-go/picturemagic/command"
+	"github.com/avsuite-go/picturemagic/internal/ledger"
+	"github.com/avsuite-go/picturemagic/internal/reftest"
 )
 
-// TestConvert reads and writes files and streams.
-func TestConvert(t *testing.T) {
-	file := filepath.Join(t.TempDir(), "a.ppm")
-	if err := run([]string{"-", file}, strings.NewReader("P2 2 1 255 1 2\n"), nil); err != nil {
+// result has everything that a command line does.
+type result struct {
+	Code   int
+	Output string
+	Files  map[string]string
+}
+
+// files returns the contents of the files in the current directory, and removes the files whose names start with "out".
+func files(t *testing.T) map[string]string {
+	t.Helper()
+	entries, err := os.ReadDir(".")
+	if err != nil {
 		t.Fatal(err)
 	}
-	if data, err := os.ReadFile(file); err != nil || string(data) != "P6\n2 1\n255\n\x01\x01\x01\x02\x02\x02" {
-		t.Errorf("the file is %q, %v", data, err)
+	found := map[string]string{}
+	for _, e := range entries {
+		if strings.HasPrefix(e.Name(), "out") {
+			data, err := os.ReadFile(e.Name())
+			if err != nil {
+				t.Fatal(err)
+			}
+			found[e.Name()] = string(data)
+			os.Remove(e.Name())
+		}
 	}
-	var output bytes.Buffer
-	if err := run([]string{file, "-compress", "None", "pgm:-"}, nil, &output); err != nil {
-		t.Fatal(err)
+	return found
+}
+
+// timing agrees with the times at the end of an information line, and in the dates. They are different for each run.
+var timing = regexp.MustCompile(`[0-9.]+u [0-9]+:[0-9.]+|[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:+]+`)
+
+// sources are the files for the tests.
+var sources = map[string]string{
+	"red.ppm":   "P3 4 3 255" + strings.Repeat(" 255 0 0", 12),
+	"gray.pgm":  "P2 3 2 255 0 50 100 150 200 255",
+	"noise.ppm": "P3 4 4 255 200 13 77 9 44 180 91 91 5 250 251 3 0 0 0 128 7 66 31 99 240 17 230 60 88 12 190 140 140 140 5 80 20 222 33 111 70 160 210 255 255 255 45 3 9 180 200 100",
+	"pair.pam":  "P7\nWIDTH 2\nHEIGHT 1\nDEPTH 4\nMAXVAL 255\nTUPLTYPE RGB_ALPHA\nENDHDR\nabcdefghP7\nWIDTH 1\nHEIGHT 1\nDEPTH 3\nMAXVAL 255\nTUPLTYPE RGB\nENDHDR\nxyz",
+}
+
+// lines are the command lines for the comparison. The names of the files that they write start with "out".
+var lines = [][]string{
+	// The names of files.
+	{"red.ppm", "info:"}, {"pair.pam", "info:"}, {"pair.pam[1]", "info:-"}, {"pair.pam[1-0]", "info:"}, {"pair.pam[1,0,-1]", "info:"},
+	{"pair.pam[5]", "info:"}, {"xc:red", "info:"}, {"ppm:red.ppm", "info:"}, {"./red.ppm", "+repage", "info:"}, {"*.p?m", "info:"},
+	{"zork:red.ppm", "info:"}, {"no.ppm", "info:"}, {"pair.pam", "out.ppm"}, {"pair.pam", "out%d.ppm"}, {"pair.pam", "out-%03d.pam"},
+	{"red.ppm", "out%d.ppm"}, {"red.ppm", "out.zork"}, {"pair.pam", "+adjoin", "out.pam"}, {"pair.pam", "-scene", "7", "out.ppm"},
+	{"pair.pam", "-set", "comment", "%s", "out%[comment].pam"}, {"red.ppm", "-verbose", "pair.pam", "out.pam"}, {"red.ppm", "pgm:out"},
+	{"red.ppm", "-write", "out.pgm", "-format", "%i|%M|%m", "info:out.txt"}, {"red.ppm", "-exit"}, {"red.ppm", "null:"},
+	{"-size", "4x3", "xc:rgba(10,20,30,0.5)", "-background", "blue", "canvas:", "out.pam"},
+	// The percent escapes.
+	{"red.ppm", "-format", "%b %B %c %d %e %f %g %h %i %k %l %m %n %o %p %q %r %s %t %u %w %x %y %z", "info:"},
+	{"red.ppm", "-format", "%A %C %D %G %H %M %N %O %P %Q %S %T %U %W %X %Y %%", "info:"}, {"pair.pam", "-format", "%n %p %s %A %k %N|", "info:"},
+	{"noise.ppm", "-format", "%@ %[bounding-box] %[channels] %[colors] %[colorspace] %[compose] %[compression] %[depth]", "info:"},
+	{"noise.ppm", "-format", "%[basename] %[directory] %[extension] %[gamma] %[height] %[interlace] %[magick] %[opaque] %[orientation]", "info:"},
+	{"noise.ppm", "-density", "72x96", "-format", "%[page] %[papersize:a4] %[printsize.x] %[printsize.y] %[quality] %[resolution.y] %[scenes] %[units] %[width]", "info:"},
+	{"red.ppm", "-format", `5%w \n&lt;&amp;&zork; \%w \x %[zork]`, "info:"}, {"red.ppm", "-format", "%[w", "info:"}, {"red.ppm", "-format", "  ", "info:"},
+	{"red.ppm", "-set", "foo", "bar", "-set", "option:zip", "zap", "-format", "%[foo] %[zip] %[option:z*] %[f*]", "info:"},
+	{"red.ppm", "-format", "%[date:*]", "info:"}, {"red.ppm", "-print", `%w\n`, "null:"},
+	// The order of the options, the settings and the lists.
+	{"red.ppm", "(", "+clone", "-set", "comment", "x", ")", "pair.pam", "-format", "%s%c%m ", "info:"}, {"(", "(", "red.ppm", ")", "-clone", "0", ")", "info:"},
+	{"red.ppm", "-duplicate", "2", "info:"}, {"pair.pam", "-duplicate", "2,0-1", "info:"}, {"pair.pam", "red.ppm", "-delete", "1", "info:"},
+	{"pair.pam", "red.ppm", "-delete", "0--2", "info:"}, {"pair.pam", "-delete", "7", "info:"}, {"pair.pam", "red.ppm", "-insert", "1", "info:"},
+	{"pair.pam", "red.ppm", "+insert", "info:"}, {"pair.pam", "red.ppm", "+swap", "info:"}, {"pair.pam", "red.ppm", "-swap", "0", "info:"},
+	{"pair.pam", "red.ppm", "-reverse", "info:"}, {"red.ppm", "+swap", "info:"}, {"red.ppm", "-delete", "0", "info:"},
+	{"red.ppm", "{", "-set", "option:a", "b", "}", "-format", "%[option:a]", "info:"},
+	{"-respect-parentheses", "(", "-set", "option:a", "b", "red.ppm", ")", "-format", "%[option:a]", "info:"},
+	{"red.ppm", "-define", "a:b=3", "-define", "a:c", "-format", "%[a:b]%[option:a:*]", "info:"}, {"red.ppm", "+define", "zork", "info:"},
+	{"red.ppm", "-units", "pixelsperinch", "-density", "90", "-format", "%x %U", "info:"},
+	{"-units", "pixelsperinch", "-density", "90", "red.ppm", "-units", "pixelspercentimeter", "-format", "%x %U", "info:"},
+	{"red.ppm", "-page", "a4+3", "-format", "%g", "info:"}, {"-page", "+3+4", "red.ppm", "-format", "%g", "info:"}, {"-page", "20x30", "-page", "+3+4", "red.ppm", "info:"},
+	{"red.ppm", "-repage", "9x8+7+6", "-repage", "1x1+1+1!", "info:"}, {"red.ppm", "+repage", "-repage", "+5+6", "info:"}, {"-delay", "5x20", "red.ppm", "-format", "%T", "info:"},
+	{"red.ppm", "-orient", "left-top", "-interlace", "plane", "-compress", "zip", "-intent", "relative", "-quality", "7", "-format", "%[orientation] %[interlace] %C %Q", "info:"},
+	{"-comment", "%w", "-label", "%m", "red.ppm", "-format", "%c %l", "info:"}, {"red.ppm", "-set", "size", "4", "info:"},
+	{"red.ppm", "-set", "page", "9x9+1+2", "-set", "units", "PixelsPerInch", "-set", "density", "30", "-set", "dispose", "none", "-set", "delay", "9", "-format", "%g %x %U %D %T", "info:"},
+	{"red.ppm", "-set", "comment", "x", "-strip", "-format", "[%c]", "info:"}, {"red.ppm", "-identify", "-format", "%m", "-identify", "null:"},
+	{"red.ppm", "(", "null:"}, {"red.ppm", "-gravity", "zz", "null:"}, {"red.ppm", "-foo", "null:"}, {"red.ppm", "-resize", "null:"}, {"-repage", "5x5", "null:"},
+	// The operations for colors.
+	{"noise.ppm", "-colors", "5", "out.ppm"}, {"noise.ppm", "-dither", "none", "-colors", "7", "out.ppm"}, {"noise.ppm", "-colorspace", "gray", "out.pgm"},
+	{"noise.ppm", "-dither", "FloydSteinberg", "-define", "dither:diffusion-amount=60%", "-treedepth", "4", "-colors", "6", "out.ppm"},
+	{"noise.ppm", "-quantize", "gray", "-colors", "4", "out.ppm"}, {"noise.ppm", "-colorspace", "HSL", "out.ppm"}, {"noise.ppm", "-colorspace", "lab", "+colorspace", "out.ppm"},
+	{"noise.ppm", "-define", "color:illuminant=D50", "-colorspace", "lab", "-set", "colorspace", "srgb", "out.ppm"}, {"noise.ppm", "-set", "colorspace", "gray", "out.ppm"},
+	{"noise.ppm", "-monochrome", "out.pbm"}, {"noise.ppm", "-type", "grayscale", "out.ppm"}, {"noise.ppm", "-depth", "3", "out.ppm"}, {"noise.ppm", "+depth", "out.ppm"},
+	{"noise.ppm", "-normalize", "out.ppm"}, {"noise.ppm", "-contrast-stretch", "5%x10%", "out.ppm"}, {"noise.ppm", "-contrast-stretch", "2", "out.ppm"},
+	{"noise.ppm", "-threshold", "40%", "out.ppm"}, {"noise.ppm", "+threshold", "out.ppm"}, {"noise.ppm", "-remap", "red.ppm", "out.ppm"}, {"noise.ppm", "red.ppm", "+remap", "out.pam"},
+}
+
+// TestReference compares the results of command lines with those of the C program. The messages can be different.
+func TestReference(t *testing.T) {
+	program := reftest.Find(t)
+	t.Chdir(t.TempDir())
+	for name, data := range sources {
+		if err := os.WriteFile(name, []byte(data), 0o644); err != nil {
+			t.Fatal(err)
+		}
 	}
-	if output.String() != "P2\n2 1\n255\n1 2\n" {
-		t.Errorf("the output is %q", output.String())
+	for _, args := range lines {
+		var want, got result
+		output, err := program.Try(nil, args...)
+		if e, failed := err.(*exec.ExitError); failed {
+			want.Code = e.ExitCode()
+		} else if err != nil {
+			t.Fatal(err)
+		}
+		want.Output, want.Files = timing.ReplaceAllString(string(output), "TIME"), files(t)
+
+		var stdout, stderr bytes.Buffer
+		got.Code = run(args, strings.NewReader(""), &stdout, &stderr)
+		got.Output, got.Files = timing.ReplaceAllString(stdout.String(), "TIME"), files(t)
+		if got.Code != want.Code || got.Output != want.Output {
+			t.Errorf("%q:\nthe result is %d, %q\nand not       %d, %q\nmessages: %s", args, got.Code, got.Output, want.Code, want.Output, &stderr)
+		}
+		if len(got.Files) != len(want.Files) {
+			t.Errorf("%q: the number of files is %d, not %d", args, len(got.Files), len(want.Files))
+		}
+		for name, data := range want.Files {
+			if timing.ReplaceAllString(got.Files[name], "TIME") != timing.ReplaceAllString(data, "TIME") {
+				t.Errorf("%q: the file %s is %.200q\nand not %.200q", args, name, got.Files[name], data)
+			}
+		}
 	}
 }
 
-// TestArguments examines arguments that are not correct, and the lists.
-func TestArguments(t *testing.T) {
+// TestStreams reads the standard input and writes the standard output.
+func TestStreams(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	if code := run([]string{"-", "-compress", "None", "pgm:-"}, strings.NewReader("P2 2 1 255 1 2\n"), &stdout, &stderr); code != 0 || stdout.String() != "P2\n2 1\n255\n1 2\n" {
+		t.Errorf("the result is %d, %q, %s", code, &stdout, &stderr)
+	}
+}
+
+// TestInformation examines the arguments that show information about the program.
+func TestInformation(t *testing.T) {
 	for _, test := range []struct {
-		args string
-		want error
+		args, stdout, stderr string
+		code                 int
 	}{
-		{"a.ppm", errUsage},
-		{"-resize 5 a.ppm b.ppm", format.ErrUnsupported},
-		{"- a.abc", format.ErrUnknown},
-		{"no/file.ppm a.ppm", os.ErrNotExist},
+		{"-version", "Version: PictureMagic", "", 0}, {"--help", "Usage: picmagic", "", 0}, {"-list format", "PPM  rw+   Portable", "", 0},
+		{"-list gravity", "None\nCenter\n", "", 0}, {"-list zork", "", "unrecognized list type", 1}, {"", "", "Usage: picmagic", 1},
+		{"a.ppm", "", "invalid argument 'a.ppm'", 1}, {"a.ppm -foo b.ppm", "", "unable to open image", 1},
 	} {
-		if err := run(strings.Fields(test.args), strings.NewReader("P2 1 1 1 1"), nil); !errors.Is(err, test.want) {
-			t.Errorf("%s: the error is %v", test.args, err)
+		var stdout, stderr bytes.Buffer
+		code := run(strings.Fields(test.args), nil, &stdout, &stderr)
+		if code != test.code || !strings.Contains(stdout.String(), test.stdout) || !strings.Contains(stderr.String(), test.stderr) {
+			t.Errorf("%q gives %d, %q, %q", test.args, code, &stdout, &stderr)
 		}
 	}
-	var output bytes.Buffer
-	if err := run([]string{"-list", "format"}, nil, &output); err != nil || !strings.Contains(output.String(), "PPM  rw  Portable") {
-		t.Errorf("the list is %q, %v", output.String(), err)
+}
+
+// TestLedger compares the states of the options in the ledger with the program.
+func TestLedger(t *testing.T) {
+	entries, err := ledger.Read()
+	if err != nil {
+		t.Fatal(err)
+	}
+	ported := []ledger.State{ledger.Done, ledger.Partial}
+	for _, e := range entries {
+		if e.Kind != "command" || strings.Contains(strings.ToLower(e.Note), "only in the library") {
+			continue
+		}
+		o := command.FindOption(e.Name)
+		if o == nil {
+			t.Errorf("the option %s is not known", e.Name)
+			continue
+		}
+		if o.Supported() != slices.Contains(ported, e.State) {
+			t.Errorf("%s: the state is %q, but the program has the option: %v", e.Name, e.State, o.Supported())
+		}
 	}
 }
