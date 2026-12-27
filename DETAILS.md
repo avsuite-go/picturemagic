@@ -5,6 +5,7 @@
 | Package | Contents |
 |---|---|
 | `raster` | The image type, color spaces, and the change between integers and samples. |
+| `transform` | Crop, trim, extent, turn, mirror, and other changes of size and position. |
 | `format` | The list of the formats, detection, limits, and the functions `Decode` and `Encode`. |
 | `format/pnm` | PBM, PGM, PPM, PNM, PAM, PFM and PHM. |
 | `format/all` | Registers all formats. |
@@ -85,6 +86,9 @@ not know palettes work without a change.
 3. Add a comparison with the C program for images with and without alpha, and for gray and color. Add a benchmark.
 4. Change the state of the options and operations in the ledger.
 
+`internal/reftest` has functions for this. `Program.Apply` sends an image to the C program without a loss of precision, and
+`Kinds` makes the test images. `transform/transform_test.go` is an example.
+
 ## Comparison with the C program
 
 ```sh
@@ -152,4 +156,14 @@ A reduction to 256 colors, with the time of the C program for a similar image:
 | Floyd-Steinberg | 220 ms | 260 ms |
 | None | 180 ms | 360 ms |
 
-Run them with `go test -run '^$' -bench . ./format/pnm ./colors`.
+Benchmarks of `transform` with a color image with alpha of 1920×1080 pixels, on the same type of server:
+
+| Operation | Time |
+|---|---|
+| Crop to 1000×1000 | 1.8 ms |
+| Flip | 4.5 ms |
+| Flop, turn by 90 degrees, trim | 9 to 10 ms |
+| Splice | 17 ms |
+| Extent, with an alpha channel | 32 ms |
+
+Run them with `go test -run '^$' -bench . ./format/pnm ./colors ./transform`.

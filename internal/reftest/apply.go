@@ -1,0 +1,94 @@
+// Copyright 2026 The PictureMagic authors
+//
+// Licensed under the ImageMagick License (the "License"); you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//	https://imagemagick.org/license/
+//
+// Unless required by applicable law or agreed to in writing, software distributed under the License is distributed on an
+// "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the License for the specific
+// language governing permissions and limitations under the License.
+
+package reftest
+
+import (
+	"bytes"
+	"encoding/binary"
+	"fmt"
+	"math"
+	"math/rand/v2"
+	"testing"
+
+	"github.com/avsuite-go/picturemagic/raster"
+)
+
+// Apply lets the C program change an image, and returns the results. The samples do not lose precision on the way.
+//
+// Parameters:
+//   - m: the image. It must not have a palette.
+//   - args: the arguments for the change, such as "-crop" and "10x10+1+2".
+func (p Program) Apply(t testing.TB, m *raster.Image, args ...string) []Image {
+	t.Helper()
+	all := append([]string{"MIFF:-"}, args...)
+	all = append(all, "-define", "quantum:format=floating-point", "-depth", "64", "MIFF:-")
+	images := p.Read(t, p.Run(t, miff(m), all...), "MIFF")
+	for i := range images {
+		images[i].Depth = m.Depth // The depth of the file above is only for the transfer.
+	}
+	return images
+}
+
+// miff returns a file in the MIFF format with numbers of 64 bits.
+//
+// Parameters:
+//   - m: the image.
+func miff(m *raster.Image) []byte {
+	var b bytes.Buffer
+	fmt.Fprintf(&b, "id=ImageMagick  version=1.0\nclass=DirectClass  colors=0  colorspace=%v\n", m.Space)
+	if m.Has(raster.Alpha) {
+		b.WriteString("alpha-trait=Blend\n")
+	}
+	fmt.Fprintf(&b, "columns=%d  rows=%d  depth=64\ncompression=None  endian=MSB\nquantum:format={floating-point}\n",
+		m.Width(), m.Height())
+	if m.Page != (raster.Page{}) {
+		fmt.Fprintf(&b, "page=%dx%d%+d%+d\n", m.Page.Width, m.Page.Height, m.Page.X, m.Page.Y)
+	}
+	fmt.Fprintf(&b, "orientation=%v\ndispose=%v\n\f\n:\x1a", m.Orientation, m.Animation.Dispose)
+	for _, v := range m.Pix {
+		b.Write(binary.BigEndian.AppendUint64(nil, math.Float64bits(float64(v)/raster.Max)))
+	}
+	return b.Bytes()
+}
+
+// Noise returns an image with samples that have no pattern. The result is the same for each call.
+//
+// Parameters:
+//   - width, height: the size in pixels.
+//   - space: the color space.
+//   - more: the channels after the color channels.
+func Noise(t testing.TB, width, height int, space raster.Colorspace, more ...raster.Channel) *raster.Image {
+	t.Helper()
+	m, err := raster.New(width, height, space, more...)
+	if err != nil {
+		t.Fatal(err)
+	}
+	random := rand.New(rand.NewPCG(1, 2))
+	for i := range m.Pix {
+		m.Pix[i] = random.Float32() * raster.Max
+	}
+	return m
+}
+
+// Kinds returns an image without a pattern for each usual kind of image: gray and color, with and without alpha.
+//
+// Parameters:
+//   - width, height: the size in pixels.
+func Kinds(t testing.TB, width, height int) map[string]*raster.Image {
+	t.Helper()
+	return map[string]*raster.Image{
+		"color":       Noise(t, width, height, raster.SRGB),
+		"color alpha": Noise(t, width, height, raster.SRGB, raster.Alpha),
+		"gray":        Noise(t, width, height, raster.GRAY),
+		"gray alpha":  Noise(t, width, height, raster.GRAY, raster.Alpha),
+	}
+}
