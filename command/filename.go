@@ -70,7 +70,7 @@ func splitName(text string) fileName {
 			i += end
 			continue
 		}
-		if i > 0 && n.path[i] == ':' && !exists(n.path[:i]) {
+		if i > 0 && n.path[i] == ':' && !exists(n.path) { // A file can have a name with a colon.
 			n.prefix, n.path = strings.ToUpper(n.path[:i]), n.path[i+1:]
 			break
 		}

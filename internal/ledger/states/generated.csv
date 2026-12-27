@@ -1,0 +1,5 @@
+kind,name,state,tolerance,note
+format,FRACTAL,done,,
+format,GRADIENT,done,,
+format,PLASMA,done,,
+format,RADIAL-GRADIENT,done,,
