@@ -57,7 +57,6 @@ func Extent(m *raster.Image, width, height, x, y int, background raster.Color) (
 //   - source: the pixels at the front.
 //   - n: the number of channels.
 func over(target, source []float32, n int) {
-	const unit = 1.0 / raster.Max
 	for ; len(source) >= n; target, source = target[n:], source[n:] {
 		front, back := unit*float64(source[n-1]), unit*float64(target[n-1])
 		alpha := front + back - float64(front*back)

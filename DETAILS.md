@@ -5,7 +5,7 @@
 | Package | Contents |
 |---|---|
 | `raster` | The image type, color spaces, and the change between integers and samples. |
-| `transform` | Crop, trim, extent, turn, mirror, and other changes of size and position. |
+| `transform` | Resize with all filters, crop, trim, extent, turn, mirror, and other changes of size and position. |
 | `format` | The list of the formats, detection, limits, and the functions `Decode` and `Encode`. |
 | `format/pnm` | PBM, PGM, PPM, PNM, PAM, PFM and PHM. |
 | `format/all` | Registers all formats. |
@@ -34,6 +34,14 @@ no longer correct, such as the page after a crop.
 
 `Image.Direct` removes the palette and adds an alpha channel or color channels. Use it for an operation that makes new colors.
 `Image.NewFilled` makes an image with one color. `raster.Matcher` has the rule of ImageMagick for colors that are almost equal.
+
+## Resize
+
+`transform.Resize` calculates the weights for each column and each row one time, and then goes through the image two times. The
+order of the two steps and the order of the additions are the same as in ImageMagick, because they have an effect on the rounding.
+The rows are independent, so all processors work at the same time. The result does not depend on the number of processors.
+
+Do not merge or sort the weights of `transform.Scale`. Their order and small remainders come from the method of ImageMagick.
 
 ## Add a format
 
@@ -118,5 +126,16 @@ Benchmarks of `transform` with a color image with alpha of 1920×1080 pixels, on
 | Flop, turn by 90 degrees, trim | 9 to 10 ms |
 | Splice | 17 ms |
 | Extent, with an alpha channel | 32 ms |
+
+Benchmarks of the resize operations with a color image of 1920×1080 pixels without alpha:
+
+| Operation | Time |
+|---|---|
+| Resize to 800×450 | 7.4 ms |
+| Resize to 800×450, with an alpha channel | 13 ms |
+| Resize to 3840×2160 | 36 ms |
+| Scale to 800×450 | 3.1 ms |
+| Sample to 800×450 | 0.6 ms |
+| Thumbnail of 160×90 | 1.4 ms |
 
 Run them with `go test -run '^$' -bench . ./transform`.
