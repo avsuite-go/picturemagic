@@ -30,7 +30,7 @@ jobs:
       commit: ${{ steps.select.outputs.commit }}
     steps:
       - id: select
-        uses: avsuite-go/ffmpeg/.github/actions/select@a4e07db62b6921c3bd2fdca5525ea3ffd1193cc1
+        uses: avsuite-go/ffmpeg/.github/actions/select@ec10ce35c80cbde8be25832793e2b3e5e2d6ae3f
 
   build:
     name: Build
@@ -42,12 +42,12 @@ jobs:
         with:
           ref: ${{ needs.select.outputs.commit }}
       - uses: ./.github/actions/setup
-      - uses: avsuite-go/ffmpeg/.github/actions/package@a4e07db62b6921c3bd2fdca5525ea3ffd1193cc1
+      - uses: avsuite-go/ffmpeg/.github/actions/package@ec10ce35c80cbde8be25832793e2b3e5e2d6ae3f
         with:
           name: picturemagic
           packages: ./cmd/picmagic
           documents: README.md LICENSE NOTICE
-      - uses: avsuite-go/ffmpeg/.github/actions/package@a4e07db62b6921c3bd2fdca5525ea3ffd1193cc1
+      - uses: avsuite-go/ffmpeg/.github/actions/package@ec10ce35c80cbde8be25832793e2b3e5e2d6ae3f
         with:
           name: picturemagic-heic
           packages: ./media/cmd/picmagic
@@ -115,7 +115,7 @@ jobs:
         with:
           name: dist
           path: dist
-      - uses: avsuite-go/ffmpeg/.github/actions/publish@a4e07db62b6921c3bd2fdca5525ea3ffd1193cc1
+      - uses: avsuite-go/ffmpeg/.github/actions/publish@ec10ce35c80cbde8be25832793e2b3e5e2d6ae3f
         with:
           commit: ${{ needs.select.outputs.commit }}
           notes: |
