@@ -45,6 +45,8 @@ type Suite struct {
 	Multiple  bool                   // A file can have several images.
 	// Records is the name of the file with the results of the C program. It is empty if the usual C program has the format.
 	Records string
+	// Environment has more variables for the C program, such as "NAME=VALUE".
+	Environment []string
 }
 
 // Settings returns encoder options.
@@ -71,9 +73,9 @@ func (s *Suite) options() []format.EncodeOptions {
 // program returns the C program, or the results that it gave earlier.
 func (s *Suite) program(t *testing.T) reftest.Program {
 	if s.Records != "" {
-		return reftest.Recorded(t, s.Records).WithFiles()
+		return reftest.Recorded(t, s.Records).WithFiles().With(s.Environment...)
 	}
-	return reftest.Find(t).WithFiles()
+	return reftest.Find(t).WithFiles().With(s.Environment...)
 }
 
 // Decode compares the samples and the metadata of all files with the C program.

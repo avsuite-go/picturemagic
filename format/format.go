@@ -116,6 +116,9 @@ type EncodeOptions struct {
 	Defines raster.Properties
 	// Path is the name of the file, or empty. The formats that are C source code use it for the names of the variables.
 	Path string
+	// BaseWidth and BaseHeight are the size that the first image had in the file from which it comes, or 0. If the image has a different
+	// size now, DPX does not write the position that the image had in a larger image.
+	BaseWidth, BaseHeight int
 }
 
 // Type returns the type of the image that the setting "type" selects, or [raster.TypeUnknown].

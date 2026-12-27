@@ -67,6 +67,9 @@ func (p Program) SameWriter(t testing.TB, file []byte, from, to string, o format
 	for _, m := range images { // The C program does this when it reads a file.
 		m.Page.Width, m.Page.Height = cmp.Or(m.Page.Width, m.Width()), cmp.Or(m.Page.Height, m.Height())
 	}
+	if p.files && o.Path == "" {
+		o.Path = outputName
+	}
 	var got bytes.Buffer
 	if err := format.Encode(&got, images, to, &o); err != nil {
 		t.Fatal(err)

@@ -6,6 +6,8 @@ github.com/avsuite-go/imagelibs/jxl v0.0.0-20261227015956-f0540d853787 h1:mq7Jkr
 github.com/avsuite-go/imagelibs/jxl v0.0.0-20261227015956-f0540d853787/go.mod h1:CdPqz1iZfwLZzFMczpFLIZJO6k8QfhgPeHmjmqFqy8Y=
 github.com/avsuite-go/imagelibs/lcms v0.0.0-20261227023414-9fe93026fb6d h1:GXzTXh8r9SkoNHSkvTMIf/yaWkY9HvtbBXGPQwrxpsM=
 github.com/avsuite-go/imagelibs/lcms v0.0.0-20261227023414-9fe93026fb6d/go.mod h1:te69+d/kwWmwqVxmX++o86In5JY7goqwz5m6LMJ60Ik=
+github.com/avsuite-go/imagelibs/openexr v0.0.0-20261227041304-8fe1cbcb4505 h1:K7H+VRpiduDudah5tOMAlGC4liYLKb8DN3jq+GHYFHg=
+github.com/avsuite-go/imagelibs/openexr v0.0.0-20261227041304-8fe1cbcb4505/go.mod h1:LgmvPosOnJ2iejBNVYljPyt4siIXcHxXU7vQkBt0zlc=
 github.com/avsuite-go/imagelibs/webp v0.0.0-20261227013509-ff66ff82aa75 h1:Sa1/VDR5vw+obdqpespEANFQCDmr/gwifCRoJrqsxZM=
 github.com/avsuite-go/imagelibs/webp v0.0.0-20261227013509-ff66ff82aa75/go.mod h1:VxJWZp1lwxSQk1bJpCvEytfsZkkxenF1knQQiIK911o=
 github.com/klauspost/compress v1.21.0 h1:sGk6j2IOVftytfzKQhHFlCqk29knNsn5S4tp4k0vNGw=
