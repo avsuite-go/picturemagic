@@ -22,6 +22,7 @@ gives exit code 11. A warning does not stop the program.
 3. Use `command.Single` if the operation gives one image for each image. A result together with an error gives a warning.
 4. Get values that belong to an image with `Session.Setting`, such as `gravity`, `filter` or `filter:blur`. Get other settings from
    `Session.Settings`. Do not register an option that only changes a setting. The table `pure` has all of them.
+   For `-fill`, `-stroke` and `-tile`, the settings also have an image if the argument is a file.
 5. Do not change the samples of an image. Copies of an image use the same samples.
 6. Add command lines to the comparison. Write them in a new file in `cmd/picmagic`, such as `channels_test.go`. Write the state in the
    ledger.
