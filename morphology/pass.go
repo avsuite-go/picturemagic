@@ -76,7 +76,7 @@ func (e *engine) step(m *raster.Image, run primitive, k *Kernel) (*raster.Image,
 	p.width = m.Width() + k.Width - 1
 	var fixed []int
 	for i, channel := range m.Channels() {
-		if !e.o.Channels.Has(channel) {
+		if !m.Changes(e.o.Channels, channel) {
 			fixed = append(fixed, i)
 		}
 	}
