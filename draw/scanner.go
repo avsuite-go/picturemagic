@@ -132,6 +132,13 @@ type activeEdge struct {
 	first int // The first line of the edge that a row can touch is before this point.
 }
 
+// before returns the last position before the line of an edge. The order of the operations is important, because the result can be exactly
+// the position of a pixel.
+func (s *scanner) before(v float64) float64 { return v - s.half - 0.5 }
+
+// after returns the last position of the line of an edge.
+func (s *scanner) after(v float64) float64 { return v + s.half + 0.5 }
+
 // row calculates the results for a row in s.inside and s.stroke.
 //
 // A pixel at the edge has a value between 0 and 1. The value depends on the distance to the edge. The C program examines all edges for
@@ -140,8 +147,8 @@ type activeEdge struct {
 // Parameters:
 //   - row: the number of the row. It must be larger than in the last call.
 func (s *scanner) row(row int) {
-	y, reach := float64(row), s.half+0.5
-	for s.next < len(s.edges) && y > s.edges[s.next].top()-reach {
+	y := float64(row)
+	for s.next < len(s.edges) && y > s.before(s.edges[s.next].top()) {
 		s.active = append(s.active, activeEdge{&s.edges[s.next], 1})
 		s.next++
 	}
@@ -150,15 +157,15 @@ func (s *scanner) row(row int) {
 	clear(s.winding)
 	kept := s.active[:0]
 	for _, e := range s.active {
-		if y > e.bottom()+reach {
+		if y > s.after(e.bottom()) {
 			continue
 		}
-		for y > e.points[e.first].Y+reach && e.first < len(e.points)-1 {
+		for y > s.after(e.points[e.first].Y) && e.first < len(e.points)-1 {
 			e.first++
 		}
 		kept = append(kept, e)
-		for i := e.first; i < len(e.points) && y > e.points[i-1].Y-reach; i++ {
-			if y <= e.points[i].Y+reach {
+		for i := e.first; i < len(e.points) && y > s.before(e.points[i-1].Y); i++ {
+			if y <= s.after(e.points[i].Y) {
 				s.near(&e, e.points[i-1], e.points[i], y)
 			}
 		}
@@ -205,9 +212,8 @@ func (s *scanner) near(e *activeEdge, p, q Point, y float64) {
 		b := p.X + float64(d.X*max(0, min(1, (y+limit-p.Y)/d.Y)))
 		left, right = max(left, min(a, b)), min(right, max(a, b))
 	}
-	reach := s.half + 0.5
-	first := max(s.left, floor(left-limit)-1, floor(e.left-reach)+1)
-	last := min(s.right, ceil(right+limit)+1, floor(e.right+reach))
+	first := max(s.left, floor(left-limit)-1, floor(s.before(e.left))+1)
+	last := min(s.right, ceil(right+limit)+1, floor(s.after(e.right)))
 
 	length := float64(d.X*d.X) + float64(d.Y*d.Y)
 	inverse := 1 / length

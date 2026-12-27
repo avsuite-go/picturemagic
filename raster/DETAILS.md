@@ -41,7 +41,7 @@ does this only after each step of an operation, thus these results are different
 - `-compose SaliencyBlend` does not use the read mask.
 - After `+read-mask`, ImageMagick keeps a write mask that has an effect on only some operations. The port removes the two masks.
 
-`-clip` and `-clip-path` need a path in the Photoshop resources of the file. The port cannot draw this path yet, and gives an error.
-For an image without a path, the error is the same as in ImageMagick.
+`-clip` and `-clip-path` make a write mask from a path of Photoshop. [The details of `metadata`](../metadata/DETAILS.md) tell how the port
+reads the path.
 
 `go test ./raster -run '^$' -bench .` measures the masks.

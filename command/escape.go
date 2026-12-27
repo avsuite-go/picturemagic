@@ -171,7 +171,7 @@ func (s *Session) named(p *Picture, name string) (string, bool) {
 		return lookUp(&texts, name)
 	}
 	if p != nil {
-		if v, found := metadata.Property(&p.Metadata, name); found {
+		if v, found := metadata.Property(p.Image, name); found {
 			return v, true
 		}
 	}

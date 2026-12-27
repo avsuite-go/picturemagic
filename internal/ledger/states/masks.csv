@@ -1,13 +1,13 @@
 kind,name,state,tolerance,note
 command,+clip,done,,
 command,+clip-mask,done,,
-command,+clip-path,partial,,Without the paths in Photoshop resources
+command,+clip-path,done,,
 command,+read-mask,done,,
 command,+region,done,,
 command,+write-mask,done,,
-command,-clip,partial,,Without the paths in Photoshop resources
+command,-clip,done,,
 command,-clip-mask,done,,
-command,-clip-path,partial,,Without the paths in Photoshop resources
+command,-clip-path,done,,
 command,-read-mask,done,,
 command,-region,done,,
 command,-write-mask,done,,

@@ -168,3 +168,17 @@ func TestResources(t *testing.T) {
 		t.Errorf("after the time limit, the error is %v", err)
 	}
 }
+
+// TestReferences makes sure that a rule can prevent that a drawing reads other files.
+func TestReferences(t *testing.T) {
+	for pattern, want := range map[string]bool{"external-references": false, "external-*": false, "other": true} {
+		text := `<policy domain="system" name="svg" rights="none" pattern="` + pattern + `"/>`
+		if got := load(t, text, "").PermitsReferences(); got != want {
+			t.Errorf("%s: the result is %v", text, got)
+		}
+	}
+	var none *Policy
+	if !none.PermitsReferences() {
+		t.Error("no policy prevents references")
+	}
+}

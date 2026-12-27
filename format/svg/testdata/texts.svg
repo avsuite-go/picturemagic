@@ -1,0 +1,7 @@
+<!DOCTYPE svg [<!ENTITY one "One"><!ENTITY pair "&one; &amp;">]>
+<svg width="80" height="40" font-family="Arial, sans-serif">
+  <text x="5" y="10" font-size="12" text-anchor="middle">&pair; "two" &#x41;</text>
+  <text x="5" y="20" style="font:italic 10px Times">a<tspan dx="3" dy="2" font-weight="bold">b &lt; c</tspan> d
+    <tspan x="7" y="30" fill="red">e</tspan></text>
+  <text rotate="20" text-decoration="underline" letter-spacing="2" kerning="1">x\y</text>
+</svg>
