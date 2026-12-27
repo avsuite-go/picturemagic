@@ -156,9 +156,18 @@ type colorCount struct {
 	palette bool // The number of colors is sufficiently small for a palette.
 }
 
-// countColors examines all pixels.
-func countColors(r *pixelReader) *colorCount {
+// countColors examines all pixels of one image or of several images.
+func countColors(readers ...*pixelReader) *colorCount {
 	c := &colorCount{}
+	for _, r := range readers {
+		c.add(r)
+	}
+	c.palette = len(c.transparent.pixels)+len(c.partial.pixels)+len(c.opaque.pixels) <= largestPalette
+	return c
+}
+
+// add examines the pixels of an image.
+func (c *colorCount) add(r *pixelReader) {
 	hasAlpha := r.offsets[alpha] >= 0
 	r.each(func(p *pixel) bool {
 		t := &c.opaque
@@ -179,8 +188,6 @@ func countColors(r *pixelReader) *colorCount {
 		// The other pixels cannot change the result if there are already too many colors.
 		return hasAlpha || !c.color || !t.full()
 	})
-	c.palette = len(c.transparent.pixels)+len(c.partial.pixels)+len(c.opaque.pixels) <= largestPalette
-	return c
 }
 
 // table returns all colors. The colors that are not opaque are first, because the chunk tRNS then needs fewer elements.
