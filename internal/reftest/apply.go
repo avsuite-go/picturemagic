@@ -87,8 +87,11 @@ func miff(list ...*raster.Image) []byte {
 		if c := m.Background; c != raster.White {
 			fmt.Fprintf(&b, "background-color=#%04X%04X%04X\n", raster.To16(c.Red), raster.To16(c.Green), raster.To16(c.Blue))
 		}
+		if m.Space.IsGray() && m.Chromaticities == nil { // Without this, the program uses the values for SRGB.
+			b.WriteString("red-primary=0,0  green-primary=0,0  blue-primary=0,0  white-point=0,0\n")
+		}
 		a := m.Animation
-		fmt.Fprintf(&b, "orientation=%v\ndispose=%v\ndelay=%d\niterations=%d\n\f\n:\x1a", m.Orientation, a.Dispose, a.Delay, a.Iterations)
+		fmt.Fprintf(&b, "orientation=%v\nrendering-intent=%v\ndispose=%v\ndelay=%d\niterations=%d\n\f\n:\x1a", m.Orientation, m.Intent, a.Dispose, a.Delay, a.Iterations)
 		for _, v := range m.Pix {
 			b.Write(binary.BigEndian.AppendUint64(nil, math.Float64bits(float64(v)/raster.Max)))
 		}
