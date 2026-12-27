@@ -91,7 +91,7 @@ func (t *compareTool) run(args []string) error {
 	if last < 1 {
 		return fmt.Errorf("missing required argument")
 	}
-	if done, err := t.Collect(args[:last], isCompareOption, t.option); done || err != nil {
+	if done, err := t.Collect(args[:last], command.Collection{Permitted: optionNames(compareOptions), Own: t.option}); done || err != nil {
 		return err
 	}
 	if len(t.Images) < 2 {
@@ -130,9 +130,15 @@ func (t *compareTool) run(args []string) error {
 	return nil
 }
 
-// isCompareOption tells if the tool permits an option.
-func isCompareOption(name string) bool {
-	return command.FindOption(name) != nil && slices.Contains(strings.Fields(compareOptions), strings.ToLower(name[1:]))
+// optionNames returns the function that tells if a tool permits an option.
+//
+// Parameters:
+//   - text: the names of the options without their signs, with spaces between them.
+func optionNames(text string) func(name string) bool {
+	names := strings.Fields(text)
+	return func(name string) bool {
+		return command.FindOption(name) != nil && slices.Contains(names, strings.ToLower(name[1:]))
+	}
 }
 
 // option does the options that only this tool has.
