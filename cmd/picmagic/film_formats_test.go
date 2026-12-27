@@ -12,6 +12,8 @@
 package main
 
 import (
+	"bytes"
+	"os"
 	"strings"
 	"testing"
 )
@@ -34,4 +36,32 @@ func TestFilmFormats(t *testing.T) {
 		lines = append(lines, strings.Fields(text))
 	}
 	compareAll(t, lines)
+}
+
+// TestEXR writes OpenEXR files and reads them again. The usual C program does not have this format, thus the test compares the image
+// with the one before.
+func TestEXR(t *testing.T) {
+	t.Chdir(t.TempDir())
+	if err := os.WriteFile("noise.ppm", []byte(sources["noise.ppm"]), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	// convert runs the program and returns the contents of the last file.
+	convert := func(args ...string) string {
+		var stderr bytes.Buffer
+		if code := run(args, strings.NewReader(""), &bytes.Buffer{}, &stderr); code != 0 {
+			t.Fatalf("%q: the result is %d, %s", args, code, &stderr)
+		}
+		data, err := os.ReadFile(args[len(args)-1])
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(data)
+	}
+	want := convert("noise.ppm", "out.ppm")
+	for _, method := range []string{"none", "rle", "zip", "piz"} {
+		convert("noise.ppm", "-compress", method, "out.exr")
+		if convert("out.exr", "-depth", "8", "out.ppm") != want {
+			t.Errorf("%s: the samples are different", method)
+		}
+	}
 }
