@@ -26,6 +26,7 @@ import (
 	"github.com/avsuite-go/picturemagic/colors"
 	"github.com/avsuite-go/picturemagic/format"
 	"github.com/avsuite-go/picturemagic/internal/number"
+	"github.com/avsuite-go/picturemagic/internal/token"
 	"github.com/avsuite-go/picturemagic/raster"
 	"github.com/avsuite-go/picturemagic/transform"
 )
@@ -218,8 +219,9 @@ func parsePixel(line string, limit float64, values *[maxChannels + 2]float64) {
 		if len(line) >= 5 && strings.EqualFold(line[:5], "sRGB(") {
 			line, n = line[5:], 2
 		}
-		var part string
-		part, line = next(line)
+		reader := token.Reader{Rest: line}
+		part := reader.Next()
+		line = reader.Rest
 		if part == "" || part[0] < '0' || part[0] > '9' {
 			continue
 		}
@@ -229,8 +231,9 @@ func parsePixel(line string, limit float64, values *[maxChannels + 2]float64) {
 		}
 		values[n] = v
 		n++
-		if part, line = next(line); part == ")" {
+		if reader.Next() == ")" {
 			return
 		}
+		line = reader.Rest
 	}
 }

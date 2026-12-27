@@ -77,6 +77,27 @@ these functions:
 - `Session.checkWrite` examines the format and the name of a file before the program writes it.
 - `raster.New` returns an error for an image that is larger than the limits. Thus an operation does not have to examine the size.
 
+## Information about an image
+
+The type `facts` collects the information about an image. Two types write it:
+
+- `report` writes the text of `-verbose info:` and of `-identify`.
+- `document` writes the formats JSON and YAML. It makes a `notation.Group`, and the package `internal/notation` writes this group in the
+  two notations. The type `dialect` has the differences between the two formats.
+
+These settings add information. For JSON and YAML, the names can also start with `json:` and `yaml:`.
+
+| Setting | Information |
+|---|---|
+| `identify:moments` | The shape of the light, and the perceptual hash |
+| `identify:features` | The texture. The value is the distance between two pixels |
+| `identify:locate` | The positions of the `maximum` or `minimum` |
+| `identify:limit` | The maximum number of these positions |
+| `identify:convex-hull` | The outline of the object. Only for the text |
+
+YAML has two differences from JSON that come from errors in ImageMagick. The depth of a channel is that of the subsequent channel. The
+reader of the IPTC profile ignores two bytes after an incorrect byte.
+
 ## Tables
 
 `options.csv` has all options with their arguments and flags. `names.csv` has the names of values, such as the gravities. A tool makes

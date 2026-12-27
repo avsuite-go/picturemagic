@@ -18,6 +18,7 @@ package compare
 import (
 	"fmt"
 	"math"
+	"slices"
 
 	"github.com/avsuite-go/picturemagic/colors"
 	"github.com/avsuite-go/picturemagic/internal/number"
@@ -36,8 +37,11 @@ type Window struct {
 // UsualWindow has the usual settings.
 var UsualWindow = Window{Radius: 5, Sigma: 1.5, K1: 0.01, K2: 0.03}
 
-// UsualSpaces are the usual color spaces for [PerceptualHash]. Do not change them.
-var UsualSpaces = []raster.Colorspace{raster.XyY, raster.HSB}
+// UsualSpaces returns the usual color spaces for [PerceptualHash].
+func UsualSpaces() []raster.Colorspace { return slices.Clone(usualSpaces) }
+
+// usualSpaces are the color spaces of [UsualSpaces].
+var usualSpaces = []raster.Colorspace{raster.XyY, raster.HSB}
 
 // average returns a result with the mean of the distances of the channels.
 func average(values []float64) Result {
@@ -260,7 +264,7 @@ func (s *products) pearson(n float64) float64 {
 func perceptual(p *pair, o *Options) (Result, error) {
 	spaces := o.Spaces
 	if spaces == nil {
-		spaces = UsualSpaces
+		spaces = usualSpaces
 	}
 	values := make([]float64, len(p.channels))
 	for _, space := range spaces {
@@ -289,11 +293,13 @@ func perceptual(p *pair, o *Options) (Result, error) {
 	return r, nil
 }
 
-// Hash prepares the perceptual hash of an image in a color space. The result is a function that calculates the numbers of one channel.
+// Hash prepares the hash of an image in a color space. The result is a function that calculates the numbers of one channel.
 //
 // Parameters:
 //   - s: the image.
 //   - space: the color space.
+//
+// The numbers are for [PerceptualHash]. They change little if a program changes the size or the quality of the image.
 func Hash(s Side, space raster.Colorspace) (func(raster.Channel) [7]float64, error) {
 	m, err := morphology.Blur(s.Image, 0, 1, morphology.Options{Channels: s.Channels, Virtual: s.Virtual})
 	if err != nil {
@@ -306,8 +312,7 @@ func Hash(s Side, space raster.Colorspace) (func(raster.Channel) [7]float64, err
 		var numbers [7]float64
 		if m.Has(channel) && s.Channels.Has(channel) {
 			moments := statistics.MomentsOf(m, m.Offset(channel))
-			hu := moments.Hu()
-			copy(numbers[:], hu[:])
+			numbers = moments.Hu()
 		}
 		for i, v := range numbers {
 			// math.Log10 is not correct for numbers that are almost 0, but math.Log2 is.

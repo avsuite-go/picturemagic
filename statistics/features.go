@@ -1,3 +1,5 @@
+// Copyright 1999 ImageMagick Studio LLC, a non-profit organization dedicated to making software imaging solutions freely
+// available.
 // Copyright 2026 The PictureMagic authors
 //
 // Licensed under the ImageMagick License (the "License"); you may not use this file except in compliance with the License.
@@ -9,7 +11,7 @@
 // "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the License for the specific
 // language governing permissions and limitations under the License.
 
-// Changed: ported to Go from GetImageFeatures in MagickCore/feature.c in ImageMagick 7.1.2-39.
+// Changed: ported to Go from MagickCore/feature.c in ImageMagick 7.1.2-39.
 
 package statistics
 
@@ -17,256 +19,274 @@ import (
 	"math"
 	"slices"
 
-	"github.com/avsuite-go/picturemagic/internal/number"
 	"github.com/avsuite-go/picturemagic/internal/parallel"
 	"github.com/avsuite-go/picturemagic/raster"
 	"github.com/avsuite-go/picturemagic/transform"
 )
 
-// Feature is one of the numbers of Haralick, which describe the texture of a channel.
-type Feature int
+// directions are the steps from a pixel to its neighbor, in pixels for the distance 1: to the right, down, and down on the two diagonals.
+var directions = [4][2]int{{1, 0}, {0, 1}, {-1, 1}, {1, 1}}
 
-// These are the features, in the order of the C program.
-const (
-	AngularSecondMoment Feature = iota
-	TextureContrast
-	Correlation
-	SumOfSquaresVariance
-	InverseDifferenceMoment
-	SumAverage
-	SumVariance
-	SumEntropy
-	TextureEntropy
-	DifferenceVariance
-	DifferenceEntropy
-	CorrelationMeasure1
-	CorrelationMeasure2
-	MaximumCorrelation // This is not a number, as in the C program.
-	featureCount
-)
+// Feature has one value for each direction: horizontal, vertical, and the diagonals to the left and to the right.
+type Feature [len(directions)]float64
 
-// featureNames has the names of the features in ImageMagick.
-var featureNames = [featureCount]string{"Angular Second Moment", "Contrast", "Correlation", "Sum of Squares Variance",
-	"Inverse Difference Moment", "Sum Average", "Sum Variance", "Sum Entropy", "Entropy", "Difference Variance", "Difference Entropy",
-	"Information Measure of Correlation 1", "Information Measure of Correlation 2", "Maximum Correlation Coefficient"}
+// Features describes the texture of a channel with the statistics of Haralick. They tell how frequently two intensities are neighbors.
+type Features struct {
+	AngularSecondMoment, Contrast, Correlation, SumOfSquares, InverseDifferenceMoment, SumAverage, SumVariance, SumEntropy, Entropy,
+	DifferenceVariance, DifferenceEntropy, MeasureOfCorrelation1, MeasureOfCorrelation2 Feature
+	// MaximumCorrelation has no value, because ImageMagick does not calculate it.
+	MaximumCorrelation Feature
+}
 
-// String returns the name that ImageMagick uses.
-func (f Feature) String() string { return featureNames[f] }
-
-// Features has the features of one channel. The second index is the direction from a pixel to its neighbor: right, down, down and left,
-// and down and right.
-type Features [featureCount][4]float64
-
-// FeaturesOf calculates the features of all channels of an image. The result has the order of the channels in a pixel. It is nil if
-// the distance is not smaller than the image.
+// FeaturesOf calculates the features of some channels. The result is nil if the image is not larger than the distance.
 //
 // Parameters:
 //   - m: the image.
-//   - distance: the distance in pixels between two neighbors.
+//   - channels: the positions of the channels in a pixel.
+//   - distance: the distance between two neighbors, in pixels.
 //   - virtual: the method for the neighbors outside of the image.
-func FeaturesOf(m *raster.Image, distance int, virtual transform.VirtualPixel) ([]Features, error) {
-	if distance < 0 || distance >= min(m.Width(), m.Height()) {
+func FeaturesOf(m *raster.Image, channels []int, distance int, virtual transform.VirtualPixel) ([]Features, error) {
+	if distance < 0 || distance >= m.Width() || distance >= m.Height() {
 		return nil, nil
 	}
 	view, err := transform.NewView(m, virtual)
 	if err != nil {
 		return nil, err
 	}
-	channels := m.Offsets(0)
-	textures := make([]texture, len(channels))
-	parallel.Tasks(len(channels), func(i int) { textures[i] = newTexture(m, channels[i]) })
+	planes := make([]plane, len(channels))
 	levels := 0
-	for _, t := range textures {
-		levels = max(levels, t.levels)
+	for i, channel := range channels {
+		planes[i] = newPlane(view, m, channel)
+		levels = max(levels, planes[i].levels)
 	}
-	result := make([]Features, len(m.Channels()))
-	parallel.Tasks(4*len(channels), func(task int) {
-		i, direction := task/4, task%4
-		dx := []int{distance, 0, -distance, distance}[direction]
-		dy := []int{0, distance, distance, distance}[direction]
-		for feature, v := range textures[i].features(view, dx, dy, levels) {
-			result[channels[i]][feature][direction] = v
-		}
+	result := make([]Features, len(channels))
+	parallel.Tasks(len(channels)*len(directions), func(task int) {
+		i, direction := task/len(directions), task%len(directions)
+		dx, dy := distance*directions[direction][0], distance*directions[direction][1]
+		pairs := planes[i].neighbors(levels, dx, dy)
+		// The divisor counts only the pairs that are fully in the image, but the pairs at the edge are also a part of the sums.
+		scale := 1 / float64(2*(m.Height()-dy)*(m.Width()-max(dx, -dx)))
+		texture := newTexture(pairs, levels, scale)
+		texture.features(&result[i], direction)
 	})
 	return result, nil
 }
 
-// texture has the levels of the light in one channel.
-type texture struct {
-	*raster.Image
-	channel int          // The position of the channel in a pixel.
-	levels  int          // The number of different samples with 16 bits.
-	number  [65536]int32 // The number of the level for each sample, or -1.
+// plane has the ranks of the intensities in one channel. The rank is the number of the lower intensities that the channel has.
+type plane struct {
+	view          *transform.View
+	width, height int
+	offset        int     // The position of the channel in a pixel of the view.
+	levels        int     // The number of the different intensities.
+	table         []int32 // The rank of each intensity with 16 bits, or -1 if the channel does not have it.
 }
 
-// newTexture gives numbers to the levels of a channel.
+// newPlane finds the ranks of the intensities in a channel.
 //
 // Parameters:
+//   - view: the image with the pixels around it. Its pixels can have more channels.
 //   - m: the image.
 //   - channel: the position of the channel in a pixel.
-func newTexture(m *raster.Image, channel int) texture {
-	t := texture{Image: m, channel: channel}
-	step := len(m.Channels())
-	for i := channel; i < len(m.Pix); i += step {
-		t.number[raster.To16(m.Pix[i])] = 1
+func newPlane(view *transform.View, m *raster.Image, channel int) plane {
+	p := plane{view: view, width: m.Width(), height: m.Height(), offset: view.Image().Offset(m.Channels()[channel]),
+		table: make([]int32, raster.Max+1)}
+	for i := channel; i < len(m.Pix); i += len(m.Channels()) {
+		p.table[raster.To16(m.Pix[i])] = 1
 	}
-	for i, used := range t.number {
-		t.number[i] = -1
+	for i, used := range p.table {
+		p.table[i] = -1
 		if used != 0 {
-			t.number[i] = int32(t.levels)
-			t.levels++
+			p.table[i] = int32(p.levels)
+			p.levels++
 		}
+	}
+	return p
+}
+
+// read calculates the ranks of a row. A pixel outside of the image can have an intensity without a rank.
+//
+// Parameters:
+//   - ranks: the destination.
+//   - row: a buffer for the samples of the row.
+//   - x, y: the position of the first pixel.
+func (p *plane) read(ranks []int32, row []float32, x, y int) {
+	p.view.Read(row, x, y)
+	step := len(row) / len(ranks)
+	for i := range ranks {
+		ranks[i] = p.table[raster.To16(row[i*step+p.offset])]
+	}
+}
+
+// pair is two intensities that are neighbors, and the number of the times.
+type pair struct{ y, x, count int32 }
+
+// neighbors returns the pairs of intensities, in the order of y and then x. Each pair is also there with the opposite order.
+//
+// Parameters:
+//   - levels: a number that is larger than all ranks.
+//   - dx, dy: the step to the neighbor.
+func (p *plane) neighbors(levels, dx, dy int) []pair {
+	list := make([][2]uint16, 0, 2*p.width*p.height)
+	row := make([]float32, p.width*len(p.view.Image().Channels()))
+	ranks, next := make([]int32, p.width), make([]int32, p.width)
+	for y := range p.height {
+		p.read(ranks, row, 0, y)
+		p.read(next, row, dx, y+dy)
+		for x, a := range ranks {
+			if b := next[x]; b >= 0 {
+				list = append(list, [2]uint16{uint16(a), uint16(b)}, [2]uint16{uint16(b), uint16(a)})
+			}
+		}
+	}
+	// Two sorts by one number are faster than a sort that compares pairs, and their time does not depend on the image.
+	list = sortBy(1, sortBy(0, list, levels), levels)
+	var pairs []pair
+	for i, v := range list {
+		if i == 0 || v != list[i-1] {
+			pairs = append(pairs, pair{y: int32(v[1]), x: int32(v[0])})
+		}
+		pairs[len(pairs)-1].count++
+	}
+	return pairs
+}
+
+// sortBy sorts pairs by one of their numbers. Pairs with an equal number stay in their order.
+//
+// Parameters:
+//   - part: the position of the number.
+//   - list: the pairs.
+//   - levels: a number that is larger than all numbers.
+func sortBy(part int, list [][2]uint16, levels int) [][2]uint16 {
+	starts := make([]int, levels+1)
+	for _, p := range list {
+		starts[int(p[part])+1]++
+	}
+	for i := range levels {
+		starts[i+1] += starts[i]
+	}
+	result := make([][2]uint16, len(list))
+	for _, p := range list {
+		result[starts[p[part]]] = p
+		starts[p[part]]++
+	}
+	return result
+}
+
+// texture has the probabilities of the pairs.
+type texture struct {
+	pairs   []pair
+	scale   float64   // The probability of a pair that is there one time.
+	density []float64 // The probability of an intensity.
+}
+
+// newTexture calculates the probability of each intensity.
+//
+// Parameters:
+//   - pairs: the pairs.
+//   - levels: the number of the intensities.
+//   - scale: the probability of a pair that is there one time.
+func newTexture(pairs []pair, levels int, scale float64) *texture {
+	t := &texture{pairs: pairs, scale: scale, density: make([]float64, levels)}
+	for _, p := range pairs {
+		t.density[p.y] += t.probability(p)
 	}
 	return t
 }
 
-// neighbors returns the levels that are adjacent to each level. The levels adjacent to the level i are at the positions from starts[i]
-// to starts[i+1]. Each pair of pixels is there two times, one time for each of its pixels.
+// probability returns the probability of a pair.
+func (t *texture) probability(p pair) float64 { return float64(p.count) * t.scale }
+
+// smallest is the smallest number for which [surprise] calculates the logarithm.
+const smallest = 1e-11
+
+// surprise returns the part of a probability in an entropy.
 //
 // Parameters:
-//   - view: the image.
-//   - dx, dy: the distance from a pixel to its neighbor.
-func (t *texture) neighbors(view *transform.View, dx, dy int) (starts []int, levels []uint16) {
-	all := view.Image() // It can have more channels.
-	step, offset := len(all.Channels()), all.Offset(t.Channels()[t.channel])
-	row, other := make([]float32, t.Width()*step), make([]float32, t.Width()*step)
-	pairs := func(yield func(a, b int32)) {
-		for y := range t.Height() {
-			view.Read(row, 0, y)
-			view.Read(other, dx, y+dy)
-			for i := offset; i < len(row); i += step {
-				// The color of a pixel outside of the image can be a level that the image does not have.
-				a, b := t.number[raster.To16(row[i])], t.number[raster.To16(other[i])]
-				if a >= 0 && b >= 0 {
-					yield(a, b)
-				}
-			}
-		}
+//   - p: the probability.
+//   - q: the probability for the logarithm. It is usually the same.
+func surprise(p, q float64) float64 { return float64(p * math.Log2(max(q, smallest))) }
+
+// entropy returns the entropy of a list of probabilities.
+func entropy(list []float64) float64 {
+	sum := 0.0
+	for _, p := range list {
+		sum -= surprise(p, p)
 	}
-	starts = make([]int, t.levels+2)
-	pairs(func(a, b int32) {
-		starts[a+2]++
-		starts[b+2]++
-	})
-	for i := range starts[1:] {
-		starts[i+1] += starts[i]
-	}
-	levels = make([]uint16, starts[len(starts)-1])
-	next := starts[1:] // After the loop, each value is the start of the subsequent level.
-	pairs(func(a, b int32) {
-		levels[next[a]] = uint16(b)
-		next[a]++
-		levels[next[b]] = uint16(a)
-		next[b]++
-	})
-	return starts[:t.levels+1], levels
+	return sum
 }
 
-// features calculates the features for one direction.
-//
-// The C program uses a matrix with a value for each pair of levels. Most values are 0 if there are many levels. Thus this function
-// examines only the pairs that are in the image.
+// features calculates all features for one direction.
 //
 // Parameters:
-//   - view: the image.
-//   - dx, dy: the distance from a pixel to its neighbor.
-//   - levels: the largest number of levels in a channel.
-func (t *texture) features(view *transform.View, dx, dy, levels int) (f [featureCount]float64) {
-	starts, adjacent := t.neighbors(view, dx, dy)
-	scale := number.Reciprocal(2 * float64(t.Height()-dy) * float64(t.Width()-max(dx, -dx)))
-	density := make([]float64, t.levels) // The part of the pairs that have a level.
-	mean, squares := 0.0, 0.0
-	for i := range density {
-		density[i] = scale * float64(starts[i+1]-starts[i])
-		mean += float64(float64(i) * density[i])
-		squares += float64(float64(i) * float64(i) * density[i])
+//   - f: the features to change.
+//   - i: the position of the direction.
+func (t *texture) features(f *Features, i int) {
+	levels := len(t.density)
+	n := float64(levels)
+	products, mean, squares, cross := 0.0, 0.0, 0.0, 0.0
+	sums, differences := make([]float64, 2*levels+2), make([]float64, levels)
+	for _, p := range t.pairs {
+		v, x, y := t.probability(p), int(p.x), int(p.y)
+		f.AngularSecondMoment[i] += float64(v * v)
+		products += float64(float64(x*y) * v)
+		f.InverseDifferenceMoment[i] += v / float64((y-x)*(y-x)+1)
+		f.Entropy[i] -= surprise(v, v)
+		cross -= surprise(v, float64(t.density[x]*t.density[y]))
+		sums[x+y+2] += v
+		differences[max(y-x, x-y)] += v
 	}
-	sums, differences := make([]float64, 2*levels+1), make([]float64, levels)
-	counts, found := make([]int32, t.levels), make([]uint16, 0, t.levels)
-	products, crossed := 0.0, 0.0
-	for i := range density {
-		found = found[:0]
-		for _, j := range adjacent[starts[i]:starts[i+1]] {
-			if counts[j] == 0 {
-				found = append(found, j)
-			}
-			counts[j]++
-		}
-		for _, level := range found {
-			j := int(level)
-			p, distance := scale*float64(counts[j]), max(i-j, j-i)
-			counts[j] = 0
-			products += float64(float64(i) * float64(j) * p)
-			crossed += information(p, density[i]*density[j])
-			sums[i+j+2] += p
-			differences[distance] += p
-			f[AngularSecondMoment] += float64(p * p)
-			f[InverseDifferenceMoment] += p / (float64(float64(distance)*float64(distance)) + 1)
-			f[TextureEntropy] += information(p, p)
-		}
+	for y, v := range t.density {
+		mean += float64(float64(y) * v)
+		squares += float64(float64(y*y) * v)
 	}
-	variance := squares - float64(mean*mean)
-	f[Correlation] = (products - float64(mean*mean)) / float64(math.Sqrt(variance)*math.Sqrt(variance))
-	single := 0.0
-	for i, p := range density {
-		d := float64(i) - mean + 1
-		f[SumOfSquaresVariance] += float64(d * d * p)
-		single += information(p, p)
+	root := math.Sqrt(squares - float64(mean*mean))
+	f.Correlation[i] = (products - float64(mean*mean)) / float64(root*root)
+	for _, p := range t.pairs {
+		d := float64(p.y) - mean + 1
+		f.SumOfSquares[i] += float64(d * d * t.probability(p))
 	}
-	for i, p := range sums[:2*levels] { // As in the C program, the last sum has no effect.
-		f[SumAverage] += float64(float64(i) * p)
-		f[SumEntropy] += information(p, p)
+	sums = sums[:2*levels] // As in ImageMagick, the pair of the two highest intensities has no effect.
+	for x, v := range sums {
+		f.SumAverage[i] += float64(float64(x) * v)
 	}
-	for i, p := range sums[:2*levels] {
-		d := float64(i) - f[SumEntropy] // The C program uses the entropy, and not the average.
-		f[SumVariance] += float64(d * d * p)
+	f.SumEntropy[i] = entropy(sums)
+	for x, v := range sums {
+		d := float64(x) - f.SumEntropy[i]
+		f.SumVariance[i] += float64(d * d * v)
 	}
-	total, power := 0.0, 0.0
-	for i, p := range differences {
-		total += p
-		power += float64(p * p)
-		f[TextureContrast] += float64(float64(i) * float64(i) * p)
-		f[DifferenceEntropy] += information(p, p)
+	total, square := 0.0, 0.0
+	for z, v := range differences {
+		total += v
+		square += float64(v * v)
+		f.Contrast[i] += float64(float64(z*z) * v)
 	}
-	area := float64(levels) * float64(levels)
-	f[DifferenceVariance] = (float64(area*power) - float64(total*total)) / float64(area*area)
-	f[CorrelationMeasure1] = (f[TextureEntropy] - crossed) / single
-	f[CorrelationMeasure2] = math.Sqrt(math.Abs(1 - math.Exp(-2*(independent(density)-f[TextureEntropy]))))
-	f[MaximumCorrelation] = math.NaN()
-	return f
+	f.DifferenceEntropy[i] = entropy(differences)
+	f.DifferenceVariance[i] = (float64(n*n*square) - float64(total*total)) / (n * n * n * n)
+	single := entropy(t.density)
+	f.MeasureOfCorrelation1[i] = (f.Entropy[i] - cross) / single
+	f.MeasureOfCorrelation2[i] = math.Sqrt(math.Abs(1 - math.Exp(-2*(t.independent()-f.Entropy[i]))))
+	f.MaximumCorrelation[i] = math.NaN()
 }
 
-// independent returns the entropy of the pairs if the two levels of a pair do not depend on each other.
+// independent returns the entropy of the pairs if the neighbors did not depend on each other.
 //
-// Many levels have the same density, because a density is a small integer with a factor. The function examines each pair of different
-// densities only one time.
-//
-// Parameters:
-//   - density: the part of the pairs that have each level.
-func independent(density []float64) float64 {
-	type group struct{ density, count float64 }
+// Many intensities have the same probability, because it is a small number of pixels. Thus the function calculates each pair of
+// different probabilities only one time. An image with 16 bits can have 65,536 intensities, but only some hundred probabilities.
+func (t *texture) independent() float64 {
+	type group struct{ probability, count float64 }
 	var groups []group
-	for _, p := range slices.Sorted(slices.Values(density)) {
-		if n := len(groups); n == 0 || groups[n-1].density != p {
-			groups = append(groups, group{density: p})
+	for i, p := range slices.Sorted(slices.Values(t.density)) {
+		if i == 0 || p != groups[len(groups)-1].probability {
+			groups = append(groups, group{probability: p})
 		}
 		groups[len(groups)-1].count++
 	}
-	entropy := 0.0
-	for i, a := range groups {
-		for _, b := range groups[:i] {
-			p := float64(a.density * b.density)
-			entropy += float64(2 * a.count * b.count * information(p, p))
+	sum := 0.0
+	for _, y := range groups {
+		for _, x := range groups {
+			v := x.probability * y.probability
+			sum -= float64(x.count * y.count * surprise(v, v))
 		}
-		p := float64(a.density * a.density)
-		entropy += float64(a.count * a.count * information(p, p))
 	}
-	return entropy
+	return sum
 }
-
-// information returns a term of an entropy in bits.
-//
-// Parameters:
-//   - weight: the probability of the term.
-//   - p: the probability for the logarithm. If it is almost 0, the function uses a larger one.
-func information(weight, p float64) float64 { return -float64(weight * math.Log2(max(p, 1e-11))) }

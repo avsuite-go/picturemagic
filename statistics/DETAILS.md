@@ -79,30 +79,33 @@ The times of `Filter` for a color image of 1920×1080 pixels. The C program uses
 in a pixel, and not the channels with the same name. For example, it adds the alpha channel of a gray image to the green
 channel of a color image.
 
-## Moments and textures
+## Shape, texture and outline
 
-`statistics.MomentsOf` calculates the moments of a channel. `Center`, `Ellipse` and `Hu` get their numbers from the moments.
+`statistics.Ellipses` describes the light in a channel with an ellipse and with numbers that do not change if the image turns. `MomentsOf`
+gives the values for the perceptual hash.
 
-`statistics.FeaturesOf` calculates the texture features of Haralick for four directions. ImageMagick uses a matrix with one value for
-each pair of levels, and then examines all values. The size of this matrix is the square of the number of levels. An image with 65,536
-levels needs terabytes. The port sorts the pairs of pixels into groups with the same first level, and counts the pairs in each group.
-Thus the memory increases only with the number of pixels. The tests used a color image of 1000×1000 pixels with random samples and 4
-processors:
+`statistics.FeaturesOf` counts how frequently two intensities are neighbors. ImageMagick uses a table with one row and one column for
+each intensity. For an image with 16 bits, this table can be larger than the memory. The port makes a sorted list of the pairs that are
+there. The list is never longer than two times the number of the pixels.
 
-| Samples | ImageMagick, full program | Port, full program | `FeaturesOf` |
+`statistics.Hull` gives the smallest shape without dents around an object. It uses only the first and the last pixel of each row.
+`statistics.SmallestBox` tries a rectangle on each side of this shape.
+
+The times are for the full program with the option `-verbose info:` or the format JSON. The images are color images from `plasma:fractal`.
+
+| Work | Image | Port | C program |
 |---|---|---|---|
-| 8 bits | 2.8 s | 0.15 s | 50 ms |
-| 16 bits | needs 3.8 TB (calculated) | not measured | 290 ms |
+| Moments and hash | 1000×1000, 16 bits | 178 ms | 457 ms |
+| Outline | 1000×1000, 16 bits | 68 ms | 223 ms |
+| Features | 1000×1000, 8 bits | 207 ms | 1577 ms |
+| Features | 100×100, 16 bits | 28 ms | not sufficient memory |
+| Features | 1000×1000, 16 bits | 1.6 s | not sufficient memory |
 
-The second correlation measure needs all pairs of levels, because it uses the densities of the two levels. Many levels have the same
-density. Thus the function examines each pair of different densities only one time.
+ImageMagick has some rules that are not usual, and the port does the same:
 
-Some behavior of ImageMagick is not usual, and `FeaturesOf` does the same:
-
-- Pairs with a pixel outside of the image are in the counts, but not in the divisor. Thus the sum of all parts can be more than 1.
-- The sum variance uses the sum entropy, and not the sum average.
-- The last sum of two levels has no effect on the sum average, the sum variance and the sum entropy.
-- The maximum correlation coefficient is always "nan". ImageMagick can write "-nan".
+- The maximum correlation coefficient never has a value.
+- The probabilities use the number of the pairs that are fully in the image, but the pairs at the edge are also in the sums. Thus the sum
+  of the probabilities is larger than 1.
 
 There is one difference. If the color outside of the image needs more channels, ImageMagick adds these channels to the image while it
 calculates the features. The port does not change the image.
