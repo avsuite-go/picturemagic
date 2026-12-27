@@ -36,7 +36,6 @@ type Moments [4][4]float64
 //   - m: the image.
 //   - channel: the position of the channel in a pixel.
 func MomentsOf(m *raster.Image, channel int) Moments {
-	const unit = 1.0 / raster.Max
 	step := len(m.Channels())
 	light, column, row := 0.0, 0.0, 0.0
 	for y := range m.Height() {

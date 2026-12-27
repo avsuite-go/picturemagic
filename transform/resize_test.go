@@ -98,6 +98,7 @@ func TestResize(t *testing.T) {
 		comparisons = append(comparisons,
 			resizing(size, filtered(FilterOptions{}), "-resize"),
 			resizing(size, filtered(FilterOptions{Filter: FilterPoint}), "-filter", "Point", "-resize"),
+			resizing(size, filtered(FilterOptions{Channels: raster.Select(raster.Green, raster.Alpha)}), "-channel", "GA", "-resize"),
 			resizing(size, Scale, "-scale"),
 			resizing(size, func(m *raster.Image, width, height int) (*raster.Image, error) {
 				return Sample(m, width, height, 0.5, 0.5)

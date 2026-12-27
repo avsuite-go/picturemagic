@@ -1,0 +1,13 @@
+kind,name,state,tolerance,note
+command,+deskew,done,,
+command,+integral,done,,
+command,-adaptive-blur,done,,
+command,-adaptive-sharpen,done,,
+command,-connected-components,done,,
+command,-deskew,done,,
+command,-integral,done,,
+command,-magnify,done,,
+command,-morph,done,,
+command,-poly,done,,
+command,-shuffle,done,,
+command,-sparse-color,done,,

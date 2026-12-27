@@ -17,6 +17,9 @@
 | `LocalContrast` | `-local-contrast` | The difference between a pixel and the area around it becomes larger. |
 | `Despeckle` | `-despeckle` | Spots become darker or brighter in small steps, along four lines. |
 | `WaveletDenoise` | `-wavelet-denoise` | The small details become weaker. |
+| `AdaptiveBlur`, `AdaptiveSharpen` | `-adaptive-blur`, `-adaptive-sharpen` | The brightness of the edges gives the size of the area. |
+| `Magnify` | `-magnify` | Each pixel becomes 4 or 9 pixels. The shapes of the lines stay the same. |
+| `Morph` | `-morph` | The size and the colors change in steps from one image to the next. |
 
 ## Structure
 
@@ -57,6 +60,8 @@ These are the times for an image with 1920 × 1080 pixels on 4 processors.
 | `Shadow` | 170 |
 | `LocalContrast` with radius 10 | 210 |
 | `Charcoal` | 240 |
+| `Magnify` of 960 × 540 pixels | 16 to 76 |
+| `AdaptiveBlur` with sigma 1 | 280 |
 | `BilateralBlur` with 7 × 7 pixels | 270 |
 | `Enhance` | 330 |
 | `Despeckle`, `Paint` with radius 10 | 440 |

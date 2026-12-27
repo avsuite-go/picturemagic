@@ -134,12 +134,12 @@ func direct(m *raster.Image, alpha, color bool) (*raster.Image, error) {
 	return m.Arrange(raster.SRGB)
 }
 
-// transparentPixel returns an image with one transparent pixel. It is the result for an area without pixels.
+// TransparentPixel returns an image with one transparent pixel. It is the result for an area without pixels.
 //
 // Parameters:
 //   - m: the image that gives the channels and the metadata.
 //   - width, height: the size of the page.
-func transparentPixel(m *raster.Image, width, height int) (*raster.Image, error) {
+func TransparentPixel(m *raster.Image, width, height int) (*raster.Image, error) {
 	color := m.Background
 	color.Alpha = 0
 	result, err := newFilled(m, 1, 1, color)

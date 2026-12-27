@@ -50,25 +50,13 @@ type member struct {
 //
 // The second result is the position of the image that gives the channels and the metadata.
 func Combine(layers []Layer, operator colors.Operator, seed *uint64) (*raster.Image, int, error) {
-	base, width, height := 0, 0, 0
-	members := make([]member, len(layers))
-	for i, l := range layers {
-		view, err := transform.NewView(l.Image, l.Virtual)
-		if err != nil {
-			return nil, 0, err
-		}
-		members[i].View = view
-		width, height = max(width, l.Width()), max(height, l.Height())
-		if len(view.Image().Channels()) > len(members[base].Image().Channels()) {
-			base = i
-		}
-	}
-	result, err := transform.NewScaled(members[base].Image(), width, height)
+	c, err := newCanvas(layers)
 	if err != nil {
 		return nil, 0, err
 	}
-	result.Type = raster.TypeUnknown
+	result, base, members := c.result, c.base, make([]member, len(layers))
 	for i := range members {
+		members[i].View = c.views[i]
 		m := members[i].Image()
 		members[i].step = len(m.Channels())
 		for j, c := range result.Channels() {
@@ -92,9 +80,9 @@ func Combine(layers []Layer, operator colors.Operator, seed *uint64) (*raster.Im
 		}
 	}
 	if operator.IsNoise() && seed != nil { // One generator makes all numbers. Thus the result is the same for each number of processors.
-		work(0, height)
+		work(0, result.Height())
 	} else {
-		parallel.Rows(height, work)
+		parallel.Rows(result.Height(), work)
 	}
 	return result, base, nil
 }

@@ -67,13 +67,18 @@ func evaluateSequence(c *command.Call, images []*command.Picture) ([]*command.Pi
 	if err != nil {
 		return nil, err
 	}
-	var layers []statistics.Layer
-	for _, p := range images {
-		layers = append(layers, statistics.Layer{Image: p.Image, FilterOptions: filterOptions(c, p)})
-	}
-	m, base, err := statistics.Combine(layers, operator, c.Seed(images[0]))
+	m, base, err := statistics.Combine(filterLayers(c, images), operator, c.Seed(images[0]))
 	if err != nil {
 		return nil, err
 	}
 	return []*command.Picture{images[base].With(m)}, nil
+}
+
+// filterLayers returns the images and their settings for the package statistics.
+func filterLayers(c *command.Call, images []*command.Picture) []statistics.Layer {
+	layers := make([]statistics.Layer, len(images))
+	for i, p := range images {
+		layers[i] = statistics.Layer{Image: p.Image, FilterOptions: filterOptions(c, p)}
+	}
+	return layers
 }

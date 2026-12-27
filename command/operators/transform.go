@@ -140,6 +140,7 @@ func interpolation(c *command.Call, p *command.Picture) transform.Interpolation 
 // filter returns the filter with its settings. The user can set them with "-define", for example "-define filter:blur=0.8".
 func filter(c *command.Call, p *command.Picture) transform.FilterOptions {
 	o := transform.FilterOptions{
+		Channels:      p.Selection,
 		Filter:        named(c, p, "filter", "filter", transform.ParseFilter),
 		Weight:        named(c, p, "filter:filter", "filter", transform.ParseFilter),
 		Window:        named(c, p, "filter:window", "filter", transform.ParseFilter),
@@ -383,6 +384,11 @@ var trimEdges = map[string]transform.Edges{
 
 // trim removes the edges with the color of the corners.
 func trim(c *command.Call, p *command.Picture) (*raster.Image, error) {
+	return transform.Trim(p.Image, trimOptions(c, p))
+}
+
+// trimOptions returns the settings to find the edges of an image.
+func trimOptions(c *command.Call, p *command.Picture) transform.TrimOptions {
 	o := transform.TrimOptions{Fuzz: fuzz(c, p), Gravity: gravity(c, p)}
 	if text, found := c.Setting(p, "trim:minSize"); found {
 		var r geometry.Rect
@@ -405,7 +411,7 @@ func trim(c *command.Call, p *command.Picture) (*raster.Image, error) {
 			}
 		}
 	}
-	return transform.Trim(p.Image, o)
+	return o
 }
 
 // colorOf returns a setting as a color in the space [raster.SRGB], or nil if the setting is not a color.
