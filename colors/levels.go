@@ -18,14 +18,19 @@ package colors
 import (
 	"fmt"
 
+	"github.com/avsuite-go/picturemagic/internal/number"
 	"github.com/avsuite-go/picturemagic/internal/parallel"
 	"github.com/avsuite-go/picturemagic/raster"
 )
 
 // Normalize increases the contrast. The darkest 2% of the pixels become black, and the brightest 1% become white.
-func Normalize(m *raster.Image) (*raster.Image, error) {
+//
+// Parameters:
+//   - m: the image. It does not change.
+//   - channels: the channels that change. If the selection is not the usual one, each channel has its own limits.
+func Normalize(m *raster.Image, channels raster.Selection) (*raster.Image, error) {
 	pixels := func(part float64) float64 { return part * float64(m.Width()) * float64(m.Height()) }
-	return Stretch(m, pixels(0.02), pixels(0.99))
+	return Stretch(m, pixels(0.02), pixels(0.99), channels)
 }
 
 // Stretch increases the contrast until some pixels are black and some are white. The function rounds the samples to integers with
@@ -35,7 +40,8 @@ func Normalize(m *raster.Image) (*raster.Image, error) {
 //   - m: the image. It does not change.
 //   - black: the number of pixels that become black.
 //   - white: the number of pixels that do not become white.
-func Stretch(m *raster.Image, black, white float64) (*raster.Image, error) {
+//   - channels: the channels that change. If the selection is not the usual one, each channel has its own limits.
+func Stretch(m *raster.Image, black, white float64, channels raster.Selection) (*raster.Image, error) {
 	space := m.Space
 	kind := m.GrayType()
 	if kind.IsGray() {
@@ -51,31 +57,20 @@ func Stretch(m *raster.Image, black, white float64) (*raster.Image, error) {
 	if err != nil {
 		return nil, err
 	}
-	if result.Type = m.Type; kind.IsGray() {
-		result.Type = raster.Grayscale
-	}
 
-	var histogram [raster.Max + 1]float64
-	light := intensity(result)
-	n := len(result.Channels())
-	for p := result.Pix; len(p) > 0; p = p[n:] {
-		histogram[int(step(store(light(p))))]++
-	}
-	first, last := 0, raster.Max
-	for sum := 0.0; first <= raster.Max; first++ {
-		if sum += histogram[first]; sum > black {
-			break
+	above := float64(result.Width())*float64(result.Height()) - white
+	lows, highs := make([]float32, len(result.Channels())), make([]float32, len(result.Channels()))
+	remap(result, channels, channels.All(), func(offsets []int, counts *[raster.Max + 1]float64) []float64 {
+		low := float64(edge(counts, func(sum float64) bool { return sum > black }, false))
+		high := float64(edge(counts, func(sum float64) bool { return sum > above }, true))
+		for _, i := range offsets {
+			lows[i], highs[i] = float32(low), float32(high)
 		}
-	}
-	for sum := 0.0; last > 0; last-- {
-		if sum += histogram[last]; sum > float64(result.Width())*float64(result.Height())-white {
-			break
+		if low == high {
+			return nil
 		}
-	}
-	if first != last {
-		low, high := float64(first), float64(last)
-		factor := raster.Max * reciprocal(high-low)
-		stretch := levels(func(v float64) float64 {
+		factor := raster.Max * number.Reciprocal(high-low)
+		return levels(func(v float64) float64 {
 			switch {
 			case v < low:
 				return 0
@@ -85,17 +80,76 @@ func Stretch(m *raster.Image, black, white float64) (*raster.Image, error) {
 				return clamp(factor * (v - low))
 			}
 		})()
-		result.Map(func(v float32) float32 { return float32(stretch[int(step(float64(v)))]) })
+	})
+	if result.Type = m.Type; kind.IsGray() {
+		result.Type = raster.Grayscale
 	}
-	percent := func(v int) float64 {
-		if n > 1 {
-			v := float64(v)
-			return 100 * scale * (float64(0.212656*v) + float64(0.715158*v) + float64(0.072186*v))
-		}
-		return 100 * scale * float64(v)
-	}
-	result.Properties.Set("histogram:contrast-stretch", fmt.Sprintf("%.6gx%.6g%%", percent(first), percent(last)))
+	light := intensity(result)
+	result.Properties.Set("histogram:contrast-stretch", fmt.Sprintf("%.6gx%.6g%%", 100*scale*light(lows), 100*scale*light(highs)))
 	return result, nil
+}
+
+// edge returns the first brightness for which a sum of the counts is sufficient.
+//
+// Parameters:
+//   - counts: the number of pixels for each brightness.
+//   - enough: tells if a sum is sufficient.
+//   - down: start with the brightest pixels. The result is then not less than 0. If not, the result can be more than [raster.Max].
+func edge(counts *[raster.Max + 1]float64, enough func(sum float64) bool, down bool) int {
+	sum := 0.0
+	if down {
+		for i := raster.Max; i > 0; i-- {
+			if sum += counts[i]; enough(sum) {
+				return i
+			}
+		}
+		return 0
+	}
+	for i, count := range counts {
+		if sum += count; enough(sum) {
+			return i
+		}
+	}
+	return raster.Max + 1
+}
+
+// remap changes the samples with tables that it calculates from the number of pixels for each brightness.
+//
+// Parameters:
+//   - m: the image. The function changes it.
+//   - channels: the channels that change.
+//   - together: use one table for all channels, from the brightness of the pixels. If not, each channel gets its own table.
+//   - table: the function that makes a table. Its parameters are the positions of the channels in a pixel, and the numbers of pixels.
+//     It can return nil for no change.
+func remap(m *raster.Image, channels raster.Selection, together bool, table func(offsets []int, counts *[raster.Max + 1]float64) []float64) {
+	apply := func(s raster.Selection, light func(p []float32) float64) {
+		if t := table(m.Offsets(s), histogram(m, light)); t != nil {
+			change(m, s, func(v float64) float64 { return t[int(step(v))] })
+		}
+	}
+	if together {
+		apply(channels, intensity(m))
+		return
+	}
+	for i, c := range m.Channels() {
+		if channels.Has(c) {
+			apply(raster.Select(c), func(p []float32) float64 { return float64(p[i]) })
+		}
+	}
+}
+
+// histogram counts the pixels for each brightness from 0 to [raster.Max].
+//
+// Parameters:
+//   - m: the image.
+//   - light: the function that returns the brightness of a pixel.
+func histogram(m *raster.Image, light func(p []float32) float64) *[raster.Max + 1]float64 {
+	var counts [raster.Max + 1]float64
+	n := len(m.Channels())
+	for p := m.Pix; len(p) > 0; p = p[n:] {
+		counts[int(step(store(light(p))))]++
+	}
+	return &counts
 }
 
 // intensity returns a function that calculates the brightness of the first pixel in a row.
@@ -119,30 +173,18 @@ func intensity(m *raster.Image) func(row []float32) float64 {
 // Parameters:
 //   - m: the image. It does not change.
 //   - limit: a pixel with a larger brightness becomes white.
-func Threshold(m *raster.Image, limit float64) (*raster.Image, error) {
+//   - channels: the channels that change. If the selection is not the usual one, the function compares each sample with the limit.
+func Threshold(m *raster.Image, limit float64, channels raster.Selection) (*raster.Image, error) {
 	space := m.Space
 	if !space.IsGray() {
 		space = raster.SRGB
 	}
-	m, err := Convert(m, space, Options{})
-	if err != nil {
-		return nil, err
-	}
-	light, n := intensity(m), len(m.Channels())
-	parallel.Rows(m.Height(), func(y, end int) {
-		for ; y < end; y++ {
-			for row := m.Row(y); len(row) > 0; row = row[n:] {
-				v := float32(raster.Max)
-				if light(row) <= limit {
-					v = 0
-				}
-				for i := range row[:n] {
-					row[i] = v
-				}
-			}
+	return threshold(m, space, channels, func(_ raster.Channel, light, _ float64) float64 {
+		if light <= limit {
+			return 0
 		}
+		return raster.Max
 	})
-	return m, nil
 }
 
 // SetDepth rounds the samples to the values that integers with a number of bits can have.
@@ -173,7 +215,7 @@ func SetDepth(m *raster.Image, depth int, dither Dither) (*raster.Image, error) 
 	if dither == FloydSteinberg {
 		spreadDepth(result, round)
 	} else {
-		result.Map(round)
+		result.Map(0, round)
 	}
 	return result, nil
 }
@@ -270,11 +312,11 @@ func SetType(m *raster.Image, to raster.Type, dither Dither) (*raster.Image, err
 //   - m: the image. It does not change.
 //   - dither: the method for the palette.
 func blackWhite(m *raster.Image, dither Dither) (*raster.Image, error) {
-	m, err := Normalize(m)
+	m, err := Normalize(m, 0)
 	if err != nil {
 		return nil, err
 	}
-	if m, err = Threshold(m, raster.Max/2.0); err != nil {
+	if m, err = Threshold(m, raster.Max/2.0, 0); err != nil {
 		return nil, err
 	}
 	gray := raster.GRAY

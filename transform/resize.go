@@ -16,6 +16,7 @@
 package transform
 
 import (
+	"github.com/avsuite-go/picturemagic/internal/number"
 	"github.com/avsuite-go/picturemagic/internal/parallel"
 	"github.com/avsuite-go/picturemagic/raster"
 )
@@ -35,7 +36,7 @@ func Resize(m *raster.Image, width, height int, options FilterOptions) (*raster.
 	if width <= 0 || height <= 0 {
 		return nil, raster.ErrSize
 	}
-	factorX, factorY := float64(width)*reciprocal(float64(m.Width())), float64(height)*reciprocal(float64(m.Height()))
+	factorX, factorY := float64(width)*number.Reciprocal(float64(m.Width())), float64(height)*number.Reciprocal(float64(m.Height()))
 	if options.Filter == FilterUnknown {
 		options.Filter = FilterLanczos
 		if m.Palette != nil || m.Has(raster.Alpha) || factorX*factorY > 1 {
@@ -119,7 +120,7 @@ func newMixes(k *kernel, from, to int, factor float64) (mixes []mix, repeats boo
 	if support < 0.5 {
 		support, scale = 0.5, 1
 	}
-	scale = reciprocal(scale)
+	scale = number.Reciprocal(scale)
 	mixes = make([]mix, to)
 	parallel.Rows(to, func(first, last int) {
 		var taps []tap // One block of memory for many positions.
@@ -138,7 +139,7 @@ func newMixes(k *kernel, from, to int, factor float64) (mixes []mix, repeats boo
 			}
 			own := taps[begin:len(taps):len(taps)]
 			if density != 0 && density != 1 {
-				density = reciprocal(density)
+				density = number.Reciprocal(density)
 				for j := range own {
 					own[j].weight *= density
 				}
@@ -260,7 +261,7 @@ func mixColorAlpha(target, source []float32, mixes []mix) {
 			a += float64(t.weight * float64(p[3]))
 			gamma += weight
 		}
-		gamma = reciprocal(gamma)
+		gamma = number.Reciprocal(gamma)
 		q := target[x*4 : x*4+4 : x*4+4]
 		q[0], q[1], q[2], q[3] = sample(gamma*r), sample(gamma*g), sample(gamma*b), sample(a)
 	}
@@ -299,7 +300,7 @@ func addPixel(sums []float64, p []float32, weight float64, colors, alpha int) fl
 func store(q []float32, sums []float64, gamma float64, colors, alpha int) {
 	scale := 1.0
 	if alpha >= 0 {
-		scale = reciprocal(gamma)
+		scale = number.Reciprocal(gamma)
 		q[alpha] = sample(sums[alpha])
 	}
 	for i, v := range sums[:colors] {

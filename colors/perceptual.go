@@ -18,6 +18,7 @@ package colors
 import (
 	"math"
 
+	"github.com/avsuite-go/picturemagic/internal/number"
 	"github.com/avsuite-go/picturemagic/raster"
 )
 
@@ -156,7 +157,7 @@ func (w *whitePoint) toLuv(p pixel) pixel {
 	if p.y/w.y > cieEpsilon {
 		l = float64(116*math.Pow(p.y/w.y, 1.0/3)) - 16
 	}
-	alpha := reciprocal(p.x + float64(15*p.y) + float64(3*p.z))
+	alpha := number.Reciprocal(p.x + float64(15*p.y) + float64(3*p.z))
 	whiteU, whiteV := w.chromaticity()
 	u, v := 13*l*(float64(4*alpha*p.x)-whiteU), 13*l*(float64(9*alpha*p.y)-whiteV)
 	return pixel{x: l / 100, y: (u + 134) / 354, z: (v + 140) / 262}
@@ -178,9 +179,9 @@ func (w *whitePoint) luvColor(l, u, v float64) pixel {
 		y = math.Pow((l+16)/116, 3)
 	}
 	whiteU, whiteV := w.chromaticity()
-	first := (float64(52*l*reciprocal(u+float64(13*l*whiteU))) - 1) / 3
-	second := float64(39*l*reciprocal(v+float64(13*l*whiteV))) - 5
-	x := reciprocal(first+1.0/3) * (float64(y*second) + float64(5*y))
+	first := (float64(52*l*number.Reciprocal(u+float64(13*l*whiteU))) - 1) / 3
+	second := float64(39*l*number.Reciprocal(v+float64(13*l*whiteV))) - 5
+	x := number.Reciprocal(first+1.0/3) * (float64(y*second) + float64(5*y))
 	return pixel{x: x, y: y, z: float64(x*first) - float64(5*y)}
 }
 
@@ -196,13 +197,13 @@ func (w *whitePoint) fromLCHuv(p pixel) pixel { return w.luvColor(polar(p)) }
 
 // xyzToXyY changes XYZ to the position on the chromaticity diagram and the brightness.
 func xyzToXyY(p pixel) pixel {
-	gamma := reciprocal(p.x + p.y + p.z)
+	gamma := number.Reciprocal(p.x + p.y + p.z)
 	return pixel{x: gamma * p.x, y: gamma * p.y, z: p.y}
 }
 
 // xyYToXYZ changes the position on the chromaticity diagram and the brightness to XYZ.
 func xyYToXYZ(p pixel) pixel {
-	factor := reciprocal(p.y) * p.z
+	factor := number.Reciprocal(p.y) * p.z
 	return pixel{x: factor * p.x, y: p.z, z: factor * (1 - p.x - p.y)}
 }
 
@@ -306,7 +307,7 @@ func possible(v, other float64) float64 {
 //   - p: the color.
 //   - luminance: the brightness of white in candelas for each square meter.
 func xyzToJzazbz(p pixel, luminance float64) pixel {
-	factor := reciprocal(luminance)
+	factor := number.Reciprocal(luminance)
 	lms := jzToLMS.apply(pixel{x: p.z, y: p.z + float64(jzB*(p.x-p.z)), z: p.x + float64(jzG*(p.y-p.x))})
 	lms = lms.each(func(v float64) float64 {
 		g := math.Pow(v*factor, jzN)

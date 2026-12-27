@@ -204,22 +204,29 @@ func (m *Image) Row(y int) []float32 {
 	return m.Pix[y*n : (y+1)*n : (y+1)*n]
 }
 
-// Map changes all samples and the colors of the palette with a function. It does not change the channel [Index]. The function gets
-// calls from several goroutines at the same time.
-func (m *Image) Map(f func(float32) float32) {
-	n, index := len(m.channels), m.Offset(Index)
+// Map changes the samples and the colors of the palette with a function. The function gets calls from several goroutines at the same
+// time.
+//
+// Parameters:
+//   - channels: the channels that change.
+//   - f: the function for one sample.
+func (m *Image) Map(channels Selection, f func(float32) float32) {
+	n, offsets := len(m.channels), m.Offsets(channels)
 	parallel.Rows(m.height, func(y, end int) {
 		for ; y < end; y++ {
 			for row := m.Row(y); len(row) >= n; row = row[n:] {
-				for i, v := range row[:n] {
-					if i != index {
-						row[i] = f(v)
-					}
+				for _, i := range offsets {
+					row[i] = f(row[i])
 				}
 			}
 		}
 	})
-	for i, c := range m.Palette {
-		m.Palette[i] = Color{f(c.Red), f(c.Green), f(c.Blue), f(c.Black), f(c.Alpha)}
+	for i := range m.Palette {
+		c := &m.Palette[i]
+		for channel, v := range []*float32{Red: &c.Red, Green: &c.Green, Blue: &c.Blue, Black: &c.Black, Alpha: &c.Alpha} {
+			if channels.Has(Channel(channel)) {
+				*v = f(*v)
+			}
+		}
 	}
 }

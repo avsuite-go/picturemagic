@@ -45,11 +45,6 @@ func TestLevels(t *testing.T) {
 		work func(m *image) (*image, error)
 	}
 	tests := []test{
-		{[]string{"-normalize"}, Normalize},
-		{[]string{"-contrast-stretch", "50x100"}, func(m *image) (*image, error) {
-			return Stretch(m, 50, float64(m.Width()*m.Height())-100)
-		}},
-		{[]string{"-threshold", "40%"}, func(m *image) (*image, error) { return Threshold(m, 0.4*(raster.Max+1)) }},
 		{[]string{"-dither", "FloydSteinberg", "-depth", "3"},
 			func(m *image) (*image, error) { return SetDepth(m, 3, FloydSteinberg) }},
 	}

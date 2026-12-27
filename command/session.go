@@ -44,8 +44,9 @@ type Picture struct {
 	Scene  int    // The number of the image in the file.
 	Bytes  int64  // The size of the file.
 
-	BaseWidth, BaseHeight int    // The size of the image in the file.
-	Geometry              string // The position from the option -geometry, for the composition of images.
+	BaseWidth, BaseHeight int              // The size of the image in the file.
+	Selection             raster.Selection // The channels that operations change, from the option -channel.
+	Geometry              string           // The position from the option -geometry, for the composition of images.
 
 	// Attributes has the settings that belong to this image, such as "gravity" and "fuzz". Use [Picture.Setting] to read them.
 	Attributes raster.Properties

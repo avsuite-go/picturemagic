@@ -18,6 +18,7 @@ package transform
 import (
 	"math"
 
+	"github.com/avsuite-go/picturemagic/internal/number"
 	"github.com/avsuite-go/picturemagic/internal/parallel"
 	"github.com/avsuite-go/picturemagic/raster"
 )
@@ -183,7 +184,7 @@ func (i *interpolator) with(method Interpolation, x, y float64, q []float64) boo
 	default:
 		i.load(column, row, 2)
 		horizontal, vertical := [2]float64{1 - dx, dx}, [2]float64{1 - dy, dy}
-		one := reciprocal(float64(vertical[0]*(horizontal[0]+dx)) + float64(vertical[1]*(horizontal[0]+dx)))
+		one := number.Reciprocal(float64(vertical[0]*(horizontal[0]+dx)) + float64(vertical[1]*(horizontal[0]+dx)))
 		i.product(horizontal[:], vertical[:], one, one, q)
 	}
 	return true
@@ -216,7 +217,7 @@ func (i *interpolator) average(x, y, size int, q []float64) {
 		for j, p := range i.near[:count] {
 			v := float64(p[c])
 			if c != i.alpha && i.alpha >= 0 {
-				v = reciprocal(i.weights[j]) * float64(i.weights[j]*v)
+				v = number.Reciprocal(i.weights[j]) * float64(i.weights[j]*v)
 			}
 			sum += v
 		}
@@ -242,7 +243,7 @@ func (i *interpolator) product(horizontal, vertical []float64, color, alpha floa
 			i.line[j] = float64(p[i.alpha])
 		}
 		q[i.alpha] = alpha * weigh(horizontal, vertical, i.line[:n])
-		color = reciprocal(weigh(horizontal, vertical, i.weights[:n]))
+		color = number.Reciprocal(weigh(horizontal, vertical, i.weights[:n]))
 	}
 	for c := range i.colors {
 		for j, p := range i.near[:n] {
@@ -279,7 +280,7 @@ func (i *interpolator) cubic(x, y int, horizontal, vertical [4]float64, q []floa
 	i.load(x-1, y-1, 4)
 	color := 1.0
 	if !i.resizes && i.alpha < 0 {
-		color = reciprocal(weigh(horizontal[:], vertical[:], i.weights[:]))
+		color = number.Reciprocal(weigh(horizontal[:], vertical[:], i.weights[:]))
 	}
 	i.product(horizontal[:], vertical[:], color, 1, q)
 }
@@ -332,7 +333,7 @@ func (i *interpolator) blend(column, row int, x, y float64, q []float64) {
 	ones := [4]float64{1, 1, 1, 1}
 	count, total := square(ones[:]), square(i.weights[:4])
 	for c := range q {
-		scale := reciprocal(total)
+		scale := number.Reciprocal(total)
 		if c == i.alpha {
 			scale = 1 / count
 		}
@@ -372,9 +373,9 @@ func (i *interpolator) mesh(column, row int, x, y float64, q []float64) {
 	}
 	one := at(func(int) float64 { return 1 })
 	if i.resizes {
-		one = reciprocal(one)
+		one = number.Reciprocal(one)
 	}
-	scale := reciprocal(at(func(j int) float64 { return i.weights[j] }))
+	scale := number.Reciprocal(at(func(j int) float64 { return i.weights[j] }))
 	for c := range q {
 		switch {
 		case c == i.alpha:

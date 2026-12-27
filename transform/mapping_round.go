@@ -20,6 +20,7 @@ import (
 	"math"
 
 	"github.com/avsuite-go/picturemagic/geometry"
+	"github.com/avsuite-go/picturemagic/internal/number"
 )
 
 // This file has the mappings that use angles and distances.
@@ -110,7 +111,7 @@ func (m *arc) fit(f *frame) geometry.Rect {
 		b.add(corner(angle, max(m.radius, inner)))
 		angle += math.Pi / 2
 	}
-	m.perTurn, m.perRadius = 2*math.Pi*f.width/m.angle, f.height*reciprocal(m.depth)
+	m.perTurn, m.perRadius = 2*math.Pi*f.width/m.angle, f.height*number.Reciprocal(m.depth)
 	return b.area()
 }
 
@@ -246,7 +247,7 @@ func newDePolar(f *frame, args []float64) (mapping, error) {
 func (m *dePolar) fit(*frame) geometry.Rect {
 	depth := m.largest - m.smallest
 	area := geometry.Rect{Width: toInt(math.Ceil(depth * math.Abs(m.to-m.from) * 0.5)), Height: toInt(math.Ceil(depth))}
-	m.perColumn, m.perRow = (m.to-m.from)*reciprocal(float64(area.Width)), depth*reciprocal(float64(area.Height))
+	m.perColumn, m.perRow = (m.to-m.from)*number.Reciprocal(float64(area.Width)), depth*number.Reciprocal(float64(area.Height))
 	return area
 }
 
@@ -336,7 +337,7 @@ func (m *plane2Cylinder) at(p place, e *ellipse) (u, v, valid float64) {
 		return 0, 0, valid
 	}
 	x /= m.radius
-	scale, tan := reciprocal(math.Cos(x)), math.Tan(x)
+	scale, tan := number.Reciprocal(math.Cos(x)), math.Tan(x)
 	v = y * scale
 	e.scale(scale*scale, 0, v*tan/m.radius, scale)
 	return float64(m.radius*tan) + m.x, v + m.y, valid
@@ -394,7 +395,7 @@ func (m *barrel) at(p place, e *ellipse) (u, v, valid float64) {
 	if r <= epsilon {
 		u, v = m.horizontal[3], m.vertical[3]
 		if m.inverse {
-			u, v = reciprocal(u), reciprocal(v)
+			u, v = number.Reciprocal(u), number.Reciprocal(v)
 		}
 		e.scale(u, 0, 0, v)
 		return p.x, p.y, 1
@@ -404,7 +405,7 @@ func (m *barrel) at(p place, e *ellipse) (u, v, valid float64) {
 		value = float64((float64((float64(c[0]*r)+c[1])*r)+c[2])*r) + c[3]
 		change = (float64((float64(3*c[0]*r)+float64(2*c[1]))*r) + c[2]) / r
 		if m.inverse {
-			value = reciprocal(value)
+			value = number.Reciprocal(value)
 			change *= -value * value
 		}
 		return value, change

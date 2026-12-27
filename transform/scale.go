@@ -18,6 +18,7 @@ package transform
 import (
 	"strings"
 
+	"github.com/avsuite-go/picturemagic/internal/number"
 	"github.com/avsuite-go/picturemagic/internal/parallel"
 	"github.com/avsuite-go/picturemagic/raster"
 )
@@ -239,7 +240,7 @@ func Thumbnail(m *raster.Image, width, height int, options FilterOptions) (*rast
 	if width <= 0 || height <= 0 {
 		return nil, raster.ErrSize
 	}
-	small := min(int(float64(m.Width())*reciprocal(float64(width))), int(float64(m.Height())*reciprocal(float64(height))))
+	small := min(int(float64(m.Width())*number.Reciprocal(float64(width))), int(float64(m.Height())*number.Reciprocal(float64(height))))
 	var err error
 	if small > 4 {
 		if m, err = Sample(m, 4*width, 4*height, 0.5, 0.5); err != nil {
