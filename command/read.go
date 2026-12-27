@@ -85,6 +85,29 @@ func (s *Session) Read(name string) ([]*Picture, error) {
 	return images, nil
 }
 
+// ReadFull reads the images of a file argument as [Session.Read] does, but it does not cut an area out of them. The second result is the
+// geometry of this area from the name, or an empty text. The argument can be a pattern for several files.
+//
+// Parameters:
+//   - text: the file argument.
+func (s *Session) ReadFull(text string) (images []*Picture, area string, err error) {
+	if n := splitName(text); n.part != "" && !isScenes(n.part) {
+		text, area = strings.TrimSuffix(text, "["+n.part+"]"), n.part
+	}
+	names, err := s.expandFiles(text)
+	if err != nil {
+		return nil, "", err
+	}
+	for _, name := range names {
+		more, err := s.Read(name)
+		images = append(images, more...)
+		if err != nil {
+			return images, area, err
+		}
+	}
+	return images, area, nil
+}
+
 // readFile reads one file.
 //
 // Parameters:

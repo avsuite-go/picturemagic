@@ -52,7 +52,7 @@ func FindTool(name string) *Tool { return tools[strings.ToLower(name)] }
 
 // init registers the tools of this package, and the names of the tools that the port does not have yet.
 func init() {
-	for _, name := range []string{"animate", "conjure", "display", "import", "montage", "stream"} {
+	for _, name := range []string{"animate", "conjure", "display", "import", "montage"} {
 		if tools[name] == nil {
 			RegisterTool(name, &Tool{Run: func(*Session, []string) error { return fmt.Errorf("the tool %s: %w", name, format.ErrUnsupported) }})
 		}
