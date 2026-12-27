@@ -18,6 +18,7 @@ package transform
 import (
 	"github.com/avsuite-go/picturemagic/internal/number"
 	"github.com/avsuite-go/picturemagic/internal/parallel"
+	"github.com/avsuite-go/picturemagic/internal/rows"
 	"github.com/avsuite-go/picturemagic/raster"
 )
 
@@ -97,19 +98,7 @@ func Resample(m *raster.Image, x, y float64, options FilterOptions) (*raster.Ima
 	return result, err
 }
 
-// tap is one pixel of the input that has an effect on a pixel of the result.
-type tap struct {
-	pixel  int
-	weight float64
-}
-
-// mix has all taps for one column or one row of the result.
-type mix struct {
-	taps    []tap
-	nearest int // The pixel of the input at the same position.
-}
-
-// newMixes calculates the taps for each column or for each row of the result.
+// newSpans calculates the pixels of the input for each column or for each row of the result.
 //
 // Parameters:
 //   - k: the filter.
@@ -117,7 +106,7 @@ type mix struct {
 //   - factor: the new size divided by the old size.
 //
 // The last result tells if the filter only repeats or removes pixels. It is then possible to keep the palette.
-func newMixes(k *kernel, from, to int, factor float64) (mixes []mix, repeats bool) {
+func newSpans(k *kernel, from, to int, factor float64) (spans []rows.Span, repeats bool) {
 	k.setMagnification(factor)
 	scale := max(1/factor+epsilon, 1)
 	support := scale * k.reach()
@@ -126,9 +115,9 @@ func newMixes(k *kernel, from, to int, factor float64) (mixes []mix, repeats boo
 		support, scale = 0.5, 1
 	}
 	scale = number.Reciprocal(scale)
-	mixes = make([]mix, to)
+	spans = make([]rows.Span, to)
 	parallel.Rows(to, func(first, last int) {
-		var taps []tap // One block of memory for many positions.
+		var weights []float64 // One block of memory for many positions.
 		for i := first; i < last; i++ {
 			middle := (float64(i)+0.5)/factor + epsilon
 			start := int(max(middle-support+0.5, 0))
@@ -136,23 +125,23 @@ func newMixes(k *kernel, from, to int, factor float64) (mixes []mix, repeats boo
 			if start >= stop {
 				continue
 			}
-			begin, density := len(taps), 0.0
+			begin, density := len(weights), 0.0
 			for j := start; j < stop; j++ {
 				weight := k.at(scale * (float64(j) - middle + 0.5))
-				taps = append(taps, tap{j, weight})
+				weights = append(weights, weight)
 				density += weight
 			}
-			own := taps[begin:len(taps):len(taps)]
+			own := weights[begin:len(weights):len(weights)]
 			if density != 0 && density != 1 {
 				density = number.Reciprocal(density)
 				for j := range own {
-					own[j].weight *= density
+					own[j] *= density
 				}
 			}
-			mixes[i] = mix{own, int(min(max(middle, float64(start)), float64(stop)-1) + 0.5)}
+			spans[i] = rows.Span{First: start, Weights: own, Nearest: int(min(max(middle, float64(start)), float64(stop)-1) + 0.5)}
 		}
 	})
-	return mixes, repeats
+	return spans, repeats
 }
 
 // prepare makes the image for one step of [Resize].
@@ -160,7 +149,7 @@ func newMixes(k *kernel, from, to int, factor float64) (mixes []mix, repeats boo
 // Parameters:
 //   - m: the input.
 //   - width, height: the size of the result.
-//   - repeats: refer to [newMixes].
+//   - repeats: refer to [newSpans].
 //
 // It returns the input for the calculation and the image for the result. The channels of the two images are the same.
 func prepare(m *raster.Image, width, height int, repeats bool) (source, result *raster.Image, err error) {
@@ -214,95 +203,108 @@ func keepNearest(target []float32, m *raster.Image, nearest func(x int) []float3
 //   - k: the filter.
 //   - channels: the channels to calculate. Refer to [FilterOptions].
 func resizeRows(m *raster.Image, width int, factor float64, k *kernel, channels raster.Selection) (*raster.Image, error) {
-	mixes, repeats := newMixes(k, m.Width(), width, factor)
+	spans, repeats := newSpans(k, m.Width(), width, factor)
 	m, result, err := prepare(m, width, m.Height(), repeats)
 	if err != nil {
 		return nil, err
 	}
-	mixRow := rowMixer(m)
 	n, still := len(m.Channels()), copied(m, channels)
 	parallel.Rows(result.Height(), func(first, last int) {
+		sums := newSums(m, width)
 		for y := first; y < last; y++ {
 			source, target := m.Row(y), result.Row(y)
-			mixRow(target, source, mixes)
+			sums.across(source, spans)
+			sums.store(target)
 			for _, i := range still {
-				for x, w := range mixes {
-					target[x*n+i] = source[w.nearest*n+i]
+				for x, span := range spans {
+					target[x*n+i] = source[span.Nearest*n+i]
 				}
 			}
-			keepNearest(target, m, func(x int) []float32 { return source[mixes[x].nearest*n:] })
+			keepNearest(target, m, func(x int) []float32 { return source[spans[x].Nearest*n:] })
 		}
 	})
 	return result, nil
 }
 
-// rowMixer returns the function that calculates a row of the result from a row of the input.
+// sums has the sums of the samples for a row of the result. If the image has an alpha channel, the weight of a color also depends on
+// the alpha value.
+type sums struct {
+	n, colors, alpha int
+	samples          []float64 // The sums for each channel of each pixel.
+	shares           []float64 // The sum of the weights of the colors for each pixel.
+}
+
+// newSums makes the sums for a row.
 //
 // Parameters:
-//   - m: an image with the channels of the two rows.
-func rowMixer(m *raster.Image) func(target, source []float32, mixes []mix) {
-	n, alpha, colors := len(m.Channels()), m.Offset(raster.Alpha), len(m.Space.Channels())
+//   - m: an image with the channels of the row.
+//   - width: the number of pixels.
+func newSums(m *raster.Image, width int) *sums {
+	n := len(m.Channels())
+	samples := make([]float64, width*n+1) // The function [rows.Across] needs one more number.
+	return &sums{n: n, colors: len(m.Space.Channels()), alpha: m.Offset(raster.Alpha), samples: samples[:width*n], shares: make([]float64, width)}
+}
+
+// isColor tells if the channels are only red, green and blue, or three equivalent channels.
+func (s *sums) isColor() bool { return s.alpha < 0 && s.n == 3 }
+
+// isColorAlpha tells if the channels are only three colors and alpha.
+func (s *sums) isColorAlpha() bool { return s.alpha == 3 && s.n == 4 }
+
+// across calculates the sums from the pixels of one row.
+//
+// Parameters:
+//   - source: the row.
+//   - spans: the pixels for each sum.
+func (s *sums) across(source []float32, spans []rows.Span) {
 	switch {
-	case alpha == 3 && n == 4:
-		return mixColorAlpha
-	case alpha < 0 && n == 3:
-		return mixColor
+	case s.isColor():
+		rows.Across.Best(s.samples[:len(s.samples)+1], source, spans)
+		return
+	case s.isColorAlpha():
+		rows.AcrossColors.Best(s.samples, s.shares, source, spans)
+		return
 	}
-	return func(target, source []float32, mixes []mix) {
-		sums := make([]float64, n)
-		for x, w := range mixes {
-			clear(sums)
-			gamma := 0.0
-			for _, t := range w.taps {
-				p := source[t.pixel*n : t.pixel*n+n]
-				gamma += addPixel(sums, p, t.weight, colors, alpha)
+	clear(s.samples)
+	clear(s.shares)
+	for x, span := range spans {
+		own, pixels := s.samples[x*s.n:(x+1)*s.n], source[span.First*s.n:]
+		for i, weight := range span.Weights {
+			s.shares[x] += addPixel(own, pixels[i*s.n:(i+1)*s.n], weight, s.colors, s.alpha)
+		}
+	}
+}
+
+// down calculates the sums from the pixels at the same position in different rows.
+//
+// Parameters:
+//   - from: the rows.
+//   - weights: the weight of each row.
+func (s *sums) down(from [][]float32, weights []float64) {
+	clear(s.samples)
+	clear(s.shares)
+	switch {
+	case s.alpha < 0:
+		rows.MixSamples.Best(s.samples, from, weights)
+	case s.isColorAlpha():
+		rows.MixColors.Best(s.samples, s.shares, from, weights)
+	default:
+		for i, row := range from {
+			for x := range s.shares {
+				s.shares[x] += addPixel(s.samples[x*s.n:(x+1)*s.n], row[x*s.n:(x+1)*s.n], weights[i], s.colors, s.alpha)
 			}
-			store(target[x*n:x*n+n], sums, gamma, colors, alpha)
 		}
 	}
 }
 
-// mixColor is a fast version of the function from [rowMixer] for three color channels.
-//
-// Parameters:
-//   - target: the row of the result.
-//   - source: the row of the input.
-//   - mixes: the taps for each column.
-func mixColor(target, source []float32, mixes []mix) {
-	for x, w := range mixes {
-		var r, g, b float64
-		for _, t := range w.taps {
-			p := source[t.pixel*3 : t.pixel*3+3 : t.pixel*3+3]
-			r += float64(t.weight * float64(p[0]))
-			g += float64(t.weight * float64(p[1]))
-			b += float64(t.weight * float64(p[2]))
-		}
-		q := target[x*3 : x*3+3 : x*3+3]
-		q[0], q[1], q[2] = sample(r), sample(g), sample(b)
+// store writes the results to a row.
+func (s *sums) store(target []float32) {
+	if s.alpha < 0 {
+		rows.Store.Best(target, s.samples, 1)
+		return
 	}
-}
-
-// mixColorAlpha is a fast version of the function from [rowMixer] for three color channels and alpha.
-//
-// Parameters:
-//   - target: the row of the result.
-//   - source: the row of the input.
-//   - mixes: the taps for each column.
-func mixColorAlpha(target, source []float32, mixes []mix) {
-	for x, w := range mixes {
-		var r, g, b, a, gamma float64
-		for _, t := range w.taps {
-			p := source[t.pixel*4 : t.pixel*4+4 : t.pixel*4+4]
-			weight := t.weight * unit * float64(p[3])
-			r += float64(weight * float64(p[0]))
-			g += float64(weight * float64(p[1]))
-			b += float64(weight * float64(p[2]))
-			a += float64(t.weight * float64(p[3]))
-			gamma += weight
-		}
-		gamma = number.Reciprocal(gamma)
-		q := target[x*4 : x*4+4 : x*4+4]
-		q[0], q[1], q[2], q[3] = sample(gamma*r), sample(gamma*g), sample(gamma*b), sample(a)
+	for x, share := range s.shares {
+		store(target[x*s.n:(x+1)*s.n], s.samples[x*s.n:(x+1)*s.n], share, s.colors, s.alpha)
 	}
 }
 
@@ -319,7 +321,7 @@ func mixColorAlpha(target, source []float32, mixes []mix) {
 func addPixel(sums []float64, p []float32, weight float64, colors, alpha int) float64 {
 	blend, total := weight, 0.0
 	if alpha >= 0 {
-		blend = weight * unit * float64(p[alpha])
+		blend = float64(weight * unit * float64(p[alpha])) // The conversion prevents a fused operation.
 		total = blend
 		sums[alpha] += float64(weight * float64(p[alpha]))
 	}
@@ -355,92 +357,36 @@ func store(q []float32, sums []float64, gamma float64, colors, alpha int) {
 //   - k: the filter.
 //   - channels: the channels to calculate. Refer to [FilterOptions].
 func resizeColumns(m *raster.Image, height int, factor float64, k *kernel, channels raster.Selection) (*raster.Image, error) {
-	mixes, repeats := newMixes(k, m.Height(), height, factor)
+	spans, repeats := newSpans(k, m.Height(), height, factor)
 	m, result, err := prepare(m, m.Width(), height, repeats)
 	if err != nil {
 		return nil, err
 	}
 	n, still := len(m.Channels()), copied(m, channels)
 	parallel.Rows(height, func(first, last int) {
-		sums, gammas := make([]float64, m.Width()*n), make([]float64, m.Width())
+		sums := newSums(m, m.Width())
+		var from [][]float32
 		for y := first; y < last; y++ {
-			w := mixes[y]
-			if len(w.taps) == 0 {
+			span := spans[y]
+			if len(span.Weights) == 0 {
 				continue
 			}
-			clear(sums)
-			clear(gammas)
-			mixRows(sums, gammas, m, w.taps)
-			target := result.Row(y)
-			storeRow(target, sums, gammas, m)
+			from = from[:0]
+			for i := range span.Weights {
+				from = append(from, m.Row(span.First+i))
+			}
+			sums.down(from, span.Weights)
+			target, source := result.Row(y), m.Row(span.Nearest)
+			sums.store(target)
 			for _, first := range still {
-				source := m.Row(w.nearest)
 				for i := first; i < len(target); i += n {
 					target[i] = source[i]
 				}
 			}
-			source := m.Row(w.nearest)
 			keepNearest(target, m, func(x int) []float32 { return source[x*n:] })
 		}
 	})
 	return result, nil
-}
-
-// mixRows calculates a row from the rows of the input.
-//
-// Parameters:
-//   - sums: the sums of the channels for each pixel. The function adds to them.
-//   - gammas: the sum of the weights from [addPixel] for each pixel.
-//   - m: the input.
-//   - taps: the rows of the input and their weights.
-func mixRows(sums, gammas []float64, m *raster.Image, taps []tap) {
-	n, alpha, colors := len(m.Channels()), m.Offset(raster.Alpha), len(m.Space.Channels())
-	if alpha >= 0 {
-		for _, t := range taps {
-			row := m.Row(t.pixel)
-			for x := range gammas {
-				gammas[x] += addPixel(sums[x*n:x*n+n], row[x*n:x*n+n], t.weight, colors, alpha)
-			}
-		}
-		return
-	}
-	// Four rows at a time need fewer accesses to the memory. The order of the additions stays the same.
-	for ; len(taps) >= 4; taps = taps[4:] {
-		a, b, c, d := m.Row(taps[0].pixel), m.Row(taps[1].pixel), m.Row(taps[2].pixel), m.Row(taps[3].pixel)
-		wa, wb, wc, wd := taps[0].weight, taps[1].weight, taps[2].weight, taps[3].weight
-		a, b, c, d = a[:len(sums)], b[:len(sums)], c[:len(sums)], d[:len(sums)]
-		for i, sum := range sums {
-			sum += float64(wa * float64(a[i]))
-			sum += float64(wb * float64(b[i]))
-			sum += float64(wc * float64(c[i]))
-			sum += float64(wd * float64(d[i]))
-			sums[i] = sum
-		}
-	}
-	for _, t := range taps {
-		for i, v := range m.Row(t.pixel) {
-			sums[i] += float64(t.weight * float64(v))
-		}
-	}
-}
-
-// storeRow writes the sums of [mixRows] to a row.
-//
-// Parameters:
-//   - target: the row.
-//   - sums, gammas: refer to [mixRows].
-//   - m: an image with the channels of the row.
-func storeRow(target []float32, sums, gammas []float64, m *raster.Image) {
-	n, alpha, colors := len(m.Channels()), m.Offset(raster.Alpha), len(m.Space.Channels())
-	if alpha < 0 {
-		for i, v := range sums {
-			target[i] = sample(v)
-		}
-		return
-	}
-	for x, gamma := range gammas {
-		store(target[x*n:x*n+n], sums[x*n:x*n+n], gamma, colors, alpha)
-	}
 }
 
 // sample is the same as [raster.Sample].
