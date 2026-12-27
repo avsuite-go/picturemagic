@@ -82,7 +82,8 @@ jobs:
         run: |
           for archive in *-${{ matrix.platform }}.*; do
             case "$archive" in
-              *.zip) unzip -q "$archive" ;;
+              # The program tar of Windows can read ZIP files. Git Bash has a different tar, which cannot.
+              *.zip) /c/Windows/System32/tar.exe -xf "$archive" ;;
               *) tar -xzf "$archive" ;;
             esac
           done
