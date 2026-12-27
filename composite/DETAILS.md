@@ -25,6 +25,26 @@ Some methods first calculate a new source image:
 - `Blur`, `Displace` and `Distort` get its colors from the canvas. `warp` has a loop for them, and each method has a `reader`.
 - `SaliencyBlend` and `SeamlessBlend` repeat a mean of the neighbors until the colors do not change much. Refer to `relaxer`.
 
+## Alpha channel
+
+`SetAlpha` does the changes of the option `-alpha`. Some of them set `Metadata.AlphaMode`, which has an effect on later operations:
+
+| Mode | Set by | Effect |
+|---|---|---|
+| `AlphaBlend` | all other changes | Alpha is the opacity of the colors. |
+| `AlphaUpdate` | `Copy`, `Discrete` | `SetAlpha` operates as if there is no alpha channel in several changes. |
+| `AlphaCopy` | `Associate`, `Deactivate` | The same, and operations do not change the alpha values. |
+
+An operation must use `Image.Offsets` or `Image.Changes` to find the channels that it changes. They include the mode.
+
+These differences from the C program stay:
+
+- `Remove` deletes the alpha channel if the background color is opaque. The C program keeps the channel if the user wrote the color
+  with an alpha value, such as `#ff0000ff`.
+- `Remove` on a CMYK image can have a difference in the last bit, because the background in inks has 32 bits here and 64 bits there.
+- `-rotate` and `-distort` can give different samples for an image in the mode `AlphaCopy`.
+- Blur and the operations of the package `morphology` do not use the mode.
+
 ## Rules from ImageMagick
 
 - The samples of the source do not change to the color space of the canvas. A gray canvas gets the red samples of the source. A CMYK
@@ -59,6 +79,16 @@ of the C program are the mean of 8 operations, and include a small part of its s
 | Displace | - | - | 80 ms | 260 ms |
 | SeamlessBlend, 20 steps | - | - | 720 ms | 3550 ms |
 | SaliencyBlend, 20 steps | - | - | 1130 ms | 4890 ms |
+
+For `SetAlpha`, the time of the C program is the difference between a command line with the option and one without it.
+
+| Change | Go | C |
+|---|---|---|
+| Off | 13 ms | 16 ms |
+| Copy | 21 ms | 46 ms |
+| Extract | 28 ms | 65 ms |
+| Associate | 15 ms | 41 ms |
+| Remove | 28 ms | 41 ms |
 
 Most of the time is in the loop `mix` and in the calls of the calculations. A separate loop for each method is faster, but the code
 is then much longer.

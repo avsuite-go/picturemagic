@@ -55,7 +55,7 @@ func Merge(list []Layer, bounds Bounds, o composite.Options) (*raster.Image, err
 	if canvas, err = canvas.Direct(true, false); err != nil { // The result always has an alpha channel.
 		return nil, err
 	}
-	canvas.Page, canvas.Animation.Dispose = page, raster.DisposeUnknown
+	canvas.Page, canvas.Animation.Dispose, canvas.AlphaMode = page, raster.DisposeUnknown, raster.AlphaBlend
 	o.Area = composite.SourceArea
 	for _, layer := range list {
 		o.X, o.Y = layer.Page.X-page.X, layer.Page.Y-page.Y

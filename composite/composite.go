@@ -145,17 +145,30 @@ type layout struct {
 //   - o: the settings with the position and the channels.
 func newLayout(canvas, source *raster.Image, o *Options) *layout {
 	l := &layout{canvas: canvas, source: source, x: o.X, y: o.Y}
-	l.sourceIntensity = colors.Intensity(source.Intensity, canvas.Space)
-	l.canvasIntensity = colors.Intensity(canvas.Intensity, canvas.Space)
+	l.sourceIntensity = intensity(source, canvas.Space)
+	l.canvasIntensity = intensity(canvas, canvas.Space)
 	l.left, l.right = max(o.X, 0), min(o.X+source.Width(), canvas.Width())
 	places := offsets(source)
 	for _, c := range canvas.Channels() {
 		l.from = append(l.from, places[c])
-		l.selected = append(l.selected, o.Channels.Has(c))
+		l.selected = append(l.selected, canvas.Changes(o.Channels, c))
 	}
 	r, g, b := canvas.ColorOffsets()
 	l.colors = [4]int{r, g, b, canvas.Offset(raster.Black)}
 	return l
+}
+
+// intensity returns the function that calculates the brightness of a color. The brightness of a gray image without alpha is the sample
+// itself.
+//
+// Parameters:
+//   - m: the image that selects the calculation.
+//   - space: the color space of the samples.
+func intensity(m *raster.Image, space raster.Colorspace) func(red, green, blue float64) float64 {
+	if len(space.Channels()) == 1 && !m.Has(raster.Alpha) {
+		return func(red, _, _ float64) float64 { return red }
+	}
+	return colors.Intensity(m.Intensity, space)
 }
 
 // offsets returns the position of each channel in a pixel, or a negative number. Red, green and blue of a gray image have the same

@@ -270,6 +270,24 @@ func compositionLines() [][]string {
 	return lines
 }
 
+// alphas are the command lines for the option -alpha. Each one gets a color image, a gray image and an image with alpha.
+const alphas = `-alpha activate;-alpha associate;-alpha copy;-alpha deactivate;-alpha discrete;-alpha disassociate;-alpha extract;-alpha off;-alpha off-if-opaque;-alpha on;-alpha opaque;
+-alpha set;-alpha reset;-alpha shape;-alpha transparent;-alpha zork;-background red -alpha remove;-background none -alpha remove;-background #20406080 -alpha background;-background red -alpha shape;
+-alpha off -alpha on;-channel R -alpha extract;-intensity average -alpha copy;-colorspace gray -alpha copy;-alpha copy -negate;-alpha copy -flatten;-alpha discrete -evaluate multiply 0.5;
+-alpha deactivate -negate;-alpha deactivate -channel A -negate;-alpha deactivate -resize 5x3;-alpha deactivate -posterize 3;-alpha deactivate -alpha off;-alpha deactivate -alpha activate -negate;
+-alpha associate -gamma 2 -alpha disassociate;-alpha associate -level 10%;-alpha associate -normalize;-alpha associate -colorspace CMYK;-alpha associate -fill red -colorize 30;-alpha associate -flatten`
+
+// alphaLines returns the command lines for [alphas].
+func alphaLines() [][]string {
+	var lines [][]string
+	for text := range strings.SplitSeq(alphas, ";") {
+		for _, input := range []string{"noise.ppm", "gray.pgm", "pair.pam"} {
+			lines = append(lines, slices.Concat([]string{input}, strings.Fields(text), []string{"-write", "out%d.pam", "-format", "%A %r|", "info:"}))
+		}
+	}
+	return lines
+}
+
 // transformLines returns the command lines for [transforms]. The result has the samples and the information of each image.
 func transformLines() [][]string {
 	var lines [][]string
@@ -290,7 +308,7 @@ func TestReference(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	for _, args := range slices.Concat(lines, transformLines(), compositionLines(), neighborLines()) {
+	for _, args := range slices.Concat(lines, transformLines(), compositionLines(), alphaLines(), neighborLines()) {
 		var want, got result
 		output, err := program.Try(nil, args...)
 		if e, failed := err.(*exec.ExitError); failed {

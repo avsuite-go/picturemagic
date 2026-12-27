@@ -225,14 +225,16 @@ func TestOptions(t *testing.T) {
 func TestIntensity(t *testing.T) {
 	program := reftest.Find(t)
 	for _, method := range []Method{Bumpmap, CopyAlpha, Intensity, LightenIntensity, Modulate} {
-		for _, intensity := range []raster.Intensity{raster.Average, raster.MeanSquare, raster.Rec601Luminance, raster.RootMeanSquare} {
+		for _, intensity := range []raster.Intensity{raster.Rec709Luma, raster.Average, raster.MeanSquare, raster.Rec601Luminance, raster.RootMeanSquare} {
 			for alphas := range 4 {
-				canvas := picture(t, 21, 17, 1, raster.SRGB, alphas&1 != 0)
-				source := picture(t, 15, 11, 2, raster.SRGB, alphas&2 != 0)
-				canvas.Intensity, source.Intensity = intensity, intensity
-				t.Run(fmt.Sprint(method, intensity, alphas), func(t *testing.T) {
-					compare(t, program, canvas, source, method, Options{}, "-intensity", intensity.String())
-				})
+				for _, space := range []raster.Colorspace{raster.SRGB, raster.RGB, raster.GRAY, raster.LinearGRAY} {
+					canvas := picture(t, 21, 17, 1, space, alphas&1 != 0)
+					source := picture(t, 15, 11, 2, space, alphas&2 != 0)
+					canvas.Intensity, source.Intensity = intensity, intensity
+					t.Run(fmt.Sprint(method, intensity, space, alphas), func(t *testing.T) {
+						compare(t, program, canvas, source, method, Options{}, "-intensity", intensity.String())
+					})
+				}
 			}
 		}
 	}

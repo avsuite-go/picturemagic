@@ -532,7 +532,7 @@ command,-adaptive-blur,todo,,,
 command,-adaptive-resize,done,,,
 command,-adaptive-sharpen,todo,,,
 command,-adjoin,done,,,
-command,-alpha,todo,,,
+command,-alpha,done,,,
 command,-annotate,todo,,,
 command,-antialias,partial,,,Only the setting. No operation uses it
 command,-append,todo,,,
