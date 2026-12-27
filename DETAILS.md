@@ -28,6 +28,9 @@ on amd64. To prevent this, put an explicit conversion around the product: `float
 compression. An operation makes its result with `Image.NewLike`, which copies this information. It then changes the parts that are
 no longer correct, such as the page after a crop.
 
+`Image.Direct` removes the palette and adds an alpha channel or color channels. Use it for an operation that makes new colors.
+`Image.NewFilled` makes an image with one color. `raster.Matcher` has the rule of ImageMagick for colors that are almost equal.
+
 ## Add a format
 
 1. Make the package `format/NAME`. Register each name in `init` with a `format.Format`.

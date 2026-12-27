@@ -1,0 +1,106 @@
+// Copyright 1999 ImageMagick Studio LLC, a non-profit organization dedicated to making software imaging solutions freely
+// available.
+// Copyright 2026 The PictureMagic authors
+//
+// Licensed under the ImageMagick License (the "License"); you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//	https://imagemagick.org/license/
+//
+// Unless required by applicable law or agreed to in writing, software distributed under the License is distributed on an
+// "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the License for the specific
+// language governing permissions and limitations under the License.
+
+// Changed: ported to Go from MagickCore/image.c and MagickCore/pixel.c in ImageMagick 7.1.2-39.
+
+package raster
+
+import (
+	"errors"
+	"fmt"
+)
+
+// ErrConversion is the error for a change of the color space that the port does not have.
+var ErrConversion = errors.New("the conversion between these color spaces is not available")
+
+// Direct returns an image with the same pixels but without a palette. An operation that makes new colors needs such an image.
+//
+// If no change is necessary, the result is the image itself.
+//
+// Parameters:
+//   - alpha: the result must have an alpha channel. A new alpha channel is opaque.
+//   - color: the result must have three color channels, or four for CMYK.
+func (m *Image) Direct(alpha, color bool) (*Image, error) {
+	alpha = alpha || m.Has(Alpha)
+	space := m.Space
+	if color && len(space.Channels()) == 1 {
+		if space != GRAY {
+			return nil, fmt.Errorf("from %v to %v: %w", space, SRGB, ErrConversion)
+		}
+		space = SRGB
+	}
+	if space == m.Space && alpha == m.Has(Alpha) && !m.Has(Index) && m.Palette == nil {
+		return m, nil
+	}
+	var more []Channel
+	if alpha {
+		more = []Channel{Alpha}
+	}
+	result, err := New(m.width, m.height, space, more...)
+	if err != nil {
+		return nil, err
+	}
+	result.Depth, result.Metadata = m.Depth, m.Metadata.Clone()
+
+	// Copy one channel at a time. The offset -1 is for a new alpha channel.
+	n, step := len(m.channels), len(result.channels)
+	r, g, b := m.ColorOffsets()
+	from := [channelCount]int{Red: r, Green: g, Blue: b, Black: m.Offset(Black), Alpha: m.Offset(Alpha)}
+	for to, channel := range result.channels {
+		source := from[channel]
+		for i, j := to, source; i < len(result.Pix); i, j = i+step, j+n {
+			if source < 0 {
+				result.Pix[i] = Max
+			} else {
+				result.Pix[i] = m.Pix[j]
+			}
+		}
+	}
+	return result, nil
+}
+
+// NewFilled makes an image with the color space and the metadata of another image, and with one color in all pixels.
+//
+// The result has an alpha channel if the other image has one, or if the color is not opaque. The result of a gray image has three
+// color channels if the color is not gray. The result has no palette.
+//
+// Parameters:
+//   - width, height: the size in pixels.
+//   - color: the color, in the color space [SRGB].
+func (m *Image) NewFilled(width, height int, color Color) (*Image, error) {
+	space := m.Space
+	if space == GRAY && !color.IsGray() {
+		space = SRGB
+	}
+	if !space.IsSRGBCompatible() {
+		return nil, fmt.Errorf("from %v to %v: %w", SRGB, space, ErrConversion)
+	}
+	var more []Channel
+	if m.Has(Alpha) || color.Alpha != Max {
+		more = []Channel{Alpha}
+	}
+	result, err := New(width, height, space, more...)
+	if err != nil {
+		return nil, err
+	}
+	result.Depth, result.Metadata = m.Depth, m.Metadata.Clone()
+	values := [channelCount]float32{Red: color.Red, Green: color.Green, Blue: color.Blue, Alpha: color.Alpha}
+	for i, channel := range result.channels {
+		result.Pix[i] = values[channel]
+	}
+	// Each step copies all pixels that are ready, thus their number doubles.
+	for done := len(result.channels); done < len(result.Pix); done *= 2 {
+		copy(result.Pix[done:], result.Pix[:done])
+	}
+	return result, nil
+}
