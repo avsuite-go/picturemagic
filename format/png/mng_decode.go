@@ -47,17 +47,6 @@ const (
 	defaultTicks = 100 // The unit of the delays in an image, as a part of a second.
 )
 
-// box is an area of the animation. The right and the bottom side are not a part of it.
-type box struct{ left, right, top, bottom int }
-
-func (b box) width() int  { return max(0, b.right-b.left) }
-func (b box) height() int { return max(0, b.bottom-b.top) }
-
-// intersect returns the area that is in both boxes.
-func (b box) intersect(o box) box {
-	return box{max(b.left, o.left), min(b.right, o.right), max(b.top, o.top), min(b.bottom, o.bottom)}
-}
-
 // signed reads a number with a sign.
 func signed(data []byte) int { return int(int32(binary.BigEndian.Uint32(data))) }
 
@@ -563,13 +552,9 @@ func (a *animation) cut(m *raster.Image, o *object) (*raster.Image, error) {
 			return nil, err
 		}
 	}
-	result, err := m.NewLike(area.width(), area.height())
+	result, err := box{area.left - o.x, area.right - o.x, area.top - o.y, area.bottom - o.y}.cut(m)
 	if err != nil {
 		return nil, err
-	}
-	n := len(m.Channels())
-	for y := range result.Height() {
-		copy(result.Row(y), m.Row(area.top - o.y + y)[(area.left-o.x)*n:])
 	}
 	result.Page.X, result.Page.Y = area.left, area.top
 	if !visible {
