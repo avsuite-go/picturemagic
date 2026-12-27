@@ -194,7 +194,7 @@ image="first" dither="true"
 image="first" dither="what"
 `
 
-// TestConjure compares fullScripts with the C program.
+// TestConjure compares scripts with the C program.
 func TestConjure(t *testing.T) {
 	program := reftest.Find(t)
 	compare := func(script string, options ...string) {
