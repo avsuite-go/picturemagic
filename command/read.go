@@ -156,6 +156,9 @@ func (s *Session) readFile(source, name string) ([]*Picture, error) {
 	}
 	options := &format.DecodeOptions{Limits: s.limits(), Defines: settings.Properties, Open: s.open, IPTC: s.IPTC,
 		Typesetter: s.Typesetter(), Expand: s.expandText}
+	if isScenes(n.part) {
+		options.Scenes = n.part
+	}
 	var images []*raster.Image
 	var err error
 	info := fileInfo{modified: time.Now()}
