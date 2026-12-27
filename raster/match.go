@@ -15,11 +15,14 @@
 
 package raster
 
+import "math"
+
 // Matcher tells if the pixels of an image are almost equal to a color.
 type Matcher struct {
 	target                         [4]float64 // Red, green, blue and black.
 	targetAlpha                    float64
 	limit                          float64 // The largest permitted square of the distance.
+	hue                            bool    // The first component is an angle.
 	red, green, blue, black, alpha int     // The positions of the channels in a pixel.
 }
 
@@ -28,9 +31,10 @@ type Matcher struct {
 // Parameters:
 //   - m: the image. The result is also correct for other images with the same channels.
 //   - target: the color, in the color space of the image. Set its alpha to [Max] for an opaque color.
-//   - fuzz: the permitted distance between the colors, from 0 to [Max].
-func NewMatcher(m *Image, target Color, fuzz float64) Matcher {
-	k := Matcher{black: m.Offset(Black), alpha: m.Offset(Alpha), targetAlpha: float64(target.Alpha), limit: 2 * fuzz * fuzz}
+//   - fuzz, targetFuzz: the permitted distances of the image and of the color, from 0 to [Max]. The function adds their squares.
+func NewMatcher(m *Image, target Color, fuzz, targetFuzz float64) Matcher {
+	k := Matcher{black: m.Offset(Black), alpha: m.Offset(Alpha), targetAlpha: float64(target.Alpha), hue: m.Space.IsHue()}
+	k.limit = float64(fuzz*fuzz) + float64(targetFuzz*targetFuzz)
 	k.red, k.green, k.blue = m.ColorOffsets()
 	k.target = [4]float64{float64(target.Red), float64(target.Green), float64(target.Blue), float64(target.Black)}
 	return k
@@ -78,6 +82,12 @@ func (k *Matcher) Match(p []float32) bool {
 	limit *= 3
 	for i, offset := range [...]int{k.red, k.green, k.blue} {
 		d := float64(p[offset]) - k.target[i]
+		if i == 0 && k.hue { // The C program subtracts the full circle also from a negative distance.
+			if math.Abs(d) > Max/2.0 {
+				d -= Max
+			}
+			d *= 2
+		}
 		if distance += float64(d * d * scale); isFar(distance, limit) {
 			return false
 		}

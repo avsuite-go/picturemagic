@@ -18,9 +18,6 @@ package operators
 import (
 	"errors"
 	"fmt"
-	"math"
-	"strconv"
-	"strings"
 
 	"github.com/avsuite-go/picturemagic/colors"
 	"github.com/avsuite-go/picturemagic/command"
@@ -93,20 +90,5 @@ func noise(c *command.Call, p *command.Picture) (*raster.Image, error) {
 	if text, found := c.Setting(p, "attenuate"); found {
 		strength, _ = number.Parse(text)
 	}
-	return colors.AddNoise(p.Image, kind, strength, colors.NoiseOptions{Channels: p.Selection, Seed: seed(c, p)})
-}
-
-// seed returns the number from the option "-seed", or nil if the random numbers must be different each time.
-func seed(c *command.Call, p *command.Picture) *uint64 {
-	text, found := c.Setting(p, "seed")
-	if !found {
-		return nil
-	}
-	text = strings.TrimPrefix(strings.TrimSpace(text), "+")
-	digits := len(text) - len(strings.TrimLeft(text, "0123456789"))
-	v, _ := strconv.ParseUint(text[:digits], 10, 64) // Without digits, the number is 0. A large number becomes the maximum.
-	if v == math.MaxUint64 {
-		return nil
-	}
-	return &v
+	return colors.AddNoise(p.Image, kind, strength, colors.NoiseOptions{Channels: p.Selection, Seed: c.Seed(p)})
 }

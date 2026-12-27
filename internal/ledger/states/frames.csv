@@ -1,0 +1,9 @@
+kind,name,state,tolerance,note
+command,+append,done,,
+command,+mattecolor,done,,
+command,+smush,done,,
+command,-append,done,,
+command,-border,done,,
+command,-frame,done,,
+command,-mattecolor,done,,
+command,-smush,done,,

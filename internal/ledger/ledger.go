@@ -11,67 +11,125 @@
 
 // Package ledger has the list of the parts of ImageMagick, and tells which parts the port has.
 //
-// The file ledger.csv has one line for each format, command-line option, operation and method. Change the state of a line in the
-// same pull request as the code. The tests compare the formats in the file with the code.
+// The file parts.csv has one line for each format, command-line option, operation and method of the C program. The files in the
+// directory states have the states of the parts that are not [Todo]. Each area of the port has its own file, thus pull requests for
+// different areas do not change the same file. The tests compare the states with the code.
 package ledger
 
 import (
 	"bytes"
 	"cmp"
-	_ "embed"
+	"embed"
 	"encoding/csv"
 	"fmt"
+	"io/fs"
 	"slices"
 	"strings"
 )
 
-//go:embed ledger.csv
-var file []byte
+//go:embed parts.csv states/*.csv
+var files embed.FS
 
 // State tells how much of a part the port has.
 type State string
 
 // These are the states.
 const (
-	Todo     State = "todo"
+	Todo     State = "todo"     // The usual state of a part that is not in a file of the directory states.
 	Partial  State = "partial"  // The note tells what is missing.
 	Done     State = "done"     // The tests compare the part with the C program.
 	Excluded State = "excluded" // The port will not have this part. The note gives the reason.
 )
 
+// ranks has the states in the order of their priority, if two files have the same part.
+var ranks = []State{Todo, Excluded, Partial, Done}
+
 // FormatKind is the kind of a file format. The other kinds have the names of the lists of ImageMagick, such as "compose".
 const FormatKind = "format"
 
-// Entry is one line of the file.
+// Entry is one part of ImageMagick with its state.
 type Entry struct {
 	Kind      string
 	Name      string
-	State     State
 	Modes     string // For a format: "r" if ImageMagick can read it, "w" if it can write it, or "rw".
+	State     State
 	Tolerance string // The permitted difference of a sample from the C program. An empty text permits no difference.
 	Note      string
 }
 
-// columns has the names in the first line of the file.
-var columns = []string{"kind", "name", "state", "modes", "tolerance", "note"}
+// These are the first lines of the files.
+var (
+	partColumns  = []string{"kind", "name", "modes"}
+	stateColumns = []string{"kind", "name", "state", "tolerance", "note"}
+)
 
-// Read returns the entries of the file.
-func Read() ([]Entry, error) {
-	records, err := csv.NewReader(bytes.NewReader(file)).ReadAll()
+// key identifies a part.
+type key struct{ kind, name string }
+
+// Read returns all parts with their states.
+func Read() ([]Entry, error) { return ReadFrom(files) }
+
+// ReadFrom does the same as [Read] for the files in a directory.
+//
+// Parameters:
+//   - directory: the directory with the file parts.csv and the directory states.
+func ReadFrom(directory fs.FS) ([]Entry, error) {
+	records, err := table(directory, "parts.csv", partColumns)
 	if err != nil {
 		return nil, err
 	}
-	if len(records) == 0 || !slices.Equal(records[0], columns) {
-		return nil, fmt.Errorf("the first line must be %q", strings.Join(columns, ","))
+	entries, positions := make([]Entry, len(records)), map[key]int{}
+	for i, r := range records {
+		entries[i] = Entry{Kind: r[0], Name: r[1], Modes: r[2], State: Todo}
+		positions[key{r[0], r[1]}] = i
 	}
-	entries := make([]Entry, 0, len(records)-1)
-	for _, r := range records[1:] {
-		entries = append(entries, Entry{r[0], r[1], State(r[2]), r[3], r[4], r[5]})
+	names, err := fs.Glob(directory, "states/*.csv")
+	if err != nil {
+		return nil, err
+	}
+	for _, name := range names {
+		records, err := table(directory, name, stateColumns)
+		if err != nil {
+			return nil, err
+		}
+		for _, r := range records {
+			i, found := positions[key{r[0], r[1]}]
+			if !found {
+				return nil, fmt.Errorf("%s: parts.csv does not have %s %s", name, r[0], r[1])
+			}
+			state := State(r[2])
+			if !slices.Contains(ranks, state) {
+				return nil, fmt.Errorf("%s: %s %s: the state %q is not known", name, r[0], r[1], state)
+			}
+			if e := &entries[i]; slices.Index(ranks, state) >= slices.Index(ranks, e.State) {
+				e.State, e.Tolerance, e.Note = state, r[3], r[4]
+			}
+		}
 	}
 	return entries, nil
 }
 
-// Write returns the contents of the file for a list of entries. The function sorts the list.
+// table returns the lines of a CSV file without the first line.
+//
+// Parameters:
+//   - directory, name: the file.
+//   - columns: the correct first line.
+func table(directory fs.FS, name string, columns []string) ([][]string, error) {
+	data, err := fs.ReadFile(directory, name)
+	if err != nil {
+		return nil, err
+	}
+	records, err := csv.NewReader(bytes.NewReader(data)).ReadAll()
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", name, err)
+	}
+	if len(records) == 0 || !slices.Equal(records[0], columns) {
+		return nil, fmt.Errorf("%s: the first line must be %s", name, strings.Join(columns, ","))
+	}
+	return records[1:], nil
+}
+
+// Write returns the contents of the file parts.csv for a list of entries. The function sorts the list.
 func Write(entries []Entry) []byte {
 	slices.SortFunc(entries, func(a, b Entry) int {
 		// The formats come first.
@@ -80,9 +138,9 @@ func Write(entries []Entry) []byte {
 	})
 	var b bytes.Buffer
 	w := csv.NewWriter(&b)
-	w.Write(columns)
+	w.Write(partColumns)
 	for _, e := range entries {
-		w.Write([]string{e.Kind, e.Name, string(e.State), e.Modes, e.Tolerance, e.Note})
+		w.Write([]string{e.Kind, e.Name, e.Modes})
 	}
 	w.Flush()
 	return b.Bytes()
@@ -96,29 +154,20 @@ func btoi(b bool) int {
 	return 0
 }
 
-// Merge returns the current list of parts with the states and notes of an older list.
+// Merge adds the parts to a new list that have a state, but that a new version of ImageMagick does not have. Without them, [Read] gives
+// an error.
 //
 // Parameters:
-//   - old: the entries with the states. An entry that is not in current is not in the result, unless the port has it.
-//   - current: the entries of the C program. Their states have no effect.
+//   - old: the entries with the states.
+//   - current: the entries of the C program.
 func Merge(old, current []Entry) []Entry {
-	type key struct{ kind, name string }
-	states := map[key]Entry{}
-	for _, e := range old {
-		states[key{e.Kind, e.Name}] = e
-	}
-	var result []Entry
+	there := map[key]bool{}
 	for _, e := range current {
-		k := key{e.Kind, e.Name}
-		e.State = Todo
-		if o, found := states[k]; found {
-			e.State, e.Tolerance, e.Note = o.State, o.Tolerance, o.Note
-			delete(states, k)
-		}
-		result = append(result, e)
+		there[key{e.Kind, e.Name}] = true
 	}
-	for _, e := range states {
-		if e.State == Partial || e.State == Done {
+	result := slices.Clone(current)
+	for _, e := range old {
+		if e.State != Todo && !there[key{e.Kind, e.Name}] {
 			result = append(result, e)
 		}
 	}

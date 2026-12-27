@@ -1,0 +1,296 @@
+kind,name,state,tolerance,note
+command,+adjoin,done,,
+command,+antialias,partial,,Only the setting. No operation uses it
+command,+attenuate,done,,
+command,+authenticate,partial,,Only the setting. No operation uses it
+command,+background,done,,
+command,+bias,done,,
+command,+black-point-compensation,partial,,Only the setting. No operation uses it
+command,+blue-primary,done,,
+command,+bordercolor,done,,
+command,+cache,done,,
+command,+caption,done,,
+command,+channel,done,,
+command,+clone,done,,
+command,+colorspace,done,,
+command,+combine,partial,,Without the channels after alpha
+command,+comment,done,,
+command,+compose,done,,
+command,+compress,done,,
+command,+debug,partial,,Only the setting. No operation uses it
+command,+define,done,,
+command,+delay,done,,
+command,+delete,done,,
+command,+density,done,,
+command,+depth,done,,
+command,+direction,partial,,Only the setting. No operation uses it
+command,+display,partial,,Only the setting. No operation uses it
+command,+dispose,done,,
+command,+distort,done,,
+command,+dither,done,,
+command,+duplicate,done,,
+command,+encoding,partial,,Only the setting. No operation uses it
+command,+endian,done,,
+command,+extract,done,,
+command,+fill,partial,,Not all operations that use it are there
+command,+filter,done,,
+command,+font,partial,,Only the setting. No operation uses it
+command,+format,done,,
+command,+fuzz,done,,
+command,+fx,done,,
+command,+gamma,done,,
+command,+geometry,done,,
+command,+gravity,partial,,Not all operations that use it are there
+command,+green-primary,done,,
+command,+highlight-color,partial,,Only the setting. No operation uses it
+command,+illuminant,done,,
+command,+insert,done,,
+command,+intensity,done,,
+command,+intent,done,,
+command,+interlace,done,,
+command,+interline-spacing,partial,,Only the setting. No operation uses it
+command,+interpolate,done,,
+command,+interword-spacing,partial,,Only the setting. No operation uses it
+command,+kerning,partial,,Only the setting. No operation uses it
+command,+label,done,,
+command,+level,done,,
+command,+level-colors,done,,
+command,+loop,done,,
+command,+lowlight-color,partial,,Only the setting. No operation uses it
+command,+monochrome,done,,
+command,+negate,done,,
+command,+noise,done,,
+command,+opaque,done,,
+command,+orient,done,,
+command,+page,done,,
+command,+ping,partial,,Only the setting. No operation uses it
+command,+pointsize,partial,,Only the setting. No operation uses it
+command,+precision,done,,
+command,+quality,done,,
+command,+quantize,done,,
+command,+quiet,done,,
+command,+red-primary,done,,
+command,+regard-warnings,partial,,Only the setting. No operation uses it
+command,+remap,done,,
+command,+render,partial,,Only the setting. No operation uses it
+command,+repage,done,,
+command,+respect-parentheses,done,,
+command,+respect-parenthesis,done,,
+command,+sampling-factor,partial,,Only YUV uses it
+command,+scene,done,,
+command,+seed,done,,
+command,+set,done,,
+command,+sigmoidal-contrast,done,,
+command,+size,done,,
+command,+stroke,partial,,Only the setting. No operation uses it
+command,+strokewidth,partial,,Only the setting. No operation uses it
+command,+style,partial,,Only the setting. No operation uses it
+command,+swap,done,,
+command,+synchronize,partial,,Only the setting. No operation uses it
+command,+taint,partial,,Only the setting. No operation uses it
+command,+texture,partial,,Only the setting. No operation uses it
+command,+threshold,done,,
+command,+tile,partial,,Only the setting. No operation uses it
+command,+tile-offset,partial,,Only the setting. No operation uses it
+command,+tint,done,,
+command,+transparent,done,,
+command,+transparent-color,done,,
+command,+type,done,,
+command,+undercolor,partial,,Only the setting. No operation uses it
+command,+units,done,,
+command,+verbose,done,,
+command,+view,partial,,Only the setting. No operation uses it
+command,+virtual-pixel,done,,
+command,+white-point,done,,
+command,+word-break,partial,,Only the setting. No operation uses it
+command,+write,done,,
+command,-adaptive-resize,done,,
+command,-adjoin,done,,
+command,-alpha,done,,
+command,-antialias,partial,,Only the setting. No operation uses it
+command,-attenuate,done,,
+command,-authenticate,partial,,Only the setting. No operation uses it
+command,-auto-gamma,done,,
+command,-auto-level,done,,
+command,-auto-orient,done,,
+command,-auto-threshold,done,,
+command,-background,done,,
+command,-bias,done,,
+command,-black-point-compensation,partial,,Only the setting. No operation uses it
+command,-black-threshold,done,,
+command,-blue-primary,done,,
+command,-blur,done,,
+command,-bordercolor,done,,
+command,-brightness-contrast,done,,
+command,-cache,done,,
+command,-caption,done,,
+command,-cdl,done,,
+command,-channel,partial,,Resize and the depth do not use it
+command,-channel-fx,partial,,Without the masks and the channels after alpha
+command,-chop,done,,
+command,-clahe,done,,
+command,-clamp,done,,
+command,-clone,done,,
+command,-clut,done,,
+command,-coalesce,done,,
+command,-color-matrix,done,,
+command,-color-threshold,done,,
+command,-colorize,done,,
+command,-colors,done,,
+command,-colorspace,done,,
+command,-combine,partial,,Without the channels after alpha
+command,-comment,done,,
+command,-compose,done,,
+command,-composite,done,,
+command,-compress,done,,
+command,-contrast-stretch,done,,
+command,-convolve,done,,
+command,-crop,done,,
+command,-cycle,done,,
+command,-debug,partial,,Only the setting. No operation uses it
+command,-define,done,,
+command,-delay,done,,
+command,-delete,done,,
+command,-density,done,,
+command,-depth,done,,
+command,-direction,partial,,Only the setting. No operation uses it
+command,-display,partial,,Only the setting. No operation uses it
+command,-dispose,done,,
+command,-distort,done,,
+command,-dither,done,,
+command,-duplicate,done,,
+command,-edge,done,,
+command,-emboss,done,,
+command,-encoding,partial,,Only the setting. No operation uses it
+command,-endian,done,,
+command,-equalize,done,,
+command,-evaluate,done,,
+command,-evaluate-sequence,done,,
+command,-extent,done,,
+command,-extract,done,,
+command,-family,partial,,Only the setting. No operation uses it
+command,-fill,partial,,Not all operations that use it are there
+command,-filter,done,,
+command,-flatten,done,,
+command,-flip,done,,
+command,-flop,done,,
+command,-font,partial,,Only the setting. No operation uses it
+command,-format,done,,
+command,-function,done,,
+command,-fuzz,done,,
+command,-fx,done,,
+command,-gamma,done,,
+command,-gaussian-blur,done,,
+command,-geometry,done,,
+command,-gravity,partial,,Not all operations that use it are there
+command,-grayscale,done,,
+command,-green-primary,done,,
+command,-hald-clut,done,,
+command,-highlight-color,partial,,Only the setting. No operation uses it
+command,-identify,partial,,"Without moments, features, locations and clipping paths"
+command,-illuminant,done,,
+command,-insert,done,,
+command,-intensity,done,,
+command,-intent,done,,
+command,-interlace,done,,
+command,-interline-spacing,partial,,Only the setting. No operation uses it
+command,-interpolate,done,,
+command,-interpolative-resize,done,,
+command,-interword-spacing,partial,,Only the setting. No operation uses it
+command,-kerning,partial,,Only the setting. No operation uses it
+command,-kmeans,done,,
+command,-label,done,,
+command,-layers,partial,,Only the methods that are done in the list of the layers methods
+command,-level,done,,
+command,-level-colors,done,,
+command,-limit,partial,,"area, file and throttle do not change the speed or the memory"
+command,-linear-stretch,done,,
+command,-list,partial,,Not all lists
+command,-log,partial,,Only the setting. No operation uses it
+command,-loop,done,,
+command,-lowlight-color,partial,,Only the setting. No operation uses it
+command,-modulate,done,,
+command,-monochrome,done,,
+command,-morphology,done,,
+command,-mosaic,done,,
+command,-negate,done,,
+command,-noise,done,,
+command,-normalize,done,,
+command,-opaque,done,,
+command,-ordered-dither,done,,
+command,-orient,done,,
+command,-page,done,,
+command,-ping,partial,,Only the setting. No operation uses it
+command,-pointsize,partial,,Only the setting. No operation uses it
+command,-posterize,done,,
+command,-precision,done,,
+command,-print,done,,
+command,-quality,done,,
+command,-quantize,done,,
+command,-quiet,done,,
+command,-random-threshold,done,,
+command,-range-threshold,done,,
+command,-read,done,,
+command,-red-primary,done,,
+command,-regard-warnings,partial,,Only the setting. No operation uses it
+command,-remap,done,,
+command,-render,partial,,Only the setting. No operation uses it
+command,-repage,done,,
+command,-resample,done,,
+command,-resize,done,,
+command,-respect-parentheses,done,,
+command,-respect-parenthesis,done,,
+command,-reverse,done,,
+command,-roll,done,,
+command,-rotate,done,,
+command,-sample,done,,
+command,-sampling-factor,partial,,Only YUV uses it
+command,-scale,done,,
+command,-scene,done,,
+command,-seed,done,,
+command,-separate,done,,
+command,-sepia-tone,done,,
+command,-set,done,,
+command,-sharpen,done,,
+command,-shave,done,,
+command,-shear,done,,
+command,-sigmoidal-contrast,done,,
+command,-size,done,,
+command,-solarize,done,,
+command,-sort-pixels,done,,
+command,-splice,done,,
+command,-statistic,done,,
+command,-strip,done,,
+command,-stroke,partial,,Only the setting. No operation uses it
+command,-strokewidth,partial,,Only the setting. No operation uses it
+command,-style,partial,,Only the setting. No operation uses it
+command,-swap,done,,
+command,-synchronize,partial,,Only the setting. No operation uses it
+command,-taint,partial,,Only the setting. No operation uses it
+command,-texture,partial,,Only the setting. No operation uses it
+command,-threshold,done,,
+command,-thumbnail,partial,,Does not write the property software
+command,-tile,partial,,Only the setting. No operation uses it
+command,-tile-offset,partial,,Only the setting. No operation uses it
+command,-tint,done,,
+command,-transparent,done,,
+command,-transparent-color,done,,
+command,-transpose,done,,
+command,-transverse,done,,
+command,-treedepth,done,,
+command,-trim,done,,
+command,-type,done,,
+command,-undercolor,partial,,Only the setting. No operation uses it
+command,-unique-colors,done,,
+command,-units,done,,
+command,-unsharp,done,,
+command,-verbose,done,,
+command,-version,done,,
+command,-view,partial,,Only the setting. No operation uses it
+command,-virtual-pixel,done,,
+command,-weight,partial,,Only the setting. No operation uses it
+command,-white-balance,done,,
+command,-white-point,done,,
+command,-white-threshold,done,,
+command,-word-break,partial,,Only the setting. No operation uses it
+command,-write,done,,

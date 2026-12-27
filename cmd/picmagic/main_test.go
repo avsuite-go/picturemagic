@@ -315,7 +315,7 @@ func TestReference(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	for _, args := range slices.Concat(lines, transformLines(), compositionLines(), alphaLines(), frameLines(), neighborLines()) {
+	for _, args := range slices.Concat(lines, transformLines(), compositionLines(), alphaLines(), neighborLines()) {
 		var want, got result
 		output, err := program.Try(nil, args...)
 		if e, failed := err.(*exec.ExitError); failed {

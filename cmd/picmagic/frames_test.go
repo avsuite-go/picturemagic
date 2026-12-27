@@ -28,13 +28,11 @@ noise.ppm red.ppm -gravity center -append;noise.ppm red.ppm -gravity southeast -
 -repage 20x20+3+3 gray.pgm -append;-alpha copy noise.ppm -append;-smush 1;noise.ppm -smush 0;noise.ppm +smush 2;gray.pgm -smush -1;
 ( noise.ppm -alpha copy -channel A -threshold 40% ) -gravity center +smush 0;noise.ppm +smush foo`
 
-// frameLines returns the command lines for [frames].
-func frameLines() [][]string {
-	var lines [][]string
+// init adds the command lines for [frames] to the comparison with the C program.
+func init() {
 	for text := range strings.SplitSeq(frames, ";") {
 		for _, input := range []string{"noise.ppm", "gray.pgm", "pair.pam"} {
 			lines = append(lines, slices.Concat([]string{input}, strings.Fields(text), []string{"-write", "out%d.pam", "-format", "%wx%h %g %A|", "info:"}))
 		}
 	}
-	return lines
 }

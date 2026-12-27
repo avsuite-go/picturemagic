@@ -37,7 +37,11 @@ not know palettes work without a change.
 - `threshold` compares the brightness of a pixel with a limit.
 
 The other files have one group of operations each: `noise.go`, `grayscale.go`, `autothreshold.go` and `decision.go`, which reads files
-with ASC CDL color corrections.
+with ASC CDL color corrections. The file `match.go` has the operations that search for a color, `pattern.go` those that use a pattern or
+random limits, and `palette.go` those that move pixels or colors.
+
+The patterns of `OrderedDither` are in `patterns.txt`. To add one, add its limits to this file. The program does not read the file
+`thresholds.xml` of the user.
 
 A `raster.Selection` has the channels that an operation changes. The value 0 is the usual selection, and it includes the alpha channel.
 With the usual selection, `Stretch`, `AutoLevel`, `AutoGamma` and `Threshold` use one calculation for all channels. With a smaller
@@ -48,16 +52,17 @@ Some behavior of ImageMagick is not usual, and the port does the same:
 - `LevelColors`, `Modulate`, `Colorize` and `Tint` do not convert the samples or the colors to a different color space.
 - `Colorize`, `AutoLevel` and `AutoGamma` find a channel with its position in the pixel. Thus they change alpha only in CMYK images, if
   the selection is not the usual one. `Colorize` does this also for the usual selection.
-
 - `Grayscale` does not convert color spaces such as Lab or CMYK to SRGB.
 - `Correct` uses a saturation of 0 if the file has none. The result is then gray.
+- `Replace` keeps a gray image gray if its background is gray, also if the new color is not. The result then gets the blue component.
+- `Replace` does not convert an RGB color to a space such as HSL, but it converts it to CMYK. `Hide` does no conversion.
 
 `Cluster` divides the image into parts, and the number of parts does not change with the number of processors. Thus the result is the
 same on each computer. The rounding of the C program changes with the number of threads.
 
 The operations that use the brightness of a color use the method in `Metadata.Intensity` of the image.
 
-With a seed, `AddNoise` uses one generator for all rows. Thus the result is the same on each computer. It is also the same as that of
+With a seed, `AddNoise` and `RandomThreshold` use one generator for all rows. Thus the result is the same on each computer. It is also the same as that of
 the C program with one thread. With more threads, the C program uses the same random numbers for several parts of the image. Without a
 seed, each part has its own generator, and all processors do the work.
 
@@ -95,5 +100,10 @@ Operations on values:
 | Modulate with HSL | 35 ms |
 | Equalize | 59 ms |
 | Gamma | 98 ms |
+| Replace a color | 26 ms |
+| Dither with a pattern | 31 ms |
+| Random limits | 38 ms |
+| Limits for colors | 38 ms |
+| Sort the pixels of each row | 84 ms |
 
 Run the benchmarks with `go test -run '^$' -bench . ./colors`.
