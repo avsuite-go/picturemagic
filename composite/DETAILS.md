@@ -25,6 +25,9 @@ Some methods first calculate a new source image:
 - `Blur`, `Displace` and `Distort` get its colors from the canvas. `warp` has a loop for them, and each method has a `reader`.
 - `SaliencyBlend` and `SeamlessBlend` repeat a mean of the neighbors until the colors do not change much. Refer to `relaxer`.
 
+`Texture` repeats a small image on a canvas. For most methods, it first makes one source image with all copies, and then calls `Apply`
+one time. The formats PATTERN and TILE use it.
+
 ## Alpha channel
 
 `SetAlpha` does the changes of the option `-alpha`. Some of them set `Metadata.AlphaMode`, which has an effect on later operations:

@@ -91,7 +91,6 @@ command,+taint,partial,,Only the setting. No operation uses it
 command,+texture,partial,,Only the setting. No operation uses it
 command,+threshold,done,,
 command,+tile,partial,,Only the setting. No operation uses it
-command,+tile-offset,partial,,Only the setting. No operation uses it
 command,+tint,done,,
 command,+transparent,done,,
 command,+transparent-color,done,,
@@ -271,7 +270,6 @@ command,-texture,partial,,Only the setting. No operation uses it
 command,-threshold,done,,
 command,-thumbnail,partial,,Does not write the property software
 command,-tile,partial,,Only the setting. No operation uses it
-command,-tile-offset,partial,,Only the setting. No operation uses it
 command,-tint,done,,
 command,-transparent,done,,
 command,-transparent-color,done,,
