@@ -21,6 +21,7 @@ import (
 
 	"github.com/avsuite-go/picturemagic/internal/parallel"
 	"github.com/avsuite-go/picturemagic/raster"
+	"github.com/avsuite-go/picturemagic/transform"
 )
 
 // directions are the steps from a pixel to its neighbor, in pixels for the distance 1: to the right, down, and down on the two diagonals.
@@ -37,59 +38,83 @@ type Features struct {
 	MaximumCorrelation Feature
 }
 
-// FeaturesOf calculates the features of some channels. The second result is false if the image is not larger than the distance.
+// FeaturesOf calculates the features of some channels. The result is nil if the image is not larger than the distance.
 //
 // Parameters:
-//   - m: the image. The pixels outside of the image have the color of the nearest pixel.
+//   - m: the image.
 //   - channels: the positions of the channels in a pixel.
 //   - distance: the distance between two neighbors, in pixels.
-func FeaturesOf(m *raster.Image, channels []int, distance int) ([]Features, bool) {
+//   - virtual: the method for the neighbors outside of the image.
+func FeaturesOf(m *raster.Image, channels []int, distance int, virtual transform.VirtualPixel) ([]Features, error) {
 	if distance < 0 || distance >= m.Width() || distance >= m.Height() {
-		return nil, false
+		return nil, nil
 	}
-	ranks := make([][]uint16, len(channels))
+	view, err := transform.NewView(m, virtual)
+	if err != nil {
+		return nil, err
+	}
+	planes := make([]plane, len(channels))
 	levels := 0
 	for i, channel := range channels {
-		var n int
-		ranks[i], n = rank(m, channel)
-		levels = max(levels, n)
+		planes[i] = newPlane(view, m, channel)
+		levels = max(levels, planes[i].levels)
 	}
 	result := make([]Features, len(channels))
 	parallel.Tasks(len(channels)*len(directions), func(task int) {
 		i, direction := task/len(directions), task%len(directions)
 		dx, dy := distance*directions[direction][0], distance*directions[direction][1]
-		pairs := neighbors(ranks[i], m.Width(), m.Height(), levels, dx, dy)
+		pairs := planes[i].neighbors(levels, dx, dy)
 		// The divisor counts only the pairs that are fully in the image, but the pairs at the edge are also a part of the sums.
 		scale := 1 / float64(2*(m.Height()-dy)*(m.Width()-max(dx, -dx)))
 		texture := newTexture(pairs, levels, scale)
 		texture.features(&result[i], direction)
 	})
-	return result, true
+	return result, nil
 }
 
-// rank returns the number of the lower intensities in the channel, for each pixel. The second result is the number of the different
-// intensities.
+// plane has the ranks of the intensities in one channel. The rank is the number of the lower intensities that the channel has.
+type plane struct {
+	view          *transform.View
+	width, height int
+	offset        int     // The position of the channel in a pixel of the view.
+	levels        int     // The number of the different intensities.
+	table         []int32 // The rank of each intensity with 16 bits, or -1 if the channel does not have it.
+}
+
+// newPlane finds the ranks of the intensities in a channel.
 //
 // Parameters:
+//   - view: the image with the pixels around it. Its pixels can have more channels.
 //   - m: the image.
 //   - channel: the position of the channel in a pixel.
-func rank(m *raster.Image, channel int) ([]uint16, int) {
-	ranks := make([]uint16, m.Width()*m.Height())
-	step := len(m.Channels())
-	table := make([]int32, raster.Max+1)
+func newPlane(view *transform.View, m *raster.Image, channel int) plane {
+	p := plane{view: view, width: m.Width(), height: m.Height(), offset: view.Image().Offset(m.Channels()[channel]),
+		table: make([]int32, raster.Max+1)}
+	for i := channel; i < len(m.Pix); i += len(m.Channels()) {
+		p.table[raster.To16(m.Pix[i])] = 1
+	}
+	for i, used := range p.table {
+		p.table[i] = -1
+		if used != 0 {
+			p.table[i] = int32(p.levels)
+			p.levels++
+		}
+	}
+	return p
+}
+
+// read calculates the ranks of a row. A pixel outside of the image can have an intensity without a rank.
+//
+// Parameters:
+//   - ranks: the destination.
+//   - row: a buffer for the samples of the row.
+//   - x, y: the position of the first pixel.
+func (p *plane) read(ranks []int32, row []float32, x, y int) {
+	p.view.Read(row, x, y)
+	step := len(row) / len(ranks)
 	for i := range ranks {
-		ranks[i] = raster.To16(m.Pix[i*step+channel])
-		table[ranks[i]] = 1
+		ranks[i] = p.table[raster.To16(row[i*step+p.offset])]
 	}
-	n := 0
-	for i, used := range table {
-		table[i] = int32(n)
-		n += int(used)
-	}
-	for i, v := range ranks {
-		ranks[i] = uint16(table[v])
-	}
-	return ranks, n
 }
 
 // pair is two intensities that are neighbors, and the number of the times.
@@ -98,25 +123,27 @@ type pair struct{ y, x, count int32 }
 // neighbors returns the pairs of intensities, in the order of y and then x. Each pair is also there with the opposite order.
 //
 // Parameters:
-//   - ranks: the intensities of the pixels.
-//   - width, height: the size of the image.
-//   - levels: the number of the intensities.
+//   - levels: a number that is larger than all ranks.
 //   - dx, dy: the step to the neighbor.
-func neighbors(ranks []uint16, width, height, levels, dx, dy int) []pair {
-	list := make([][2]uint16, 0, 2*len(ranks))
-	for y := range height {
-		row, next := ranks[y*width:], ranks[min(y+dy, height-1)*width:]
-		for x := range width {
-			a, b := row[x], next[min(max(x+dx, 0), width-1)]
-			list = append(list, [2]uint16{a, b}, [2]uint16{b, a})
+func (p *plane) neighbors(levels, dx, dy int) []pair {
+	list := make([][2]uint16, 0, 2*p.width*p.height)
+	row := make([]float32, p.width*len(p.view.Image().Channels()))
+	ranks, next := make([]int32, p.width), make([]int32, p.width)
+	for y := range p.height {
+		p.read(ranks, row, 0, y)
+		p.read(next, row, dx, y+dy)
+		for x, a := range ranks {
+			if b := next[x]; b >= 0 {
+				list = append(list, [2]uint16{uint16(a), uint16(b)}, [2]uint16{uint16(b), uint16(a)})
+			}
 		}
 	}
 	// Two sorts by one number are faster than a sort that compares pairs, and their time does not depend on the image.
 	list = sortBy(1, sortBy(0, list, levels), levels)
 	var pairs []pair
-	for i, p := range list {
-		if i == 0 || p != list[i-1] {
-			pairs = append(pairs, pair{y: int32(p[1]), x: int32(p[0])})
+	for i, v := range list {
+		if i == 0 || v != list[i-1] {
+			pairs = append(pairs, pair{y: int32(v[1]), x: int32(v[0])})
 		}
 		pairs[len(pairs)-1].count++
 	}

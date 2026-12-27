@@ -106,3 +106,6 @@ ImageMagick has some rules that are not usual, and the port does the same:
 - The maximum correlation coefficient never has a value.
 - The probabilities use the number of the pairs that are fully in the image, but the pairs at the edge are also in the sums. Thus the sum
   of the probabilities is larger than 1.
+
+There is one difference. If the color outside of the image needs more channels, ImageMagick adds these channels to the image while it
+calculates the features. The port does not change the image.

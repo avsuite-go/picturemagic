@@ -44,6 +44,8 @@ pair.pam -features 1 -verbose info:;pair.pam -features 1 json:;noise.ppm -colors
 noise.ppm -colorspace lab -features 1 -verbose info:;noise.ppm -channel G -features 1 -verbose info:;noise.ppm -channel G -features 1 json:;
 noise.ppm -define json:features=0 json:;noise.ppm -define identify:features=0 -verbose info:;noise.ppm -features 1000 json:;noise.ppm -features 1000 -verbose info:;
 red.ppm -features 1 json:;red.ppm -features 1 -verbose info:;noise.ppm -resize 6x5! -features 4 json:;noise.ppm -resize 6x5! -features 1 yaml:;
+noise.ppm -virtual-pixel tile -features 1 -verbose info:;noise.ppm -virtual-pixel mirror -features 2 json:;noise.ppm -virtual-pixel black -features 1 yaml:;
+gray.pgm -virtual-pixel white -features 1 json:;noise.ppm -features -1 -verbose info:;noise.ppm -features zz json:;
 noise.ppm -define identify:locate=maximum info:;noise.ppm -define identify:locate=minimum -verbose info:;noise.ppm -define identify:locate=mean info:;
 noise.ppm -define identify:locate=minimum -define identify:limit=2 info:;gray.pgm -define identify:locate=maximum info:;
 pair.pam -define identify:locate=maximum info:;noise.ppm -colorspace cmyk -define identify:locate=minimum info:;

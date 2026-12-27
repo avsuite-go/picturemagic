@@ -185,14 +185,20 @@ func (f *facts) shapes() (func(raster.Channel) statistics.Shape, statistics.Shap
 	}, all
 }
 
-// featuresOf calculates the features of all channels. The first result is nil if the image is too small.
+// virtual returns the method for the pixels outside of the image.
+func (f *facts) virtual() transform.VirtualPixel {
+	return Named(f.Session, f.Picture, "virtual-pixel", "virtualpixel", transform.ParseVirtualPixel)
+}
+
+// featuresOf calculates the features of all channels. The result is nil if the image is too small.
 //
 // Parameters:
 //   - distance: the distance between two neighbors, in pixels.
 func (f *facts) featuresOf(distance int) func(raster.Channel) statistics.Features {
 	offsets := f.offsets(true)
-	list, large := statistics.FeaturesOf(f.Image, offsets, distance)
-	if !large {
+	list, err := statistics.FeaturesOf(f.Image, offsets, distance, f.virtual())
+	f.Warn(err)
+	if list == nil {
 		return nil
 	}
 	return func(c raster.Channel) statistics.Features {
@@ -288,8 +294,7 @@ func (f *facts) hash() ([]string, func(raster.Channel) [hashNumbers][]string, er
 	if text, found := f.Setting(f.Picture, "phash:colorspaces"); found {
 		spaces = HashSpaces(text)
 	}
-	side := compare.Side{Image: f.Image, Channels: f.Selection,
-		Virtual: Named(f.Session, f.Picture, "virtual-pixel", "virtualpixel", transform.ParseVirtualPixel)}
+	side := compare.Side{Image: f.Image, Channels: f.Selection, Virtual: f.virtual()}
 	var names []string
 	var hashes []func(raster.Channel) [hashNumbers]float64
 	for _, space := range spaces {

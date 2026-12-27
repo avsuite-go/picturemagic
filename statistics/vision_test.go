@@ -16,6 +16,7 @@ import (
 	"testing"
 
 	"github.com/avsuite-go/picturemagic/raster"
+	"github.com/avsuite-go/picturemagic/transform"
 )
 
 // synthetic returns a color image with random samples.
@@ -58,8 +59,8 @@ func TestHull(t *testing.T) {
 func TestFeaturesSize(t *testing.T) {
 	m := synthetic(t, 3, 2)
 	for distance, want := range map[int]bool{-1: false, 0: true, 2: true, 3: false} {
-		if _, got := FeaturesOf(m, []int{0}, distance); got != want {
-			t.Errorf("the distance %d: %v", distance, got)
+		if list, err := FeaturesOf(m, []int{0}, distance, transform.VirtualEdge); (list != nil) != want || err != nil {
+			t.Errorf("the distance %d gives %v, %v", distance, list, err)
 		}
 	}
 }
@@ -74,7 +75,7 @@ func BenchmarkVision(b *testing.B) {
 	})
 	b.Run("features", func(b *testing.B) {
 		for b.Loop() {
-			FeaturesOf(m, []int{0, 1, 2}, 1)
+			FeaturesOf(m, []int{0, 1, 2}, 1, transform.VirtualEdge)
 		}
 	})
 	b.Run("hull", func(b *testing.B) {
