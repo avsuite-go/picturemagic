@@ -143,8 +143,8 @@ const operations = `
 <border compose="what"/>
 `
 
-// scripts are full scripts.
-var scripts = []string{
+// fullScripts are full scripts.
+var fullScripts = []string{
 	`<image size="8x6" color="red"/>`,
 	`<image size="8x6" color="red"><write filename="out.pam"/></image>`,
 	`<image size="8x6"><read filename="xc:blue"/><image><read filename="xc:red"/><write filename="out.pam"/></image></image>`,
@@ -194,7 +194,7 @@ image="first" dither="true"
 image="first" dither="what"
 `
 
-// TestConjure compares scripts with the C program.
+// TestConjure compares fullScripts with the C program.
 func TestConjure(t *testing.T) {
 	program := reftest.Find(t)
 	compare := func(script string, options ...string) {
@@ -217,7 +217,7 @@ func TestConjure(t *testing.T) {
 	for line := range strings.Lines(strings.TrimSpace(operations)) {
 		compare("<image>" + read("noise") + "\n" + strings.TrimSpace(line) + "\n" + write)
 	}
-	for _, script := range scripts {
+	for _, script := range fullScripts {
 		compare(script, "-in", "noise.miff", "-out", "out.pam", "-box", "4x6")
 	}
 	for element, lines := range map[string]string{"composite": overlays, "map": remaps} {

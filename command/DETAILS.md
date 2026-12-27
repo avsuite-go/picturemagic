@@ -57,6 +57,17 @@ of a name such as `a.png[50x50+10+10]` is a part of the image, and the tool neve
 
 `conjure` does scripts in an XML language. See the [details of the package](msl/DETAILS.md).
 
+## Scripts
+
+`Session.Script` does the options in a file for the option `-script`. The rules for spaces, quotes and `\` are almost those of a shell. A
+comment starts with `#`, or with `:` or `@` in the first column. A script has no output file at its end, thus it uses `-write`. All
+arguments after the name of the script have no effect. If the name of the program ends with `script`, its first argument is a script.
+
+## Measurement of a command line
+
+`-bench N` does the command line N times with one processor, then with two processors, and so on. `-concurrent` does the command lines at
+the same time. After the time of `-duration`, no command line starts. These options are in `cmd/picmagic/benchmark.go`.
+
 ## Security rules and limits
 
 The program calls `Session.UsePolicy` one time at the start. See the [details of the policy](../policy/DETAILS.md). In this package, use
@@ -89,6 +100,9 @@ go run ./internal/tools/options PATH_TO_IMAGEMAGICK_SOURCE
 - With `-verbose`, `mogrify` shows the name of the new file, and not the name of the temporary file.
 - `composite` writes no file after an error in the composition. ImageMagick writes the unchanged canvas. Thus `composite -distort` operates in
   the port, but it always gives an error in ImageMagick.
+- `-process` has only the operation `analyze`. ImageMagick can also load binary files with other operations.
+- The messages of `-bench` do not have the time of the processor.
+- An error in a script shows the line, but not the column.
 - An unmatched bracket in a percent escape is always an error.
 
 ## Measured speed

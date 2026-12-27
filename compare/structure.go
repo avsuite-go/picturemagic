@@ -76,7 +76,11 @@ func structure(p *pair, o *Options) (Result, error) {
 		f := newLocalFilter(p, weights, y)
 		for ; y < end; y++ {
 			total := make([]float64, n)
+			row := f.y - len(weights)/2
 			for i, v := range f.next() {
+				if !p.accepts(i/n, row) {
+					continue
+				}
 				meanA, meanB := v[localA], v[localB]
 				aa, bb, ab := float64(meanA*meanA), float64(meanB*meanB), float64(meanA*meanB)
 				likeness := (2*ab + c1) * (float64(2*(v[localAB]-ab)) + c2)
@@ -85,14 +89,14 @@ func structure(p *pair, o *Options) (Result, error) {
 			rows[y] = total
 		}
 	})
-	values := make([]float64, n)
+	values, area := make([]float64, n), p.area()
 	for _, r := range rows {
 		for i, v := range r {
 			values[i] += v
 		}
 	}
 	for i := range values {
-		values[i] /= float64(p.width) * float64(p.height)
+		values[i] /= area
 	}
 	return average(values), nil
 }
@@ -225,7 +229,7 @@ func edges(p *pair, _ *Options) (Result, error) {
 	q.first.plain, q.second.plain = true, true
 	n := len(q.channels)
 	sums := sumProducts(q)
-	area, values := float64(q.width)*float64(q.height), make([]float64, n)
+	area, values := q.area(), make([]float64, n)
 	for i := range sums {
 		values[i] = sums[i].pearson(area)
 	}

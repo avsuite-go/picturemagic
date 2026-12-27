@@ -65,7 +65,11 @@ With `-verbose`, the tool `compare` shows the distance of each channel. ImageMag
 - For `MEPP` with `-verbose`, the information line of the output file does not have the distance.
 - ImageMagick reads the selected channels from a MIFF file. The port selects channels only with `-channel`.
 
-The port has no masks. Thus `compare:masklight-color` has no effect.
+## Masks
+
+A metric uses only the pixels that the read masks of the two images accept. Refer to [the details of `raster`](../raster/DETAILS.md).
+The setting `compare:masklight-color` is the color of the other pixels in the image with the differences. A search with a read mask is
+slower, because it cannot read each image only one time. `PHASH` does not use the mask, as in ImageMagick.
 
 ## Measured speed
 

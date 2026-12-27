@@ -242,14 +242,14 @@ func valueMap(m *raster.Image, count int) (*raster.Image, error) {
 //   - amount: the part of the color in percent, for each component.
 //   - channels: the channels that change.
 func Colorize(m *raster.Image, color, amount raster.Color, channels raster.Selection) (*raster.Image, error) {
-	m, err := forColor(m, color)
-	if err != nil {
-		return nil, err
-	}
-	if color.Alpha != raster.Max {
-		if m, err = m.Direct(true, false); err != nil {
+	before, err := m, error(nil)
+	if color.Alpha != raster.Max && !m.Has(raster.Alpha) {
+		if before, err = m.Blended(); err != nil {
 			return nil, err
 		}
+	}
+	if m, err = forColor(before, color); err != nil {
+		return nil, err
 	}
 	m.Type = raster.TypeUnknown
 	part, add := parts(amount), parts(color)
@@ -261,7 +261,7 @@ func Colorize(m *raster.Image, color, amount raster.Color, channels raster.Selec
 			}
 		}
 	})
-	return m, nil
+	return m.Protect(before, channels)
 }
 
 // forColor returns a copy of an image without a palette. The copy is SRGB if the image is gray and a color is not.
@@ -308,6 +308,13 @@ func Tint(m *raster.Image, color, amount raster.Color) (*raster.Image, error) {
 //   - limit: the brightness from which the image is white. The usual value is 80% of [raster.Max].
 //   - channels: the channels that get more contrast at the end.
 func Sepia(m *raster.Image, limit float64, channels raster.Selection) (*raster.Image, error) {
+	return m.Steps(channels, func(m *raster.Image) (*raster.Image, error) { return brown(m, limit) },
+		func(m *raster.Image) (*raster.Image, error) { return Normalize(m, channels) },
+		func(m *raster.Image) (*raster.Image, error) { return Contrast(m, true), nil })
+}
+
+// brown is the first step of [Sepia].
+func brown(m *raster.Image, limit float64) (*raster.Image, error) {
 	m, err := copyDirect(m)
 	if err != nil {
 		return nil, err
@@ -337,10 +344,6 @@ func Sepia(m *raster.Image, limit float64, channels raster.Selection) (*raster.I
 			p[b] = float32(least)
 		}
 	})
-	if m, err = Normalize(m, channels); err != nil {
-		return nil, err
-	}
-	contrast(m, true)
 	return m, nil
 }
 
@@ -402,13 +405,24 @@ func ColorMatrix(m *raster.Image, matrix [][]float64) (*raster.Image, error) {
 //   - vibrance: the function increases the contrast of the colors by this amount, in the range of the samples. The value 0 is no
 //     change.
 func WhiteBalance(m *raster.Image, vibrance float64) (*raster.Image, error) {
-	m, err := copyDirect(m)
+	steps := []func(*raster.Image) (*raster.Image, error){
+		func(m *raster.Image) (*raster.Image, error) { return Convert(m, raster.Lab, Options{}) }, balance,
+	}
+	if vibrance != 0 {
+		steps = append(steps, func(m *raster.Image) (*raster.Image, error) {
+			return Level(m, Range{Black: vibrance, White: raster.Max - vibrance}, raster.Select(raster.Green, raster.Blue)), nil
+		})
+	}
+	m, err := m.Steps(0, steps...)
 	if err != nil {
 		return nil, err
 	}
-	if m, err = Convert(m, raster.Lab, Options{}); err != nil {
-		return nil, err
-	}
+	return Convert(m, raster.SRGB, Options{})
+}
+
+// balance moves the mean of the two color components of an image in the color space Lab to the middle.
+func balance(m *raster.Image) (*raster.Image, error) {
+	m = m.Clone()
 	n, count := len(m.Channels()), float64(m.Width())*float64(m.Height())
 	meanA, meanB := 0.0, 0.0
 	for p := m.Pix; len(p) > 0; p = p[n:] {
@@ -421,8 +435,5 @@ func WhiteBalance(m *raster.Image, vibrance float64) (*raster.Image, error) {
 		p[1] = float32(float64(p[1]) - float64(light*meanA))
 		p[2] = float32(float64(p[2]) - float64(light*meanB))
 	})
-	if vibrance != 0 {
-		level(m, Range{Black: vibrance, White: raster.Max - vibrance}, raster.Select(raster.Green, raster.Blue))
-	}
-	return Convert(m, raster.SRGB, Options{})
+	return m, nil
 }

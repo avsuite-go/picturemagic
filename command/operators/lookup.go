@@ -32,8 +32,17 @@ func init() {
 	}})
 	command.Register("hald-clut", command.Handler{List: func(c *command.Call, images []*command.Picture) ([]*command.Picture, error) {
 		table := images[len(images)-1]
-		return replaceColors(c, images[0], table, table, lookup.Hald)
+		return replaceColors(c, images[0], table, table, haldMasked)
 	}})
+}
+
+// haldMasked is the same as [lookup.Hald], but it obeys the write mask. The calculation adds an alpha channel. For an image with a mask,
+// this is a separate step before the change of the colors.
+func haldMasked(m, table *raster.Image, o lookup.Options) (*raster.Image, error) {
+	if m.WriteMask == nil {
+		return lookup.Hald(m, table, o)
+	}
+	return m.Steps(o.Channels, (*raster.Image).Blended, func(m *raster.Image) (*raster.Image, error) { return lookup.Hald(m, table, o) })
 }
 
 // replaceColors changes the colors of an image with a table, and returns a list with only the new image.
@@ -52,6 +61,9 @@ func replaceColors(c *command.Call, p, table, method *command.Picture,
 		Interpolation: interpolation(c, method),
 		Channels:      p.Selection,
 	})
+	if err == nil {
+		m, err = m.Protect(p.Image, p.Selection)
+	}
 	if err != nil {
 		return nil, err
 	}

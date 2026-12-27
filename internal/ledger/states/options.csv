@@ -125,7 +125,7 @@ command,-cache,done,,
 command,-caption,done,,
 command,-cdl,done,,
 command,-channel,partial,,Resize and the depth do not use it
-command,-channel-fx,partial,,Without the masks and the channels after alpha
+command,-channel-fx,partial,,Without meta channels
 command,-chop,done,,
 command,-clahe,done,,
 command,-clamp,done,,
