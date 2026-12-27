@@ -103,6 +103,11 @@ func TestEffects(t *testing.T) {
 			return WaveletDenoise(m, v[0], v[1])
 		}
 	}
+	for _, v := range [][4]float64{{0, 1, 1, 0}, {3, 2, 0, 0}, {0, 3, -5, 0}, {0, 1, 0, 0}} {
+		list[fmt.Sprintf("-vignette %vx%v%+g%+g", v[0], v[1], v[2], v[3])] = func(m *raster.Image, o Options) (*raster.Image, error) {
+			return Vignette(m, v[0], v[1], int(v[2]), int(v[3]), o)
+		}
+	}
 	list["-despeckle"] = Despeckle
 	for _, v := range [][2]float64{{0, 1}, {2, 0.6}, {3, 4}, {1, 0}} {
 		text := fmt.Sprintf(" %vx%v", v[0], v[1])
@@ -248,6 +253,7 @@ func BenchmarkEffects(b *testing.B) {
 		"wavelet":        func(m *raster.Image, _ Options) (*raster.Image, error) { return WaveletDenoise(m, 3000, 0) },
 		"enhance":        Enhance,
 		"motion":         func(m *raster.Image, o Options) (*raster.Image, error) { return MotionBlur(m, 0, 5, 30, o) },
+		"vignette":       func(m *raster.Image, o Options) (*raster.Image, error) { return Vignette(m, 0, 10, 190, 108, o) },
 		"rotational":     func(m *raster.Image, o Options) (*raster.Image, error) { return RotationalBlur(m, 5, o) },
 	} {
 		b.Run(name, func(b *testing.B) {
