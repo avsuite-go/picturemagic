@@ -56,6 +56,9 @@ export LDFLAGS="-L$work/libraries/lib -Wl,--exclude-libs,libjpeg.a"
     --without-lqr --without-lzma --without-openexr --without-openjp2 --without-pango --without-raqm --without-raw \
     --without-rsvg --without-uhdr --without-webp --without-wmf --without-xml --without-zip --without-zstd \
     --with-zlib --with-bzlib --with-png --with-tiff --with-jpeg --with-fftw
+# With FFTW, the program finds a part of an image with an approximate method. The port uses the exact method, which is the usual one
+# without FFTW. Thus only the operations "-fft" and "-ift" can use the library.
+sed -i 's/defined(MAGICKCORE_FFTW_DELEGATE)/0/' MagickCore/compare.c
 make --silent -j"$(nproc)"
 make --silent install
 "$output/bin/magick" -version
