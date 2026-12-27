@@ -25,6 +25,7 @@ import (
 	"github.com/avsuite-go/imagelibs/jpeg"
 
 	"github.com/avsuite-go/picturemagic/format"
+	"github.com/avsuite-go/picturemagic/format/internal/bitio"
 )
 
 // JPEGOptions has the settings that only the JPEG method uses.
@@ -162,11 +163,11 @@ func decodeJPEG(b *Block, dst, src []byte) error {
 //   - rowBytes: the number of bytes in a row.
 func pack12(dst []byte, samples []uint16, n, rowBytes int) {
 	for row := range slices.Chunk(samples, n) {
-		w := bitWriter{out: dst[:0]}
+		w := bitio.Writer{Out: dst[:0]}
 		for _, v := range row {
-			w.put(uint32(v), 12)
+			w.Put(uint32(v), 12)
 		}
-		w.align(8)
+		w.Align(8)
 		dst = dst[rowBytes:]
 	}
 }

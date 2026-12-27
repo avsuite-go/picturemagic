@@ -68,7 +68,10 @@ func subimage(c *command.Call, images []*command.Picture) ([]*command.Picture, e
 	}
 	p, small := images[0], images[1]
 	metric := named(c, nil, "metric", "metric", compare.ParseMetric)
-	r, err := compare.Search(side(c, p), side(c, small), metric, searchOptions(c.Session, p, comparison(c, p)))
+	options := searchOptions(c.Session, p, comparison(c, p))
+	// As in ImageMagick, a metric whose high values are good stops after the first row with a value that is not negative.
+	options.Threshold = new(float64)
+	r, err := compare.Search(side(c, p), side(c, small), metric, options)
 	if errors.Is(err, compare.ErrSmall) {
 		c.Warn(fmt.Errorf("%w '%s'", err, p.File))
 		return images, nil
