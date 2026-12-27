@@ -34,11 +34,11 @@ func init() {
 		{Name: "TIFF", Description: "Tagged Image File Format", Detect: detect},
 		{Name: "TIFF64", Description: "Tagged Image File Format (64-bit)"},
 	} {
-		f.MIME, f.Decode, f.Encode = mime, decode, encode
+		f.Module, f.MIME, f.Decode, f.Encode = "TIFF", mime, decode, encode
 		format.Register(f)
 	}
 	format.Register(&format.Format{
-		Name: "GROUP4", Description: "Raw CCITT Group4", MIME: mime, Single: true, Decode: decodeGroup4, Encode: encodeGroup4,
+		Name: "GROUP4", Module: "TIFF", Description: "Raw CCITT Group4", MIME: mime, Single: true, Decode: decodeGroup4, Encode: encodeGroup4,
 	})
 }
 
