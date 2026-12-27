@@ -58,7 +58,7 @@ func TestMatch(t *testing.T) {
 		{CMYK, nil, []float32{1, 2, 3, 4}, []float32{1, 2, 3, 5}, 0, false},
 	} {
 		m := image(t, c.space, c.more, slices.Concat(c.a, c.b)...)
-		k := NewMatcher(m, m.ColorAt(0, 0), c.fuzz)
+		k := NewMatcher(m, m.ColorAt(0, 0), c.fuzz, c.fuzz)
 		if got := k.Match(m.Pix[len(c.a):]); got != c.want {
 			t.Errorf("case %d: %v and %v give %v", i, c.a, c.b, got)
 		}
