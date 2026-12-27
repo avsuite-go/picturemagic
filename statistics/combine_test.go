@@ -84,6 +84,34 @@ func TestCombine(t *testing.T) {
 	}
 }
 
+// TestPolynomial compares the sums of images with the C program.
+func TestPolynomial(t *testing.T) {
+	program := reftest.Find(t)
+	kinds := reftest.Kinds(t, 9, 7)
+	small, ink := reftest.Noise(t, 5, 12, raster.SRGB), reftest.Noise(t, 9, 7, raster.CMYK, raster.Alpha)
+	for name, list := range map[string][]*raster.Image{
+		"one": {kinds["color"]}, "two": {kinds["color"], small}, "alpha": {kinds["color alpha"], kinds["color"], kinds["gray alpha"]},
+		"gray": {kinds["gray"], kinds["gray alpha"], kinds["gray"]}, "mixed": {kinds["gray alpha"], kinds["color"]}, "ink": {small, ink},
+	} {
+		for text, terms := range map[string][]Term{
+			"0.5,1,0.25,2,0.1,0.5": {{0.5, 1}, {0.25, 2}, {0.1, 0.5}}, "1.5,3": {{1.5, 3}}, "0.2,0,-0.3,1": {{0.2, 0}, {-0.3, 1}},
+		} {
+			t.Run(name+"/"+text, func(t *testing.T) {
+				t.Parallel()
+				var layers []Layer
+				for _, m := range list {
+					layers = append(layers, Layer{Image: m})
+				}
+				got, _, err := Polynomial(layers, terms)
+				if err != nil {
+					t.Fatal(err)
+				}
+				reftest.Same(t, []*raster.Image{got}, program.ApplyList(t, list, "-poly", text), 1e-6)
+			})
+		}
+	}
+}
+
 // BenchmarkCombine measures some operators with five color images.
 func BenchmarkCombine(b *testing.B) {
 	m := reftest.Noise(b, 1920, 1080, raster.SRGB)
