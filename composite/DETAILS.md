@@ -1,0 +1,57 @@
+# Technical details of `composite`
+
+`Apply` puts a source image on a canvas and returns a new image. `Draw` does the same, but it can use the memory of the canvas again.
+Use `Draw` to put many images on one canvas.
+
+## Methods
+
+A `blend` has the calculations of one method: the alpha value of the result, the color, and the effect on the area around the source.
+To add a method:
+
+1. Add a constant and its name in `method.go`.
+2. Add its calculations to the table `blends`. Use one of these functions if possible:
+   - `separable` for a function of the two colors. The function does not include the alpha values.
+   - `premultiplied` for a function that includes the alpha values.
+   - `layer` for a method with a different rule for the alpha of the result.
+   - `together` for a method that uses all colors of a pixel at the same time.
+3. If the method reads settings, make its calculations in `newBlend`.
+
+The tests use all methods in the list automatically.
+
+`Over`, and `Copy` with the source fully on the canvas, have their own loops, because they are the most frequent methods.
+
+These methods are not available: `Blur`, `Displace`, `Distort`, `SaliencyBlend` and `SeamlessBlend`. `Apply` then returns
+`ErrMethod`.
+
+## Rules from ImageMagick
+
+- The samples of the source do not change to the color space of the canvas. A gray canvas gets the red samples of the source. A CMYK
+  canvas gets no black from an SRGB source.
+- `Method.ClipsToSource` tells if a method changes only the area below the source. `Options.Area` replaces this rule.
+- In the area around the source, `Options.Channels` has no effect.
+- In the area around the source, some methods use the virtual pixels of the source. If both images have an alpha channel, these pixels
+  are transparent, but only a CMYK canvas keeps their alpha values.
+- `Copy` multiplies the colors by the alpha value if the source is only partially on the canvas.
+- `Modulate` also changes the transparent pixels of the canvas.
+
+The results are the same as those of the C program, bit for bit. The order of the multiplications and additions is important for
+this.
+
+## Measured speed
+
+`go test ./composite -run '^$' -bench .` for two color images of 1920×1080 pixels, on a shared server with four processors. The times
+of the C program are the mean of 8 operations, and include a small part of its start.
+
+| Method | Go | C | Go, with alpha | C, with alpha |
+|---|---|---|---|---|
+| Over | 13 ms | 28 ms | 17 ms | 37 ms |
+| Copy | 8 ms | 17 ms | 9 ms | 22 ms |
+| Multiply | 15 ms | 35 ms | 21 ms | 41 ms |
+| SoftLight | 36 ms | 110 ms | 44 ms | 116 ms |
+| DstIn | 18 ms | 32 ms | 21 ms | 38 ms |
+| Dissolve | 17 ms | 33 ms | 21 ms | 41 ms |
+| Difference | 24 ms | 48 ms | 28 ms | 54 ms |
+| Luminize | 73 ms | 388 ms | 76 ms | 396 ms |
+
+Most of the time is in the loop `mix` and in the calls of the calculations. A separate loop for each method is faster, but the code
+is then much longer.
