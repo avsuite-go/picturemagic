@@ -12,7 +12,7 @@
 | `format/gif` | GIF and GIF87, with animations. |
 | `format/ico` | ICO, CUR, ICON and ICN. |
 | `format/internal` | Functions for palettes and for the pixels of Windows bitmaps, which several formats use. |
-| `format/png` | PNG and its variants from PNG8 to PNG64. |
+| `format/png` | PNG, its variants from PNG8 to PNG64, and MNG. |
 | `format/canvas` | XC, CANVAS and NULL, which make images with one color. |
 | `format/all` | Registers all formats. |
 | `geometry` | Reads the geometry arguments, such as `50%x20+3-4!`, and applies the gravity. |

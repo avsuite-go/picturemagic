@@ -89,6 +89,7 @@ type colorInfo struct {
 	invalid   bool
 	gamma     uint32 // The exponent, or 0. It is also there if the other information is not correct.
 	gammaRead bool   // There is a correct chunk gAMA.
+	inherited bool   // The exponent is from the animation, and not from the image.
 	points    *points
 	pointRead bool // There is a chunk cHRM.
 	standard  bool // There is a chunk sRGB.

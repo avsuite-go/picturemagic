@@ -35,6 +35,7 @@ type header struct {
 	depth         int
 	colorType     uint8
 	interlaced    bool
+	difference    bool // Red and blue are differences from green. Only an MNG file can have this.
 }
 
 // typeNames has the names of the types that the reader gives in a property.
@@ -43,12 +44,20 @@ var typeNames = map[uint8]string{
 }
 
 // parseHeader reads the chunk IHDR.
-func parseHeader(data []byte) (h header, err error) {
+//
+// Parameters:
+//   - data: the contents of the chunk.
+//   - inside: the image is in an MNG file, which permits more filters.
+func parseHeader(data []byte, inside bool) (h header, err error) {
 	if len(data) != 13 {
 		return h, fmt.Errorf("a header with %d bytes: %w", len(data), format.ErrCorrupt)
 	}
 	width, height := binary.BigEndian.Uint32(data), binary.BigEndian.Uint32(data[4:])
-	h = header{int(width), int(height), int(data[8]), data[9], data[12] == 1}
+	h = header{int(width), int(height), int(data[8]), data[9], data[12] == 1, false}
+	filter := data[11]
+	if inside && filter == 64 && (h.colorType == typeRGB || h.colorType == typeRGBA) {
+		filter, h.difference = 0, true
+	}
 	possible := false
 	switch h.colorType {
 	case typeGray:
@@ -58,7 +67,7 @@ func parseHeader(data []byte) (h header, err error) {
 	case typeRGB, typeGrayAlpha, typeRGBA:
 		possible = h.depth == 8 || h.depth == 16
 	}
-	if !possible || width == 0 || height == 0 || width|height > 1<<31-1 || data[10]|data[11] != 0 || data[12] > 1 {
+	if !possible || width == 0 || height == 0 || width|height > 1<<31-1 || data[10]|filter != 0 || data[12] > 1 {
 		return h, fmt.Errorf("the header has values that are not possible: %w", format.ErrCorrupt)
 	}
 	return h, nil
@@ -136,6 +145,18 @@ type decoder struct {
 	exif        single[[]byte]
 	texts       []text
 	textSize    int // The number of bytes of all texts.
+
+	shared            *shared      // The chunks of the animation, or nil for a PNG file.
+	defaultBackground raster.Color // The background of an image in an animation without a chunk for it.
+}
+
+// newDecoder returns a decoder with the settings of the user.
+func newDecoder(o *format.DecodeOptions) *decoder {
+	d := &decoder{o: o}
+	d.skipProfiles, _ = o.Defines.Get("profile:skip")
+	ignore, _ := o.Defines.Get("png:ignore-crc")
+	d.ignoreChecksums, _ = strconv.ParseBool(ignore)
+	return d
 }
 
 // decode reads a file. It is the function [format.Format.Decode].
@@ -143,18 +164,19 @@ func decode(s *format.Source, o *format.DecodeOptions) ([]*raster.Image, error) 
 	if s.Size() < smallest || string(s.Next(len(signature))) != signature {
 		return nil, fmt.Errorf("there is no signature, or the file is too short: %w", format.ErrCorrupt)
 	}
-	d := decoder{o: o}
-	d.skipProfiles, _ = o.Defines.Get("profile:skip")
-	ignore, _ := o.Defines.Get("png:ignore-crc")
-	d.ignoreChecksums, _ = strconv.ParseBool(ignore)
-	if err := d.chunks(s); err != nil {
-		return nil, err
-	}
-	m, err := d.image()
+	m, err := newDecoder(o).decode(s)
 	if err != nil {
 		return nil, err
 	}
 	return []*raster.Image{m}, nil
+}
+
+// decode reads an image. The file must be at the chunk IHDR. After the call, it is after the chunk IEND.
+func (d *decoder) decode(s *format.Source) (*raster.Image, error) {
+	if err := d.chunks(s); err != nil {
+		return nil, err
+	}
+	return d.image()
 }
 
 // chunks reads all chunks. A chunk that is necessary for the pixels must be correct. The reader ignores other chunks if they are
@@ -174,7 +196,7 @@ func (d *decoder) chunks(s *format.Source) error {
 		finished = finished || d.pixels != nil && c.name != "IDAT"
 		switch c.name {
 		case "IHDR":
-			d.header, err = parseHeader(c.data)
+			d.header, err = parseHeader(c.data, d.shared != nil)
 		case "PLTE":
 			err = d.addPalette(c.data)
 		case "IDAT":
@@ -300,6 +322,14 @@ func (d *decoder) addPalette(data []byte) error {
 		return nil
 	}
 	limit := 3 * 256
+	if d.shared != nil && len(data) == 0 && d.colorType == typePalette { // An empty palette selects that of the animation.
+		data, d.transparent = d.shared.palette, d.shared.alphas
+		if len(d.transparent) > len(data)/3 {
+			d.transparent = nil
+		}
+	} else {
+		d.transparent = nil // It must be after the palette.
+	}
 	if len(data) == 0 || len(data) > limit || len(data)%3 != 0 {
 		if d.colorType != typePalette {
 			return nil
@@ -310,7 +340,6 @@ func (d *decoder) addPalette(data []byte) error {
 		limit = 3 << d.depth
 	}
 	d.palette = data[:min(len(data), limit)]
-	d.transparent = nil // It must be after the palette.
 	return nil
 }
 
@@ -397,6 +426,9 @@ func (d *decoder) image() (*raster.Image, error) {
 	if d.colors.invalid { // The gamma stays, but not as the contents of a correct chunk.
 		d.colors = colorInfo{invalid: true, gamma: d.colors.gamma}
 	}
+	if d.shared != nil {
+		d.inherit(d.shared)
+	}
 	d.checkTransparent()
 	linear := d.colors.exponent() > 0.75
 	space := raster.SRGB
@@ -422,6 +454,9 @@ func (d *decoder) image() (*raster.Image, error) {
 	m, err := d.o.NewImage(d.width, d.height, space, more...)
 	if err != nil {
 		return nil, err
+	}
+	if d.shared != nil {
+		m.Page = d.shared.page
 	}
 	if err := d.immediate(m, d.before); err != nil {
 		return nil, err
@@ -509,6 +544,9 @@ func (d *decoder) metadata(m *raster.Image, linear bool) {
 	if known && m.Intent == raster.IntentUnknown {
 		m.Intent = intent
 	}
+	if d.shared != nil && m.Intent == raster.IntentUnknown {
+		m.Intent = d.shared.intent
+	}
 	if c.gamma != 0 {
 		m.Gamma = c.exponent()
 	}
@@ -520,6 +558,12 @@ func (d *decoder) metadata(m *raster.Image, linear bool) {
 	}
 	if d.offset != nil {
 		m.Page.X, m.Page.Y = int(int32(binary.BigEndian.Uint32(d.offset))), int(int32(binary.BigEndian.Uint32(d.offset[4:])))
+	}
+	if d.shared != nil { // The position in the animation has priority.
+		m.Page.X, m.Page.Y = d.shared.page.X, d.shared.page.Y
+		if m.Background = d.defaultBackground; d.shared.background != nil {
+			m.Background = *d.shared.background
+		}
 	}
 	if d.resolution != nil {
 		x, y := binary.BigEndian.Uint32(d.resolution), binary.BigEndian.Uint32(d.resolution[4:])
@@ -612,7 +656,7 @@ func (d *decoder) setProperties(m *raster.Image) {
 	if d.transparent != nil {
 		set("tRNS", found)
 	}
-	if d.colors.gamma != 0 && !d.colors.invalid {
+	if d.colors.gamma != 0 && !d.colors.invalid && !d.colors.inherited {
 		set("gAMA", "gamma=%s (See Gamma, above)", significant(m.Gamma, 8))
 	}
 	if d.resolution != nil {
@@ -640,7 +684,7 @@ type rowReader struct {
 	*header
 	source   io.Reader
 	row, up  []byte // The current row and the row above it. The first byte is the filter.
-	expanded []byte // The samples of a row with one byte for each, if they have less than 8 bits.
+	expanded []byte // A copy of the samples, if they have less than 8 bits or if they are differences.
 }
 
 // newRowReader starts to read the pixels. It returns an error if the data cannot be sufficient for the size of the image.
@@ -668,6 +712,8 @@ func newRowReader(h *header, parts [][]byte) (*rowReader, error) {
 	r.row, r.up = make([]byte, 1+h.rowSize(h.width)), make([]byte, 1+h.rowSize(h.width))
 	if h.depth < 8 {
 		r.expanded = make([]byte, h.width)
+	} else if h.difference {
+		r.expanded = make([]byte, h.rowSize(h.width))
 	}
 	return r, nil
 }
@@ -692,6 +738,11 @@ func (r *rowReader) next(columns int) ([]byte, error) {
 	if r.depth < 8 {
 		expandBits(r.expanded[:columns], row[1:], r.depth)
 		return r.expanded[:columns], nil
+	}
+	if r.difference {
+		copy(r.expanded, row[1:])
+		addGreen(r.expanded[:size], r.step(), r.depth)
+		return r.expanded[:size], nil
 	}
 	return row[1:], nil
 }

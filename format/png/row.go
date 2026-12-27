@@ -15,6 +15,8 @@
 
 package png
 
+import "encoding/binary"
+
 // The functions in this file operate on rows of bytes. The reader and the writer both use them.
 
 // pass is one of the images with less resolution in an interlaced file.
@@ -159,5 +161,24 @@ func packBits(dst, src []byte, depth int) {
 	for i, v := range src {
 		bit := i * depth
 		dst[bit/8] |= v << (8 - depth - bit%8)
+	}
+}
+
+// addGreen adds the sample of green to the samples of red and blue.
+//
+// Parameters:
+//   - row: the samples of a row, which change.
+//   - step: the number of bytes of a pixel.
+//   - depth: the number of bits of a sample, which is 8 or 16.
+func addGreen(row []byte, step, depth int) {
+	for ; len(row) >= step; row = row[step:] {
+		if depth == 8 {
+			row[0] += row[1]
+			row[2] += row[1]
+			continue
+		}
+		green := binary.BigEndian.Uint16(row[2:])
+		binary.BigEndian.PutUint16(row, binary.BigEndian.Uint16(row)+green)
+		binary.BigEndian.PutUint16(row[4:], binary.BigEndian.Uint16(row[4:])+green)
 	}
 }

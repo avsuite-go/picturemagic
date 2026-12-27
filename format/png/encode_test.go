@@ -27,11 +27,12 @@ import (
 )
 
 // contents returns the chunks of a file as texts. The function decompresses the contents, because the port and zlib do not find the
-// same repetitions. It joins the parts of the pixels, and removes the time.
+// same repetitions. It joins the parts of the pixels, and removes the time. The file has one image or an animation.
 func contents(t testing.TB, file []byte) (list []string) {
 	t.Helper()
 	s := format.NewSource(file)
-	if string(s.Next(len(signature))) != signature {
+	animated := bytes.HasPrefix(file, []byte(animationSignature))
+	if string(s.Next(len(signature))) != signature && !animated {
 		t.Fatalf("there is no signature: %.40q", file)
 	}
 	var pixels []byte
@@ -54,8 +55,16 @@ func contents(t testing.TB, file []byte) (list []string) {
 			if all == nil {
 				t.Fatal("the pixels are damaged")
 			}
-			return append(list, "IDAT "+string(all))
+			if list, pixels = append(list, "IDAT "+string(all)), nil; !animated {
+				return list
+			}
+			continue
+		case "MEND":
+			return list
 		case "tIME":
+			if animated { // The C program writes it also if the image has no time.
+				continue
+			}
 			data = nil
 		case "zTXt", "iCCP":
 			expand(2)
@@ -69,9 +78,17 @@ func contents(t testing.TB, file []byte) (list []string) {
 }
 
 // sameContents reports the first difference between two files.
-func sameContents(t testing.TB, got, want []byte) {
+//
+// Parameters:
+//   - got: the file of the port.
+//   - want: the file of the C program.
+//   - ignored: the names of chunks that can be different.
+func sameContents(t testing.TB, got, want []byte, ignored ...string) {
 	t.Helper()
-	a, b := contents(t, got), contents(t, want)
+	list := func(file []byte) []string {
+		return slices.DeleteFunc(contents(t, file), func(text string) bool { return slices.Contains(ignored, text[:4]) })
+	}
+	a, b := list(got), list(want)
 	for i := range max(len(a), len(b)) {
 		var x, y string
 		if i < len(a) {
