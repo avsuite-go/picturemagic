@@ -126,6 +126,9 @@ func New(width, height int, space Colorspace, more ...Channel) (*Image, error) {
 	}
 	m := &Image{Space: space, Depth: 16, width: width, height: height, channels: channels}
 	m.Metadata = Metadata{Gamma: 1 / 2.2, Intent: Perceptual, Animation: Animation{Ticks: 100}, Background: White}
+	if space.IsGray() {
+		m.Intent = IntentUnknown
+	}
 	for i := range m.offsets {
 		m.offsets[i] = int8(slices.Index(channels, Channel(i)))
 	}

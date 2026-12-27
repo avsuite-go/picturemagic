@@ -13,8 +13,11 @@ package main
 
 import (
 	"bytes"
+	"io/fs"
+	"maps"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
@@ -53,8 +56,10 @@ func files(t *testing.T) map[string]string {
 	return found
 }
 
-// timing agrees with the times at the end of an information line, and in the dates. They are different for each run.
-var timing = regexp.MustCompile(`[0-9.]+u [0-9]+:[0-9.]+|[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:+]+`)
+// timing agrees with the times at the end of an information line, and in the dates. They are different for each run. It also agrees
+// with the version, and with values that the C program does not round to 0 because it calculates with 80 bits.
+var timing = regexp.MustCompile(`[0-9.]+u [0-9]+:[0-9.]+|[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:+]+|` +
+	`(Pixels per second|User time|Elapsed time|Version): .*|(skewness): (0|-?[0-9.]+e-[12][0-9])\n`)
 
 // sources are the files for the tests.
 var sources = map[string]string{
@@ -104,6 +109,14 @@ var lines = [][]string{
 	{"red.ppm", "-set", "page", "9x9+1+2", "-set", "units", "PixelsPerInch", "-set", "density", "30", "-set", "dispose", "none", "-set", "delay", "9", "-format", "%g %x %U %D %T", "info:"},
 	{"red.ppm", "-set", "comment", "x", "-strip", "-format", "[%c]", "info:"}, {"red.ppm", "-identify", "-format", "%m", "-identify", "null:"},
 	{"red.ppm", "(", "null:"}, {"red.ppm", "-gravity", "zz", "null:"}, {"red.ppm", "-foo", "null:"}, {"red.ppm", "-resize", "null:"}, {"-repage", "5x5", "null:"},
+	// All information.
+	{"red.ppm", "-verbose", "info:"}, {"gray.pgm", "-verbose", "info:"}, {"pair.pam", "-verbose", "info:"}, {"noise.ppm", "-verbose", "-identify", "null:"},
+	{"noise.ppm", "-colorspace", "CMYK", "-verbose", "info:"}, {"noise.ppm", "-channel", "RB", "-verbose", "info:"}, {"noise.ppm", "-colorspace", "HSL", "-verbose", "info:"}, {"noise.ppm", "-colorspace", "RGB", "-verbose", "info:"},
+	{"noise.ppm", "-colorspace", "XYZ", "-verbose", "info:"}, {"noise.ppm", "-colorspace", "gray", "-verbose", "info:"}, {"noise.ppm", "-colors", "5", "-verbose", "info:"},
+	{"noise.ppm", "-depth", "3", "-precision", "12", "-verbose", "info:"}, {"-size", "5x4", "xc:none", "-colors", "3", "-verbose", "info:"}, {"-size", "5x4", "xc:rgba(10,20,30,0.3)", "-verbose", "info:"},
+	{"red.ppm", "-set", "registry:x", "y", "-quality", "40", "-delay", "5", "-bordercolor", "red", "-compose", "multiply", "-intensity", "Rec709Luma", "-set", "comment", "hi", "-set", "Zed", "1",
+		"-background", "none", "-mattecolor", "#102030", "-transparent-color", "blue", "-density", "30x40", "-units", "PixelsPerInch", "-page", "9x9+1+2", "-loop", "1", "-verbose", "-identify", "null:"},
+	{"noise.ppm", "-format", "%[type] %[bit-depth] %# %[min] %[maxima] %[mean] %[median] %[standard-deviation] %[entropy] %[kurtosis] %k", "-precision", "10", "info:"},
 	// The operations for colors.
 	{"noise.ppm", "-colors", "5", "out.ppm"}, {"noise.ppm", "-dither", "none", "-colors", "7", "out.ppm"}, {"noise.ppm", "-colorspace", "gray", "out.pgm"},
 	{"noise.ppm", "-dither", "FloydSteinberg", "-define", "dither:diffusion-amount=60%", "-treedepth", "4", "-colors", "6", "out.ppm"},
@@ -156,7 +169,7 @@ var lines = [][]string{
 	{"noise.ppm", "-brightness-contrast", "30", "out.ppm"},
 	{"noise.ppm", "-sigmoidal-contrast", "5x40%", "out.ppm"},
 	{"noise.ppm", "+sigmoidal-contrast", "5", "out.ppm"},
-	{"noise.ppm", "-negate", "out.ppm"},
+	{"noise.ppm", "-evaluate add 5", "out.ppm"},
 	{"noise.ppm", "+negate", "out.ppm"},
 	{"noise.ppm", "-solarize", "40%", "out.ppm"},
 	{"noise.ppm", "-black-threshold", "40%", "out.ppm"},
@@ -178,10 +191,10 @@ var lines = [][]string{
 	{"noise.ppm", "-modulate", "120", "out.ppm"},
 	{"noise.ppm", "-modulate", "90,120,30", "out.ppm"},
 	{"noise.ppm", "-define", "modulate:colorspace=hsb", "-modulate", "90,120,30", "out.ppm"},
-	{"noise.ppm", "-channel", "RB", "-negate", "out.ppm"},
+	{"noise.ppm", "-channel", "RB", "-evaluate add 5", "out.ppm"},
 	{"noise.ppm", "-channel", "G", "-evaluate", "set", "50%", "out.ppm"},
-	{"noise.ppm", "-channel", "R", "-gamma", "2", "+channel", "-negate", "out.ppm"},
-	{"noise.ppm", "-channel", "zz", "-negate", "out.ppm"},
+	{"noise.ppm", "-channel", "R", "-gamma", "2", "+channel", "-evaluate add 5", "out.ppm"},
+	{"noise.ppm", "-channel", "zz", "-evaluate add 5", "out.ppm"},
 	{"noise.ppm", "-channel", "red,blue", "-normalize", "out.ppm"},
 	{"noise.ppm", "-channel", "G", "-threshold", "50%", "out.ppm"},
 }
@@ -250,6 +263,88 @@ func TestReference(t *testing.T) {
 			if timing.ReplaceAllString(got.Files[name], "TIME") != timing.ReplaceAllString(data, "TIME") {
 				t.Errorf("%q: the file %s is %.200q\nand not %.200q", args, name, got.Files[name], data)
 			}
+		}
+	}
+}
+
+// toolLines are the command lines for the tools with their own rules. The character ; is between two command lines.
+const toolLines = `identify red.ppm noise.ppm;identify pair.pam;identify -format %f:%n:%s:%p:%w: pair.pam red.ppm;identify -verbose pair.pam;
+identify -foo red.ppm;identify red.ppm -resize 50%;identify red.ppm -format %w noise.ppm;identify -format;
+identify -verbose -format %w red.ppm;identify -list compose;identify -evaluate add 5 -format %[mean] red.ppm;identify -colorspace gray red.ppm;
+identify -strip -set comment hi -format %c red.ppm;identify *.pgm;identify -depth 8 -precision 3 -verbose red.ppm noise.ppm;
+mogrify red.ppm;mogrify -flip noise.ppm;mogrify -flip red.ppm nofile noise.ppm;mogrify -flop red.ppm -flip noise.ppm;mogrify -format pam noise.ppm;
+mogrify -path sub -evaluate add 5 noise.ppm pair.pam;mogrify -path sub -format pgm pair.pam;mogrify -foo red.ppm;mogrify -path nodir red.ppm;mogrify -resize 50%;
+mogrify -flop +remap pair.pam;mogrify -format ppm pair.pam;mogrify ppm:noise.ppm;mogrify -format pgm ppm:noise.ppm;mogrify -flip wrong.pam;
+mogrify -depth 8 -size 3x2 -crop 2x2+1+0 noise.ppm red.ppm;mogrify -flip -- noise.ppm;mogrify -format;mogrify -set comment %w noise.ppm;
+mogrify -flip many%d.ppm;mogrify -colors 3 -flip -colorspace gray noise.ppm;mogrify -write out.ppm -flip noise.ppm;mogrify -flip *.ppm;
+convert noise.ppm -set comment %w -format %c info:;convert noise.ppm -resize 50% out.pam`
+
+// inDirectory runs a program in a new directory with the files for the tests. It returns the output, the exit code and all files.
+//
+// Parameters:
+//   - program: runs the program and returns its output and exit code.
+func inDirectory(t *testing.T, program func() (string, int)) result {
+	t.Helper()
+	t.Chdir(t.TempDir())
+	names := map[string]string{"wrong.pam": sources["noise.ppm"], "many%d.ppm": sources["noise.ppm"]}
+	maps.Copy(names, sources)
+	for name, data := range names {
+		if err := os.WriteFile(name, []byte(data), 0o640); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Mkdir("sub", 0o755); err != nil {
+		t.Fatal(err)
+	}
+	r := result{Files: map[string]string{}}
+	r.Output, r.Code = program()
+	r.Output = timing.ReplaceAllString(r.Output, "TIME")
+	err := filepath.WalkDir(".", func(path string, e fs.DirEntry, err error) error {
+		if err != nil || e.IsDir() {
+			return err
+		}
+		info, err := e.Info()
+		if err != nil {
+			return err
+		}
+		data, err := os.ReadFile(path)
+		r.Files[path] = info.Mode().String() + timing.ReplaceAllString(string(data), "TIME")
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return r
+}
+
+// TestTools compares the tools with the C program.
+func TestTools(t *testing.T) {
+	program := reftest.Find(t)
+	for line := range strings.SplitSeq(toolLines, ";") {
+		args := strings.Fields(line)
+		want := inDirectory(t, func() (string, int) {
+			output, err := program.Try(nil, args...)
+			if e, failed := err.(*exec.ExitError); failed {
+				return string(output), e.ExitCode()
+			}
+			return string(output), 0
+		})
+		var stderr bytes.Buffer
+		got := inDirectory(t, func() (string, int) {
+			var stdout bytes.Buffer
+			code := run(args, strings.NewReader(""), &stdout, &stderr)
+			return stdout.String(), code
+		})
+		if got.Code != want.Code || got.Output != want.Output {
+			t.Errorf("%q:\nthe result is %d, %q\nand not       %d, %q\nmessages: %s", args, got.Code, got.Output, want.Code, want.Output, &stderr)
+		}
+		for name := range want.Files {
+			if got.Files[name] != want.Files[name] {
+				t.Errorf("%q: the file %s is %.200q\nand not %.200q", args, name, got.Files[name], want.Files[name])
+			}
+		}
+		if len(got.Files) != len(want.Files) {
+			t.Errorf("%q: the number of files is %d, not %d", args, len(got.Files), len(want.Files))
 		}
 	}
 }
