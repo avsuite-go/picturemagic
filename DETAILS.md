@@ -2,36 +2,21 @@
 
 ## Packages
 
-| Package | Contents |
-|---|---|
-| `raster` | The image type, color spaces, and the change between integers and samples. |
-| `transform` | Resize with all filters, crop, trim, extent, turn, mirror, and other changes of size and position. |
-| `format` | The list of the formats, detection, limits, and the functions `Decode` and `Encode`. |
-| `format/pnm` | PBM, PGM, PPM, PNM, PAM, PFM and PHM. |
-| `format/bmp` | BMP, BMP2, BMP3, DIB and ICODIB. |
-| `format/gif` | GIF and GIF87, with animations. |
-| `format/ico` | ICO, CUR, ICON and ICN. |
-| `format/internal` | Functions for palettes and for the pixels of Windows bitmaps, which several formats use. |
-| `format/png` | PNG and its variants from PNG8 to PNG64. |
-| `format/canvas` | XC, CANVAS and NULL, which make images with one color. |
-| `format/all` | Registers all formats. |
-| `geometry` | Reads the geometry arguments, such as `50%x20+3-4!`, and applies the gravity. |
-| `colors` | Changes between color spaces, the reduction of colors, types, depth and contrast, the names of the colors, and the text form of colors, such as `rgb(255,0,0)`. |
-| `statistics` | The mean, median, entropy and other values of the samples, the list of the colors, the signature, and the most simple type and depth. |
-| `lookup` | The replacement of colors with colors from a table, which is a second image. |
-| `layers` | Operations for the images of an animation, such as `Coalesce`. |
-| `policy` | The security rules from the file `policy.xml`, and the resource limits. |
-| `command` | The options, their order rules, the settings, the names of files, and the percent escapes. |
-| `command/operators` | Connects the operations of the library to the options. |
-| `cmd/picmagic` | The command-line program. |
-| `internal/parallel` | Divides the rows of an image between the processors. |
-| `internal/glob` | Compares names with patterns, such as `*.{png,gif}`. |
-| `internal/number` | Reads numbers with the rules of the C library. |
-| `internal/reftest` | Compares the port with the C program. |
-| `internal/ledger` | The list of all parts of ImageMagick, and which parts the port has. |
+The comment at the start of each package tells what the package does. This command shows the first sentence of all comments:
+
+```sh
+go list -f '{{.ImportPath}}: {{.Doc}}' ./...
+```
+
+- `raster` has the image type. All other packages use it.
+- `format` and the packages in it read and write files.
+- The other packages in the main directory have the operations, with one package for each group.
+- `command` has the command line, and `command/operators` connects the operations to it.
+- `internal` has the tests against the C program, and the ledger. The ledger tells which parts of ImageMagick the port has.
 
 A package with special behavior or benchmarks has its own `DETAILS.md` in its directory, such as [colors](colors/DETAILS.md). Write
 details that are only about one package there. Then changes to different packages do not change the same file.
+For the same reason, a new format, option or package does not change `README.md` or this file.
 
 ## Samples
 
