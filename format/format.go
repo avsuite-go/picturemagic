@@ -1,0 +1,164 @@
+// Copyright 2026 The PictureMagic authors
+//
+// Licensed under the ImageMagick License (the "License"); you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//	https://imagemagick.org/license/
+//
+// Unless required by applicable law or agreed to in writing, software distributed under the License is distributed on an
+// "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the License for the specific
+// language governing permissions and limitations under the License.
+
+// Package format has the list of the file formats, and the functions that read and write images.
+//
+// A package for a format registers it in its init function. Thus a program has only the formats whose packages it imports. The
+// package format/all imports all of them.
+package format
+
+import (
+	"errors"
+	"fmt"
+	"io"
+	"slices"
+	"strings"
+
+	"github.com/avsuite-go/picturemagic/raster"
+)
+
+// These errors tell why a function cannot read or write an image. The functions add details to them.
+var (
+	ErrCorrupt     = errors.New("the file is damaged")
+	ErrUnknown     = errors.New("the format is not known")
+	ErrUnsupported = errors.New("the port does not support this yet")
+	ErrLimit       = errors.New("the image is larger than the limit")
+)
+
+// Format describes one format name. Several names can have the same functions.
+type Format struct {
+	Name        string // The name in capital letters, which is also the usual extension of the files.
+	Description string
+	MIME        string
+
+	// Detect tells if a file has this format. The parameter is the start of the file. It is nil if only the name of the file
+	// can tell this.
+	Detect func(start []byte) bool
+	// Decode reads all images of a file. It is nil if the port cannot read the format.
+	Decode func(s *Source, o *DecodeOptions) ([]*raster.Image, error)
+	// Encode writes images. It is nil if the port cannot write the format. It does not change the images.
+	Encode func(w io.Writer, images []*raster.Image, o *EncodeOptions) error
+}
+
+// DecodeOptions has the options for all readers. The value nil is not permitted for a [Format], but [Decode] accepts it.
+type DecodeOptions struct {
+	// Limits stops files that need too much memory. The value nil selects [DefaultLimits].
+	Limits *Limits
+
+	used int64 // The number of bytes that the images of the file use.
+}
+
+// EncodeOptions has the options for all writers. The value nil is not permitted for a [Format], but [Encode] accepts it.
+type EncodeOptions struct {
+	// Name is the name of the format. [Encode] sets it, because the names of a family select different variants.
+	Name string
+	// Uncompressed selects no compression. In formats with a text variant, it selects this variant.
+	Uncompressed bool
+}
+
+// formats has the registered formats by name.
+var formats = map[string]*Format{}
+
+// Register adds formats. It panics if a name is already there, because this is an error in the program.
+func Register(list ...*Format) {
+	for _, f := range list {
+		if formats[f.Name] != nil {
+			panic("format: the name " + f.Name + " is registered two times")
+		}
+		formats[f.Name] = f
+	}
+}
+
+// Find returns the format with a name, or nil. The function ignores the case of the letters.
+func Find(name string) *Format { return formats[strings.ToUpper(name)] }
+
+// All returns the registered formats in alphabetical order.
+func All() []*Format {
+	list := make([]*Format, 0, len(formats))
+	for _, f := range formats {
+		list = append(list, f)
+	}
+	slices.SortFunc(list, func(a, b *Format) int { return strings.Compare(a.Name, b.Name) })
+	return list
+}
+
+// detect returns the format of a file. The start of the file has priority over the name.
+//
+// Parameters:
+//   - data: the file.
+//   - name: the name of the format that the caller expects, or an empty string.
+func detect(data []byte, name string) (*Format, error) {
+	for _, f := range All() {
+		if f.Detect != nil && f.Detect(data) {
+			return f, nil
+		}
+	}
+	if f := Find(name); f != nil {
+		return f, nil
+	}
+	return nil, fmt.Errorf("%q: %w", name, ErrUnknown)
+}
+
+// Decode reads all images of a file.
+//
+// Parameters:
+//   - data: the file.
+//   - name: the format for files that do not start with a signature, such as the extension of the file. It can be empty.
+//   - o: the options, or nil.
+func Decode(data []byte, name string, o *DecodeOptions) ([]*raster.Image, error) {
+	f, err := detect(data, name)
+	if err != nil {
+		return nil, err
+	}
+	if f.Decode == nil {
+		return nil, fmt.Errorf("read %s: %w", f.Name, ErrUnsupported)
+	}
+	options := DecodeOptions{}
+	if o != nil {
+		options.Limits = o.Limits
+	}
+	if options.Limits == nil {
+		options.Limits = &DefaultLimits
+	}
+	images, err := f.Decode(NewSource(data), &options)
+	if err != nil {
+		return nil, fmt.Errorf("read %s: %w", f.Name, err)
+	}
+	return images, nil
+}
+
+// Encode writes images to a file.
+//
+// Parameters:
+//   - w: the destination.
+//   - images: the images. There must be one or more.
+//   - name: the name of the format.
+//   - o: the options, or nil.
+func Encode(w io.Writer, images []*raster.Image, name string, o *EncodeOptions) error {
+	f := Find(name)
+	switch {
+	case f == nil:
+		return fmt.Errorf("%q: %w", name, ErrUnknown)
+	case f.Encode == nil:
+		return fmt.Errorf("write %s: %w", f.Name, ErrUnsupported)
+	case len(images) == 0:
+		return fmt.Errorf("write %s: there is no image", f.Name)
+	}
+	options := EncodeOptions{}
+	if o != nil {
+		options = *o
+	}
+	options.Name = f.Name
+	if err := f.Encode(w, images, &options); err != nil {
+		return fmt.Errorf("write %s: %w", f.Name, err)
+	}
+	return nil
+}

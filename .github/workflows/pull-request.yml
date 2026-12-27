@@ -1,0 +1,68 @@
+# Test only the packages that a pull request can break.
+name: Pull request
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  select:
+    name: Select packages
+    runs-on: ubuntu-24.04
+    outputs:
+      packages: ${{ steps.affected.outputs.packages }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: ./.github/actions/setup
+      - name: Check the format of the code
+        run: test -z "$(gofmt -l . | tee /dev/stderr)"
+      - name: Find the affected packages
+        id: affected
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          go run ./internal/tools/affected "$BASE" > affected.txt
+          cat affected.txt
+          echo "packages=$(tr '\n' ' ' < affected.txt | sed 's/ $//')" >> "$GITHUB_OUTPUT"
+
+  test:
+    name: Test (${{ matrix.runner }})
+    needs: select
+    if: needs.select.outputs.packages != ''
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup
+      - uses: ./.github/actions/test
+        with:
+          packages: ${{ needs.select.outputs.packages }}
+
+  # GitHub does not report the names of the test jobs if they do not run. This job gives one result for all jobs.
+  passed:
+    name: CI passed
+    needs: [select, test]
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check the results
+        env:
+          SELECT: ${{ needs.select.result }}
+          TEST: ${{ needs.test.result }}
+          PACKAGES: ${{ needs.select.outputs.packages }}
+        run: |
+          echo "select: $SELECT, test: $TEST"
+          test "$SELECT" = success
+          # The test job can be skipped only if there are no affected packages.
+          test "$TEST" = "$(test -z "$PACKAGES" && echo skipped || echo success)"
