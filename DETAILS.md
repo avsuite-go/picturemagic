@@ -47,10 +47,10 @@ no longer correct, such as the page after a crop.
 4. Return an error that wraps `format.ErrCorrupt` for damaged files. Return `format.ErrUnsupported` for a part that is missing. Do
    not write a result that is different from the result of ImageMagick.
 5. Set `Format.Single` if a file can have only one image. For a format without files, such as `xc:red`, write `Format.Generate`.
-6. Import the package in `format/all`.
+6. Import the package in a new file in `format/all`.
 7. Add a comparison with the C program, a test with damaged files, a fuzz test and a benchmark. `format/pnm/pnm_test.go` is an
    example.
-8. Change the state in `internal/ledger/ledger.csv`.
+8. Write the state in the ledger.
 
 ## Add an operation
 
@@ -60,7 +60,7 @@ no longer correct, such as the page after a crop.
    special function for each color space.
 3. Add a comparison with the C program for images with and without alpha, and for gray and color. Add a benchmark.
 4. Register the option of the command line. See [command](command/DETAILS.md).
-5. Change the state of the options and operations in the ledger.
+5. Write the state of the options and operations in the ledger.
 
 `internal/reftest` has functions for this. `Program.Apply` sends an image to the C program without a loss of precision, and
 `Kinds` makes the test images. `transform/transform_test.go` is an example.
@@ -81,12 +81,15 @@ programs can compress in different ways. If a result cannot be the same, write t
 
 ## Ledger
 
-Each line of `internal/ledger/ledger.csv` is one format, option, operation or method of ImageMagick. The states are `todo`,
-`partial`, `done` and `excluded`. Partial and excluded lines have a note.
+Each line of `internal/ledger/parts.csv` is one format, option, operation or method of ImageMagick. The files in
+`internal/ledger/states` have the states `partial`, `done` and `excluded`. Partial and excluded lines have a note. All other parts have
+the state `todo`.
+
+Make a new file in `states` for new work, with the name of the format or the area. Then two pull requests do not change the same file. If
+two files have the same part, `done` has priority over `partial`. Remove the old line if it is no longer correct.
 
 ```sh
 go run ./internal/tools/ledger summary                 # Print the number of parts in each state.
-go run ./internal/tools/ledger sort                    # Correct the order of the lines.
 go run ./internal/tools/ledger update PROGRAM SOURCE   # Get the parts of a new version of ImageMagick.
 ```
 

@@ -104,10 +104,36 @@ func isScreen(space raster.Colorspace) bool {
 	return space == raster.SRGB || space == raster.Transparent
 }
 
-// setMetadata sets the metadata for a new color space. The type changes only for gray and for CMYK.
+// Relabel returns an image with the same samples in a different color space. The function does not convert the samples. A gray image
+// gives equal samples to the three color channels, and a gray result gets the samples of red.
+//
+// Parameters:
+//   - m: the image. It does not change.
+//   - space: the color space of the result.
+//   - more: the channels of the result that are not colors.
+func Relabel(m *raster.Image, space raster.Colorspace, more ...raster.Channel) (*raster.Image, error) {
+	result, err := m.Arrange(space, more...)
+	if err != nil {
+		return nil, err
+	}
+	if result.Type = m.Type; space != m.Space {
+		setLight(result)
+		if space == raster.CMYK {
+			result.Type = m.Type
+		}
+	}
+	return result, nil
+}
+
+// setMetadata sets the metadata after a conversion to a new color space.
 func setMetadata(m *raster.Image) {
 	m.Profiles.Delete("icc")
 	m.Profiles.Delete("icm")
+	setLight(m)
+}
+
+// setLight sets the gamma and the intent for a new color space. The type changes only for gray and for CMYK.
+func setLight(m *raster.Image) {
 	m.Gamma, m.Chromaticities, m.Intent = 1/2.2, nil, raster.Perceptual
 	switch m.Space {
 	case raster.GRAY:

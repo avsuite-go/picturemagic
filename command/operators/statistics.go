@@ -71,7 +71,7 @@ func evaluateSequence(c *command.Call, images []*command.Picture) ([]*command.Pi
 	for _, p := range images {
 		layers = append(layers, statistics.Layer{Image: p.Image, FilterOptions: filterOptions(c, p)})
 	}
-	m, base, err := statistics.Combine(layers, operator, seed(c, images[0]))
+	m, base, err := statistics.Combine(layers, operator, c.Seed(images[0]))
 	if err != nil {
 		return nil, err
 	}

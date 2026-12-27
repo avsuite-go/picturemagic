@@ -243,8 +243,8 @@ func (o Operator) IsNoise() bool { return o >= OpGaussianNoise && o <= OpUniform
 //   - seed: the number for the noise operators. Refer to [NoiseOptions].
 func Calculation(operator Operator, seed *uint64) func(p, v float64) float64 {
 	if noise, known := noises[operator]; known {
-		random := newGenerator(seed)
-		return func(p, v float64) float64 { return random.noise(p, noise, v) }
+		numbers := newGenerator(seed)
+		return func(p, v float64) float64 { return numbers.noise(p, noise, v) }
 	}
 	return operators[operator].calculate
 }

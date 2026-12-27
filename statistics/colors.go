@@ -115,6 +115,41 @@ func count(m *raster.Image, limit int) ([]Entry, bool) {
 	return t.entries, true
 }
 
+// Unique returns an image with one row that has each color of an image one time.
+//
+// The order of the colors is the same as in ImageMagick. It compares the most important bit of blue, green and red first, then the
+// next bits. The function does not use the last bit of the 8 bits, thus some almost equal colors stay in the order of the pixels.
+//
+// Parameters:
+//   - m: the image. It does not change.
+func Unique(m *raster.Image) (*raster.Image, error) {
+	entries, _ := count(m, math.MaxInt)
+	key := func(e Entry) (result uint32) {
+		red, green, blue, alpha := raster.To8(e.Red), raster.To8(e.Green), raster.To8(e.Blue), uint8(0)
+		if m.Has(raster.Alpha) {
+			alpha = raster.To8(e.Alpha)
+		}
+		for bit := 7; bit > 0; bit-- {
+			for _, v := range [...]uint8{alpha, blue, green, red} {
+				result = result<<1 | uint32(v>>bit&1)
+			}
+		}
+		return result
+	}
+	slices.SortStableFunc(entries, func(a, b Entry) int { return cmp.Compare(key(a), key(b)) })
+	result, err := m.NewLike(len(entries), 1)
+	if err != nil {
+		return nil, err
+	}
+	n := len(m.Channels())
+	for i, e := range entries {
+		for j, c := range m.Channels() {
+			result.Pix[i*n+j] = [...]float32{e.Red, e.Green, e.Blue, e.Black, e.Alpha, 0}[c]
+		}
+	}
+	return result.Direct(false, false)
+}
+
 // Colors returns the number of different colors in an image.
 func Colors(m *raster.Image) int {
 	entries, _ := count(m, math.MaxInt)
