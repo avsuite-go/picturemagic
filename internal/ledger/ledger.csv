@@ -222,13 +222,13 @@ format,PIX,todo,r,,
 format,PJPEG,todo,rw,,
 format,PLASMA,todo,r,,
 format,PM,todo,rw,,
-format,PNG,todo,rw,,
-format,PNG00,todo,rw,,
-format,PNG24,todo,rw,,
-format,PNG32,todo,rw,,
-format,PNG48,todo,rw,,
-format,PNG64,todo,rw,,
-format,PNG8,todo,rw,,
+format,PNG,partial,rw,,Without the define png:preserve-colormap
+format,PNG00,partial,rw,,Without the define png:preserve-colormap
+format,PNG24,partial,rw,,Without the define png:preserve-colormap
+format,PNG32,partial,rw,,Without the define png:preserve-colormap
+format,PNG48,partial,rw,,Without the define png:preserve-colormap
+format,PNG64,partial,rw,,Without the define png:preserve-colormap
+format,PNG8,partial,rw,,Without the define png:preserve-colormap
 format,PNM,done,rw,,
 format,POCKETMOD,todo,rw,,
 format,PPM,done,rw,,

@@ -16,5 +16,6 @@ package all
 
 import (
 	_ "github.com/avsuite-go/picturemagic/format/canvas" // XC, CANVAS, NULL.
+	_ "github.com/avsuite-go/picturemagic/format/png"    // PNG, PNG00, PNG8, PNG24, PNG32, PNG48, PNG64.
 	_ "github.com/avsuite-go/picturemagic/format/pnm"    // PBM, PGM, PPM, PNM, PAM, PFM, PHM.
 )
