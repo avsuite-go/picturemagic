@@ -28,7 +28,7 @@ import (
 
 	"github.com/avsuite-go/picturemagic/colors"
 	"github.com/avsuite-go/picturemagic/command"
-	"github.com/avsuite-go/picturemagic/format"
+	"github.com/avsuite-go/picturemagic/composite"
 	"github.com/avsuite-go/picturemagic/geometry"
 	"github.com/avsuite-go/picturemagic/internal/number"
 	"github.com/avsuite-go/picturemagic/raster"
@@ -313,18 +313,26 @@ func extent(c *command.Call, p *command.Picture) (*raster.Image, error) {
 	if err != nil {
 		return nil, err
 	}
-	if text, found := c.Setting(p, "compose"); found {
-		if name, _ := command.MatchName("compose", text); name != "Over" && name != "Undefined" {
-			return nil, fmt.Errorf("-extent with -compose %s: %w", text, format.ErrUnsupported)
-		}
-	}
 	if r.Width == 0 {
 		r.Width = p.Width()
 	}
 	if r.Height == 0 {
 		r.Height = p.Height()
 	}
-	return transform.Extent(p.Image, r.Width, r.Height, r.X, r.Y, p.Background)
+	method := composeMethod(c.Setting(p, "compose"))
+	if method == composite.Over {
+		return transform.Extent(p.Image, r.Width, r.Height, r.X, r.Y, p.Background)
+	}
+	canvas, err := transform.NewCanvas(p.Image, r.Width, r.Height, p.Background)
+	if err != nil {
+		return nil, err
+	}
+	o := composition(c, p)
+	o.X, o.Y, o.Area = -max(r.X, -math.MaxInt), -max(r.Y, -math.MaxInt), composite.SourceArea
+	if _, found := c.Setting(p, "compose:clamp"); !found {
+		o.NoClamp = true
+	}
+	return composite.Draw(canvas, p.Image, method, o)
 }
 
 // splice puts empty columns and rows into an image.

@@ -35,7 +35,7 @@ func init() {
 	}})
 	command.Register("combine", command.Handler{List: combine})
 	command.Register("channel-fx", command.Handler{List: func(c *command.Call, list []*command.Picture) ([]*command.Picture, error) {
-		images, err := channels.Mix(pixels(list), c.Arg())
+		images, err := channels.Mix(images(list), c.Arg())
 		return derived(list[0], images), err
 	}})
 }
@@ -49,18 +49,9 @@ func derived(p *command.Picture, images []*raster.Image) []*command.Picture {
 	return results
 }
 
-// pixels returns the images of a list of pictures.
-func pixels(list []*command.Picture) []*raster.Image {
-	images := make([]*raster.Image, len(list))
-	for i, p := range list {
-		images[i] = p.Image
-	}
-	return images
-}
-
 // combine makes one image from the brightness of all images. The argument of the option "+combine" is the color space.
 func combine(c *command.Call, list []*command.Picture) ([]*command.Picture, error) {
-	images := pixels(list)
+	images := images(list)
 	space := channels.CombinedSpace(images)
 	if c.Plus() {
 		name, _ := command.MatchName("colorspace", c.Arg())

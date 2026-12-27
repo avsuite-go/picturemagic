@@ -22,6 +22,7 @@ import (
 
 	"github.com/avsuite-go/picturemagic/colors"
 	"github.com/avsuite-go/picturemagic/command"
+	"github.com/avsuite-go/picturemagic/composite"
 	"github.com/avsuite-go/picturemagic/geometry"
 	"github.com/avsuite-go/picturemagic/internal/number"
 	"github.com/avsuite-go/picturemagic/raster"
@@ -66,6 +67,7 @@ func init() {
 	register("negate", func(c *command.Call, p *command.Picture) (*raster.Image, error) {
 		return colors.Negate(p.Image, c.Plus(), p.Selection), nil
 	})
+	register("alpha", alpha)
 	register("white-balance", whiteBalance)
 	command.Register("channel", command.Handler{Image: channel})
 }
@@ -73,6 +75,16 @@ func init() {
 // register connects an option to an operation that gives one image for each image.
 func register(name string, operation func(*command.Call, *command.Picture) (*raster.Image, error)) {
 	command.Register(name, command.Handler{Image: command.Single(operation)})
+}
+
+// alpha changes the alpha channel.
+func alpha(c *command.Call, p *command.Picture) (*raster.Image, error) {
+	name, _ := command.MatchName("alpha", c.Arg())
+	change, known := composite.ParseAlphaChange(name)
+	if !known {
+		return nil, c.Invalid(c.Arg())
+	}
+	return composite.SetAlpha(p.Image, change, p.Selection)
 }
 
 // channel selects the channels that the next operations change. The option "+channel" selects the usual ones.
@@ -103,6 +115,15 @@ func evaluate(c *command.Call, p *command.Picture) (*raster.Image, error) {
 func isTrue(text string) bool {
 	switch strings.ToLower(text) {
 	case "true", "on", "yes", "1":
+		return true
+	}
+	return false
+}
+
+// isFalse tells if a text is one of the words for false.
+func isFalse(text string) bool {
+	switch strings.ToLower(text) {
+	case "false", "off", "no", "0":
 		return true
 	}
 	return false

@@ -28,14 +28,23 @@ func init() {
 //   - change: the operation. It must not change its input.
 func sequence(change func([]*raster.Image) ([]*raster.Image, error)) func(*command.Call, []*command.Picture) ([]*command.Picture, error) {
 	return func(_ *command.Call, pictures []*command.Picture) ([]*command.Picture, error) {
-		images, err := change(pixels(pictures))
+		changed, err := change(images(pictures))
 		if err != nil {
 			return nil, err
 		}
-		results := make([]*command.Picture, len(images))
-		for i, m := range images {
+		results := make([]*command.Picture, len(changed))
+		for i, m := range changed {
 			results[i] = pictures[i].With(m)
 		}
 		return results, nil
 	}
+}
+
+// images returns the images without the other information.
+func images(pictures []*command.Picture) []*raster.Image {
+	list := make([]*raster.Image, len(pictures))
+	for i, p := range pictures {
+		list[i] = p.Image
+	}
+	return list
 }

@@ -70,7 +70,9 @@ func (s Space) Decode(c [3]float64) [3]float64 {
 //   - method: the calculation.
 //   - space: the color space of the samples.
 func Intensity(method raster.Intensity, space raster.Colorspace) func(red, green, blue float64) float64 {
-	light := transfer(method, space == raster.SRGB, space == raster.RGB)
+	screen := space == raster.SRGB || space == raster.GRAY
+	linear := space == raster.RGB || space == raster.LinearGRAY
+	light := transfer(method, screen, linear)
 	return func(red, green, blue float64) float64 {
 		return brightness(method, pixel{x: red, y: green, z: blue}.each(light))
 	}

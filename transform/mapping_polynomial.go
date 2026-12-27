@@ -187,7 +187,7 @@ func newScaleRotateTranslate(f *frame, args []float64) (mapping, error) {
 	if math.Abs(scaleX) < epsilon || math.Abs(scaleY) < epsilon {
 		return nil, fmt.Errorf("the scale is 0: %w", ErrArguments)
 	}
-	sin, cos := sinCos(radians(angle))
+	sin, cos := number.SinCos(radians(angle))
 	a := &affine{cos / scaleX, sin / scaleX, 0, -sin / scaleY, cos / scaleY, 0}
 	a[2] = x - float64(newX*a[0]) - float64(newY*a[1])
 	a[5] = y - float64(newX*a[3]) - float64(newY*a[4])

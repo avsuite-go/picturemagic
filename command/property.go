@@ -66,7 +66,7 @@ var letters = map[byte]property{
 	'z': func(_ *Session, p *Picture) string { return strconv.Itoa(p.Depth) },
 	'A': func(_ *Session, p *Picture) string {
 		if p.Has(raster.Alpha) {
-			return "Blend"
+			return p.AlphaMode.String()
 		}
 		return "Undefined"
 	},
@@ -139,7 +139,7 @@ var properties = map[string]property{
 		return ""
 	},
 	"opaque": func(_ *Session, p *Picture) string {
-		if opaque(p.Image) {
+		if p.IsOpaque() {
 			return "True"
 		}
 		return "False"
@@ -312,17 +312,4 @@ func bounds(p *Picture) geometry.Rect {
 		return geometry.Rect{}
 	}
 	return r
-}
-
-// opaque tells if no pixel of an image is transparent.
-func opaque(m *raster.Image) bool {
-	if !m.Has(raster.Alpha) {
-		return true
-	}
-	for i, n := m.Offset(raster.Alpha), len(m.Channels()); i < len(m.Pix); i += n {
-		if m.Pix[i] != raster.Max {
-			return false
-		}
-	}
-	return true
 }
