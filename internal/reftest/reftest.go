@@ -38,7 +38,16 @@ const Variable = "MAGICK_REFERENCE"
 const Version = "7.1.2-39"
 
 // Program is the C program of ImageMagick.
-type Program struct{ path string }
+type Program struct {
+	path        string
+	environment []string
+}
+
+// With returns the program with more environment variables, such as "NAME=VALUE".
+func (p Program) With(environment ...string) Program {
+	p.environment = slices.Concat(p.environment, environment)
+	return p
+}
 
 // Find returns the C program, or skips the test.
 func Find(t testing.TB) Program {
@@ -47,7 +56,7 @@ func Find(t testing.TB) Program {
 	if path == "" {
 		t.Skip(Variable + " is not set")
 	}
-	p := Program{path}
+	p := Program{path: path}
 	if version := string(p.Run(t, nil, "-version")); !strings.Contains(version, "ImageMagick "+Version+" Q16-HDRI") {
 		t.Fatalf("%s is not ImageMagick %s Q16-HDRI: %s", path, Version, version)
 	}
@@ -62,7 +71,7 @@ func Find(t testing.TB) Program {
 func (p Program) Try(input []byte, args ...string) ([]byte, error) {
 	cmd := exec.Command(p.path, args...)
 	// The configuration of the computer must not change the result.
-	cmd.Env = []string{"HOME=/nonexistent", "LC_ALL=C"}
+	cmd.Env = append([]string{"HOME=/nonexistent", "LC_ALL=C"}, p.environment...)
 	cmd.Stdin = bytes.NewReader(input)
 	return cmd.Output()
 }
@@ -104,11 +113,18 @@ type Image struct {
 func (p Program) Read(t testing.TB, file []byte, format string) []Image {
 	t.Helper()
 	images := parseDetails(t, p.Run(t, file, format+":-", "-format", detailsFormat, "info:-"))
+	comments := strings.Split(string(p.Run(t, file, format+":-", "-format", "%[comment]\x1e", "info:-")), "\x1e")
+	raw := []byte(nil)
+	if len(images) > 0 {
+		raw = p.Run(t, file, slices.Concat([]string{format + ":-"}, exact, []string{images[0].channels() + ":-"})...)
+	}
 	for index := range images {
 		m := &images[index]
-		source := format + ":-[" + strconv.Itoa(index) + "]"
-		m.Comment = string(p.Run(t, file, source, "-format", "%[comment]", "info:-"))
-		m.Pix = p.samples(t, file, source, *m)
+		m.Comment = comments[index]
+		m.Pix, raw = unpack(t, raw, *m)
+	}
+	if len(raw) != 0 {
+		t.Fatalf("the C program gives %d more bytes", len(raw))
 	}
 	return images
 }
@@ -135,21 +151,6 @@ func parseDetails(t testing.TB, text []byte) []Image {
 
 // exact has the arguments that let the C program write samples as numbers with 64 bits.
 var exact = []string{"-define", "quantum:format=floating-point", "-depth", "64", "-endian", "LSB"}
-
-// samples returns the samples of an image. The program writes them as numbers with 64 bits, thus they are exact.
-//
-// Parameters:
-//   - file: the file.
-//   - source: the format and the index of the image.
-//   - m: the image with its size and color space.
-func (p Program) samples(t testing.TB, file []byte, source string, m Image) []float32 {
-	t.Helper()
-	pix, rest := unpack(t, p.Run(t, file, slices.Concat([]string{source}, exact, []string{m.channels() + ":-"})...), m)
-	if len(rest) != 0 {
-		t.Fatalf("the C program gives %d more bytes", len(rest))
-	}
-	return pix
-}
 
 // channels returns the name of the format that has all samples of an image.
 func (m *Image) channels() string {
@@ -288,13 +289,8 @@ func expand(m *raster.Image) []float32 {
 	return out
 }
 
-// Convert sends an image to the C program, applies operations to it, and returns the result.
-//
-// Parameters:
-//   - m: the image.
-//   - args: the operations and settings, for example "-colorspace", "Lab".
-func (p Program) Convert(t testing.TB, m *raster.Image, args ...string) Image {
-	t.Helper()
+// input returns the samples of an image, and the arguments that let the C program read them. The samples have 64 bits.
+func input(m *raster.Image) (raw []byte, args []string) {
 	channels, all := "RGB", expand(m)
 	if m.Space == raster.CMYK {
 		channels = "CMYK"
@@ -302,14 +298,35 @@ func (p Program) Convert(t testing.TB, m *raster.Image, args ...string) Image {
 	if m.Has(raster.Alpha) {
 		channels += "A"
 	}
-	raw := make([]byte, 0, 8*len(all))
+	raw = make([]byte, 0, 8*len(all))
 	for i, v := range all {
 		if i%5 < 3 || i%5 == 3 && m.Space == raster.CMYK || i%5 == 4 && m.Has(raster.Alpha) {
 			raw = binary.LittleEndian.AppendUint64(raw, math.Float64bits(float64(v)/raster.Max))
 		}
 	}
-	command := append(slices.Clone(exact), "-size", fmt.Sprintf("%dx%d", m.Width(), m.Height()), channels+":-",
+	return raw, append(slices.Clone(exact), "-size", fmt.Sprintf("%dx%d", m.Width(), m.Height()), channels+":-",
 		"-set", "colorspace", m.Space.String())
+}
+
+// Describe sends an image to the C program, and returns the text for a pattern with percent escapes.
+//
+// Parameters:
+//   - m: the image.
+//   - pattern: the pattern, such as "%w %[mean]".
+func (p Program) Describe(t testing.TB, m *raster.Image, pattern string) string {
+	t.Helper()
+	raw, command := input(m)
+	return string(p.Run(t, raw, append(command, "-precision", "15", "-format", pattern, "info:-")...))
+}
+
+// Convert sends an image to the C program, applies operations to it, and returns the result.
+//
+// Parameters:
+//   - m: the image.
+//   - args: the operations and settings, for example "-colorspace", "Lab".
+func (p Program) Convert(t testing.TB, m *raster.Image, args ...string) Image {
+	t.Helper()
+	raw, command := input(m)
 	command = append(command, args...)
 	// The program would change the samples to SRGB when it writes them, thus the name of the space changes before that.
 	const line = `{"Width":%w,"Height":%h,"Space":"%[colorspace]"}` + "\n"

@@ -344,7 +344,7 @@ func (e *encoder) write(index, count int) error {
 	packed, failures := make([][]byte, n), make([]error, n)
 	block := e.block()
 	pack := e.packer()
-	parallel.Each(n, func(i int) {
+	parallel.Tasks(n, func(i int) {
 		plane, position := i/blocks, i%blocks
 		data := e.pixels(position%across*e.blockWidth, position/across*e.blockHeight, plane, pack)
 		packed[i], failures[i] = block.Encode(data)

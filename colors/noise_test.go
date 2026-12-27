@@ -64,9 +64,17 @@ func TestSelected(t *testing.T) {
 			},
 		}
 	}
-	for method := IntensityUnknown; method <= RootMeanSquare; method++ {
+	for method := raster.IntensityUnknown; method <= raster.RootMeanSquare; method++ {
 		work["gray "+method.String()] = operation{[]string{"-grayscale", method.String()},
 			func(m *raster.Image, _ raster.Selection) (*raster.Image, error) { return Grayscale(m, method) }}
+	}
+	for method := raster.IntensityUnknown; method <= raster.RootMeanSquare; method++ {
+		work["intensity "+method.String()] = operation{[]string{"-intensity", method.String(), "-threshold", "30%"},
+			func(m *raster.Image, s raster.Selection) (*raster.Image, error) {
+				m = m.Clone()
+				m.Intensity = method
+				return Threshold(m, 0.3*raster.Max, s)
+			}}
 	}
 	for method := ThresholdUnknown; method <= Triangle; method++ {
 		work["threshold "+method.String()] = operation{[]string{"-auto-threshold", method.String()},
@@ -105,7 +113,7 @@ func BenchmarkSelected(b *testing.B) {
 		"gaussian":       func() error { _, err := AddNoise(m, GaussianNoise, 1, NoiseOptions{}); return err },
 		"gaussian seed":  func() error { _, err := AddNoise(m, GaussianNoise, 1, NoiseOptions{Seed: &seed}); return err },
 		"poisson":        func() error { _, err := AddNoise(m, PoissonNoise, 1, NoiseOptions{}); return err },
-		"gray":           func() error { _, err := Grayscale(m, Rec709Luminance); return err },
+		"gray":           func() error { _, err := Grayscale(m, raster.Rec709Luminance); return err },
 		"auto threshold": func() error { _, err := AutoThreshold(m, Otsu, 0); return err },
 		"correction":     func() error { Correct(m, Correction{Saturation: 1}); return nil },
 	} {

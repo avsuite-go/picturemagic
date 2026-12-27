@@ -27,6 +27,27 @@ gives exit code 11. A warning does not stop the program.
 
 The options `-extract` and `file[50x50]` call the functions of `-crop` and `-resize`.
 
+## Tools
+
+`identify`, `convert` and `mogrify` are tools with their own rules. The name of the tool is the first argument. `command.RegisterTool`
+adds a tool. `convert` has the usual rules, but it replaces percent escapes only in the options for texts, such as `-set`.
+
+`identify` and `mogrify` work on one file after the other with `Session.files`. All options before the name of a file change its
+images. The operations for the full list come after the operations for single images. An error in one file does not stop the work on
+the subsequent files.
+
+`mogrify` writes a temporary file in the same directory, and then gives it the name of the old file. Thus an error does not damage
+the old file.
+
+## Security rules and limits
+
+The program calls `Session.UsePolicy` one time at the start. See the [details of the policy](../policy/DETAILS.md). In this package, use
+these functions:
+
+- `Session.ReadData` reads a file, and `Session.readList` reads a file that the user gives with `@`. Do not use `os.ReadFile`.
+- `Session.checkWrite` examines the format and the name of a file before the program writes it.
+- `raster.New` returns an error for an image that is larger than the limits. Thus an operation does not have to examine the size.
+
 ## Tables
 
 `options.csv` has all options with their arguments and flags. `names.csv` has the names of values, such as the gravities. A tool makes
@@ -42,6 +63,10 @@ go run ./internal/tools/options PATH_TO_IMAGEMAGICK_SOURCE
 - The information line shows the time since the start of the program. It does not show the time of the processor.
 - `-thumbnail` does not write the property `software`, because it has the address of ImageMagick.
 - After `-shear`, `%[channels]` does not count the unused alpha channel of ImageMagick.
+- The skewness of a symmetrical distribution is 0. ImageMagick can show a very small number, such as 1e-20.
+- After an error in one file, `identify` shows the information of the subsequent files. ImageMagick does not show it.
+- `mogrify` and `identify` do not permit parentheses.
+- With `-verbose`, `mogrify` shows the name of the new file, and not the name of the temporary file.
 - An unmatched bracket in a percent escape is always an error.
 
 ## Measured speed

@@ -32,14 +32,24 @@ import (
 //   - args: the arguments for the change, such as "-crop" and "10x10+1+2".
 func (p Program) Apply(t testing.TB, m *raster.Image, args ...string) []Image {
 	t.Helper()
-	file := miff(m)
+	return p.ApplyList(t, []*raster.Image{m}, args...)
+}
+
+// ApplyList lets the C program change a list of images, and returns the results. All images must have the same depth.
+//
+// Parameters:
+//   - list: the images. They must not have a palette.
+//   - args: the arguments for the change, such as "-coalesce".
+func (p Program) ApplyList(t testing.TB, list []*raster.Image, args ...string) []Image {
+	t.Helper()
+	file := miff(list...)
 	images := parseDetails(t, p.Run(t, file, slices.Concat([]string{"MIFF:-"}, args, []string{"-format", detailsFormat, "info:-"})...))
 	if len(images) == 0 {
 		t.Fatal("the C program gives no image")
 	}
 	raw := p.Run(t, file, slices.Concat([]string{"MIFF:-"}, args, exact, []string{images[0].channels() + ":-"})...)
 	for i := range images {
-		images[i].Depth = m.Depth // The depth of the file above is only for the transfer.
+		images[i].Depth = list[0].Depth // The depth of the file above is only for the transfer.
 		images[i].Pix, raw = unpack(t, raw, images[i])
 	}
 	return images
@@ -58,21 +68,33 @@ func File(t testing.TB, m *raster.Image) string {
 // miff returns a file in the MIFF format with numbers of 64 bits.
 //
 // Parameters:
-//   - m: the image.
-func miff(m *raster.Image) []byte {
+//   - list: the images.
+func miff(list ...*raster.Image) []byte {
 	var b bytes.Buffer
-	fmt.Fprintf(&b, "id=ImageMagick  version=1.0\nclass=DirectClass  colors=0  colorspace=%v\n", m.Space)
-	if m.Has(raster.Alpha) {
-		b.WriteString("alpha-trait=Blend\n")
-	}
-	fmt.Fprintf(&b, "columns=%d  rows=%d  depth=64\ncompression=None  endian=MSB\nquantum:format={floating-point}\n",
-		m.Width(), m.Height())
-	if m.Page != (raster.Page{}) {
-		fmt.Fprintf(&b, "page=%dx%d%+d%+d\n", m.Page.Width, m.Page.Height, m.Page.X, m.Page.Y)
-	}
-	fmt.Fprintf(&b, "orientation=%v\ndispose=%v\n\f\n:\x1a", m.Orientation, m.Animation.Dispose)
-	for _, v := range m.Pix {
-		b.Write(binary.BigEndian.AppendUint64(nil, math.Float64bits(float64(v)/raster.Max)))
+	for _, m := range list {
+		fmt.Fprintf(&b, "id=ImageMagick  version=1.0\nclass=DirectClass  colors=0  colorspace=%v\n", m.Space)
+		if m.Has(raster.Alpha) {
+			b.WriteString("alpha-trait=Blend\n")
+		}
+		fmt.Fprintf(&b, "columns=%d  rows=%d  depth=64\ncompression=None  endian=MSB\nquantum:format={floating-point}\n",
+			m.Width(), m.Height())
+		if m.Page != (raster.Page{}) {
+			fmt.Fprintf(&b, "page=%dx%d%+d%+d\n", m.Page.Width, m.Page.Height, m.Page.X, m.Page.Y)
+		}
+		if r := m.Resolution; r != (raster.Resolution{}) {
+			fmt.Fprintf(&b, "resolution=%gx%g units=%v\n", r.X, r.Y, r.Unit)
+		}
+		if c := m.Background; c != raster.White {
+			fmt.Fprintf(&b, "background-color=#%04X%04X%04X\n", raster.To16(c.Red), raster.To16(c.Green), raster.To16(c.Blue))
+		}
+		if m.Space.IsGray() && m.Chromaticities == nil { // Without this, the program uses the values for SRGB.
+			b.WriteString("red-primary=0,0  green-primary=0,0  blue-primary=0,0  white-point=0,0\n")
+		}
+		a := m.Animation
+		fmt.Fprintf(&b, "orientation=%v\nrendering-intent=%v\ndispose=%v\ndelay=%d\niterations=%d\n\f\n:\x1a", m.Orientation, m.Intent, a.Dispose, a.Delay, a.Iterations)
+		for _, v := range m.Pix {
+			b.Write(binary.BigEndian.AppendUint64(nil, math.Float64bits(float64(v)/raster.Max)))
+		}
 	}
 	return b.Bytes()
 }
@@ -117,5 +139,14 @@ func Kinds(t testing.TB, width, height int) map[string]*raster.Image {
 //   - format: the name of the format of the file.
 //   - args: the settings, such as "-quality" and "50".
 func (p Program) TryEncode(m *raster.Image, format string, args ...string) ([]byte, error) {
-	return p.Try(miff(m), slices.Concat([]string{"MIFF:-"}, args, []string{format + ":-"})...)
+	return p.TryEncodeList([]*raster.Image{m}, format, args...)
+}
+
+// TryEncodeList is the same as [Program.TryEncode], but the file has several images.
+//
+// Parameters:
+//   - list: the images.
+//   - format, args: refer to [Program.TryEncode].
+func (p Program) TryEncodeList(list []*raster.Image, format string, args ...string) ([]byte, error) {
+	return p.Try(miff(list...), slices.Concat([]string{"MIFF:-"}, args, []string{format + ":-"})...)
 }

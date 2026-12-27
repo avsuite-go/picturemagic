@@ -52,11 +52,8 @@ func TestGolden(t *testing.T) {
 	}
 }
 
-// TestSpaces examines colors that the port cannot read, and the color of a pixel.
-func TestSpaces(t *testing.T) {
-	if _, err := Parse("lab(50%,0,0)"); !errors.Is(err, ErrSpace) {
-		t.Errorf("the error is %v", err)
-	}
+// TestAt examines an empty text and the color of a pixel.
+func TestAt(t *testing.T) {
 	if s, err := Parse(" "); err != nil || s.Name(6) != "white" {
 		t.Errorf("an empty text gives %v, %v", s, err)
 	}
@@ -67,6 +64,9 @@ func TestSpaces(t *testing.T) {
 	copy(m.Pix[5:], []float32{0, 257, 514, 771, raster.Max})
 	if got := At(m, 1, 0).Function(6); got != "cmyka(0,1,2,3,1)" {
 		t.Errorf("the pixel is %s", got)
+	}
+	if got := At(m, 1, 0).Tuple(false, 6); got != "(0,257,514,771,65535)" {
+		t.Errorf("the components are %s", got)
 	}
 }
 

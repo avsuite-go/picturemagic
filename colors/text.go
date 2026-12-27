@@ -21,8 +21,10 @@ import (
 	"fmt"
 	"iter"
 	"math"
+	"slices"
 	"strconv"
 	"strings"
+	"sync"
 
 	"github.com/avsuite-go/picturemagic/internal/number"
 	"github.com/avsuite-go/picturemagic/raster"
@@ -30,11 +32,8 @@ import (
 
 const epsilon = 1e-12 // Values with a smaller difference are equal.
 
-// These errors tell why [Parse] cannot read a color.
-var (
-	ErrUnknown = errors.New("the color is not known")
-	ErrSpace   = errors.New("the port does not support colors in this color space yet")
-)
+// ErrUnknown tells that [Parse] cannot read a color.
+var ErrUnknown = errors.New("the color is not known")
 
 // Spec is a color with the information that its text contains.
 type Spec struct {
@@ -84,6 +83,9 @@ type Named struct {
 //
 //go:embed names.txt
 var table string
+
+// named has the result of [All].
+var named = sync.OnceValue(func() []Named { return slices.Collect(All()) })
 
 // byName has the colors by the name in small letters.
 var byName = func() map[string]Named {
@@ -176,13 +178,6 @@ func parseHex(text string) (Spec, bool) {
 	return s, true
 }
 
-// spaces has the color spaces that a color can have.
-var spaces = map[string]raster.Colorspace{"srgb": raster.SRGB, "rgb": raster.RGB, "gray": raster.GRAY,
-	"lineargray": raster.LinearGRAY, "cmyk": raster.CMYK}
-
-// others has the names of the color spaces that the port does not have yet.
-const others = " adobe98 cat02lms cielab cmy displayp3 hclp hsi jzazbz lab lch lchab lchuv lms log luv ohta oklab oklch prophoto rec601ycbcr rec709ycbcr scrgb transparent undefined xyy xyz ycbcr ydbdr ycc yiq ypbpr yuv "
-
 // parseFunction reads a color with the name of a color space and its components.
 func parseFunction(text string) (Spec, error) {
 	name, arguments, _ := strings.Cut(text, "(")
@@ -210,10 +205,7 @@ func parseFunction(text string) (Spec, error) {
 	convert, space := hues[name], raster.SRGB
 	if convert == nil {
 		var known bool
-		if space, known = spaces[word]; !known {
-			if strings.Contains(others, " "+word+" ") {
-				return s, ErrSpace
-			}
+		if space, known = raster.ParseColorspace(word); !known {
 			return s, ErrUnknown
 		}
 	}
@@ -232,7 +224,7 @@ func parseFunction(text string) (Spec, error) {
 		return named, err
 	}
 	for i, part := range []*float32{&s.Red, &s.Green, &s.Blue}[:min(3, c.count)] {
-		*part = float32(scale * c.values[i])
+		*part = sampleOf(s.Space, i, c.values[i], scale)
 	}
 	s.HasAlpha = s.HasAlpha || c.slash
 	if c.count > 3 {
@@ -260,6 +252,49 @@ func parseFunction(text string) (Spec, error) {
 		s.Red, s.Green, s.Blue = float32(p.x), float32(p.y), float32(p.z)
 	}
 	return s, nil
+}
+
+// sampleOf returns the sample for the number of a component in a text.
+//
+// Parameters:
+//   - space: the color space.
+//   - i: the position of the component, from 0 to 2.
+//   - v: the number.
+//   - scale: the sample for the number 1 in a color space without special rules.
+func sampleOf(space raster.Colorspace, i int, v, scale float64) float32 {
+	angle := func() float64 { return raster.Max * math.Mod(math.Mod(v, 360)+360, 360) / 360 }
+	switch {
+	case space == raster.Oklch && i == 2, i == 2 && hasAngle(space):
+		return float32(angle())
+	case space == raster.Oklch:
+		return float32(raster.Max * v)
+	case !isLab(space):
+		return float32(scale * v)
+	case i == 0:
+		return float32(raster.Max * v / 100)
+	default:
+		return float32(float64(scale*v) + (raster.Max+1)/2.0)
+	}
+}
+
+// isHue tells if the first component of a color space is a hue from 0 to 360 and the other two are percentages.
+func isHue(space raster.Colorspace) bool {
+	switch space {
+	case raster.HCL, raster.HCLp, raster.HSB, raster.HSI, raster.HSL, raster.HSV:
+		return true
+	default:
+		return false
+	}
+}
+
+// isLab tells if a color space has a lightness from 0 to 100, and then components that can be negative or an angle.
+func isLab(space raster.Colorspace) bool {
+	return space == raster.Lab || space == raster.Oklab || hasAngle(space)
+}
+
+// hasAngle tells if a color space is a form of Lab with an angle.
+func hasAngle(space raster.Colorspace) bool {
+	return space == raster.LCH || space == raster.LCHab || space == raster.LCHuv
 }
 
 // components has the numbers of a color.
@@ -311,7 +346,7 @@ func parseComponents(text string) components {
 func (s Spec) Name(precision int) string {
 	if s.Space == raster.SRGB {
 		near := func(a, b float32) bool { return math.Abs(float64(a)-float64(b)) < epsilon }
-		for n := range All() {
+		for _, n := range named() {
 			if n.Standards&SVG != 0 && near(n.Red, s.Red) && near(n.Green, s.Green) && near(n.Blue, s.Blue) &&
 				(near(n.Alpha, s.Alpha) || !s.HasAlpha && n.Alpha == raster.Max) {
 				return n.Name
@@ -326,27 +361,81 @@ func (s Spec) Name(precision int) string {
 // Parameters:
 //   - precision: the number of digits in a number.
 func (s Spec) Function(precision int) string {
-	parts := []float32{s.Red, s.Green, s.Blue}
-	scale, unit := 255.0, ""
-	switch {
-	case s.Space == raster.CMYK:
-		parts = append(parts, s.Black)
-	case !fits8(s.Red, s.Green, s.Blue):
-		scale, unit = 100, "%"
-	}
-	if len(s.Space.Channels()) == 1 {
-		parts = parts[:1]
-	}
-	texts := make([]string, 0, 5)
-	for _, v := range parts {
-		texts = append(texts, number.Format(scale*(1.0/raster.Max)*float64(v), precision)+unit)
+	texts := s.components(true, precision)
+	if s.Space.IsGray() {
+		texts = slices.Delete(texts, 1, 3)
 	}
 	name := strings.ToLower(s.Space.String())
 	if s.HasAlpha {
 		name += "a"
-		texts = append(texts, number.Format((1.0/raster.Max)*float64(s.Alpha), precision))
 	}
 	return name + "(" + strings.Join(texts, ",") + ")"
+}
+
+// Tuple returns the components in parentheses, such as "(255,0,0)". A gray color also has three components.
+//
+// Parameters:
+//   - standard: use the ranges of the standard for colors in SVG files. If not, the range agrees with the depth of the color.
+//   - precision: the number of digits in a number.
+func (s Spec) Tuple(standard bool, precision int) string {
+	return "(" + strings.Join(s.components(standard, precision), ",") + ")"
+}
+
+// components returns the texts of all components of a color.
+//
+// Parameters:
+//   - standard: use the ranges of the standard for colors in SVG files. If not, the range agrees with the depth of the color.
+//   - precision: the number of digits in a number.
+func (s Spec) components(standard bool, precision int) []string {
+	usual := 255.0
+	switch {
+	case !standard && s.Depth > 8:
+		usual = raster.Max
+	case standard && s.Space.IsSRGBCompatible() && !fits8(s.Red, s.Green, s.Blue):
+		usual = 100
+	}
+	text := func(v, scale float64) string {
+		t := number.Format(scale*(1.0/raster.Max)*v, precision)
+		if scale == 100 && !isLab(s.Space) {
+			t += "%"
+		}
+		return t
+	}
+	texts := make([]string, 0, 5)
+	for i, sample := range []float32{s.Red, s.Green, s.Blue} {
+		v, scale := float64(sample), usual
+		switch {
+		case isHue(s.Space):
+			scale = 100
+			if i == 0 {
+				scale = 360
+			}
+		case s.Space == raster.XYZ:
+			v /= 2.55
+		case s.Space == raster.Oklch:
+			scale = 1
+			if i == 2 {
+				scale = 360
+			}
+		case i == 0 && standard && isLab(s.Space):
+			scale = 100
+		case i == 1 && standard && isLab(s.Space), i == 2 && s.Space == raster.Lab:
+			v -= raster.Max / 2.0
+		case i == 2 && hasAngle(s.Space):
+			v *= 360.0 / 255.0
+		}
+		texts = append(texts, text(v, scale))
+	}
+	if s.Space == raster.CMYK {
+		texts = append(texts, text(float64(s.Black), usual))
+	}
+	if s.HasAlpha {
+		if standard {
+			usual = 1
+		}
+		texts = append(texts, text(float64(s.Alpha), usual))
+	}
+	return texts
 }
 
 // fits8 tells if integers with 8 bits can store the components without a change.

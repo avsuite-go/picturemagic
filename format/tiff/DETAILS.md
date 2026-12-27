@@ -14,7 +14,7 @@ smaller copies of the image. GROUP4 has only the compressed data of a facsimile,
 | `encode.go`, `pack.go`, `pyramid.go` | Select the tags, change the samples to bytes, and write the blocks. |
 | `metadata.go`, `exif.go` | Properties, profiles, Exif and GPS. |
 
-The reader and the writer do the work for the blocks (strips or tiles) in parallel, with `parallel.Each`.
+The reader and the writer do the work for the blocks (strips or tiles) in parallel, with `parallel.Tasks`.
 
 ## Compressions
 
@@ -57,8 +57,7 @@ Reader:
 Writer:
 
 - For tiles with samples that do not use full bytes, the C program writes damaged rows.
-- For floating-point samples with the high byte first, the C program writes damaged data with LZW, Deflate and Zstandard. With 24
-  bits, it also does this without compression.
+- For floating-point samples with the high byte first, the C program writes damaged data with LZW, Deflate and Zstandard.
 - For a depth of 64 bits, the port writes integers with 32 bits. The C program cannot read its own files.
 - With the setting `quantum:format=floating-point`, the port writes the colors of a palette image, and not the indexes.
 - The compressed bytes can be different, because other libraries make them. The data for GROUP4 are identical.

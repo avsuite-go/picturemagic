@@ -43,12 +43,18 @@ func init() {
 		if !known {
 			return fmt.Errorf("unrecognized list type '%s' '%s'", c.Option.Name, c.Arg())
 		}
-		return writeList(c.Stdout, name)
+		return c.writeList(name)
 	}})
 }
 
 // lists has the lists that have more than names.
-var lists = map[string]func(io.Writer){"format": listFormats, "color": listColors, "pagesize": listPapers, "command": listOptions}
+var lists = map[string]func(*Session){
+	"format": output(listFormats), "color": output(listColors), "pagesize": output(listPapers), "command": output(listOptions),
+	"policy": listPolicy, "resource": listResources,
+}
+
+// output changes a function that writes a list to a function for a session.
+func output(list func(io.Writer)) func(*Session) { return func(s *Session) { list(s.Stdout) } }
 
 // rule is the line below the titles of a list.
 var rule = strings.Repeat("-", 79)
@@ -56,19 +62,18 @@ var rule = strings.Repeat("-", 79)
 // writeList writes one of the lists of the option -list.
 //
 // Parameters:
-//   - w: the destination.
 //   - name: the name of the list.
-func writeList(w io.Writer, name string) error {
+func (s *Session) writeList(name string) error {
 	name = strings.ToLower(name)
 	if list := lists[name]; list != nil {
-		list(w)
+		list(s)
 		return nil
 	}
 	names := Names(name)
 	if names == nil {
 		return fmt.Errorf("the list '%s': %w", name, format.ErrUnsupported)
 	}
-	_, err := fmt.Fprintln(w, strings.Join(names, "\n"))
+	_, err := fmt.Fprintln(s.Stdout, strings.Join(names, "\n"))
 	return err
 }
 

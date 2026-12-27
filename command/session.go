@@ -19,9 +19,12 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
+	"os"
 	"time"
 
-	"github.com/avsuite-go/picturemagic/format"
+	"github.com/avsuite-go/picturemagic/geometry"
+	"github.com/avsuite-go/picturemagic/policy"
 	"github.com/avsuite-go/picturemagic/raster"
 )
 
@@ -38,14 +41,17 @@ var ErrFailed = errors.New("the command was not successful")
 type Picture struct {
 	*raster.Image
 
-	Source string // The argument that the user gave for the file, such as "png:a.png[0]".
-	File   string // The name of the file, without the format and the scene.
-	Format string // The name of the format, such as "PNG".
-	Scene  int    // The number of the image in the file.
-	Bytes  int64  // The size of the file.
+	Source string      // The argument that the user gave for the file, such as "png:a.png[0]".
+	File   string      // The name of the file, without the format and the scene.
+	Format string      // The name of the format, such as "PNG".
+	Scene  int         // The number of the image in the file.
+	Bytes  int64       // The size of the file.
+	Mode   fs.FileMode // The permissions of the file. It is 0 if there is no file.
 
 	BaseWidth, BaseHeight int              // The size of the image in the file.
 	Selection             raster.Selection // The channels that operations change, from the option -channel.
+	Tile                  geometry.Rect    // The size and position from the option -size.
+	Tainted               bool             // An operation changed the samples.
 	Geometry              string           // The position from the option -geometry, for the composition of images.
 
 	// Attributes has the settings that belong to this image, such as "gravity" and "fuzz". Use [Picture.Setting] to read them.
@@ -69,6 +75,7 @@ func (p *Picture) Clone() *Picture {
 func (p *Picture) With(m *raster.Image) *Picture {
 	c := *p
 	c.Image, c.Attributes, c.Artifacts = m, p.Attributes.Clone(), p.Artifacts.Clone()
+	c.Tainted = c.Tainted || m != p.Image
 	return &c
 }
 
@@ -79,10 +86,12 @@ type Session struct {
 
 	Stdin          io.Reader
 	Stdout, Stderr io.Writer
-	Limits         format.Limits // The largest images that the program reads.
+	Policy         *policy.Policy    // The security rules. The value nil permits everything.
+	Resources      *policy.Resources // The largest images that the program accepts.
 
 	escapes  bool         // Percent escapes in the arguments of all options have an effect.
 	quiet    bool         // Do not show warnings.
+	silent   bool         // The option -verbose does not show a line for each file that the program reads.
 	ping     bool         // The user wants only the information of the images.
 	lists    [][]*Picture // The lists outside of the open parentheses.
 	settings []Settings   // The settings outside of the open braces and parentheses.
@@ -95,7 +104,8 @@ type Session struct {
 // Parameters:
 //   - stdin, stdout, stderr: the streams of the program. Stdout gets text and images, and stderr gets the messages.
 func NewSession(stdin io.Reader, stdout, stderr io.Writer) *Session {
-	return &Session{Stdin: stdin, Stdout: stdout, Stderr: stderr, Limits: format.DefaultLimits, escapes: true, start: time.Now()}
+	return &Session{Stdin: stdin, Stdout: stdout, Stderr: stderr, Resources: policy.NewResources(nil), escapes: true,
+		start: time.Now()}
 }
 
 // Warn shows a message about a problem that does not stop the program. The option -quiet prevents these messages.
@@ -112,6 +122,15 @@ func (s *Session) show(err error) { fmt.Fprintf(s.Stderr, "%s: %v\n", Name, err)
 func (s *Session) Precision() int {
 	if n := int(s.Settings.Number("precision", 0)); n > 0 {
 		return n
+	}
+	text, _ := s.registry.Get("precision")
+	for _, usual := range []string{text, os.Getenv("MAGICK_PRECISION"), s.policyValue("precision")} {
+		if usual != "" {
+			if n := ParseInteger(usual); n > 0 {
+				return n
+			}
+			break
+		}
 	}
 	return 6
 }

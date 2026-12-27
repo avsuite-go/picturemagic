@@ -35,17 +35,31 @@ var DefaultLimits = Limits{Width: 1 << 20, Height: 1 << 20, Memory: 8 << 30}
 //   - space: the color space.
 //   - more: the channels after the color channels.
 func (o *DecodeOptions) NewImage(width, height int, space raster.Colorspace, more ...raster.Channel) (*raster.Image, error) {
+	if err := o.Reserve(1, width, height, len(space.Channels())+len(more)); err != nil {
+		return nil, err
+	}
+	return raster.New(width, height, space, more...)
+}
+
+// Reserve counts the memory of images that the reader makes without [DecodeOptions.NewImage]. It returns [ErrLimit] if the images
+// are too large.
+//
+// Parameters:
+//   - count: the number of images.
+//   - width, height: the size of each image in pixels.
+//   - channels: the number of samples of a pixel.
+func (o *DecodeOptions) Reserve(count, width, height, channels int) error {
 	if width <= 0 || height <= 0 {
-		return nil, raster.ErrSize
+		return raster.ErrSize
 	}
 	l := o.Limits
 	if width > math.MaxInt32 || l.Width > 0 && width > l.Width || l.Height > 0 && height > l.Height {
-		return nil, fmt.Errorf("%d×%d pixels: %w", width, height, ErrLimit)
+		return fmt.Errorf("%d×%d pixels: %w", width, height, ErrLimit)
 	}
-	row := 4 * int64(width) * int64(len(space.Channels())+len(more))
-	if l.Memory > 0 && int64(height) > (l.Memory-o.used)/row {
-		return nil, fmt.Errorf("%d×%d pixels: %w", width, height, ErrLimit)
+	row := 4 * int64(width) * int64(channels)
+	if l.Memory > 0 && int64(count) > (l.Memory-o.used)/row/int64(height) {
+		return fmt.Errorf("%d×%d pixels: %w", width, height, ErrLimit)
 	}
-	o.used += row * int64(height)
-	return raster.New(width, height, space, more...)
+	o.used += row * int64(height) * int64(count)
+	return nil
 }

@@ -32,7 +32,7 @@ import (
 func init() {
 	format.Register(
 		&format.Format{Name: "XC", Description: "Constant image uniform color", Single: true, Generate: uniform},
-		&format.Format{Name: "CANVAS", Description: "Constant image uniform color", Single: true, Generate: uniform},
+		&format.Format{Name: "CANVAS", Module: "XC", Description: "Constant image uniform color", Single: true, Generate: uniform},
 		&format.Format{Name: "NULL", Description: "Constant image of uniform color", Single: true, Generate: background, Encode: discard},
 	)
 }

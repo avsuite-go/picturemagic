@@ -39,6 +39,12 @@ These results cannot be the same as those of the C program:
 - The virtual pixel method `Random`, because the pixels are random.
 - A CMYK area with a background that has a gray name, such as `gray50`. Refer to `conform`.
 
+## Pixels outside of the image
+
+`NewView` gives the rows of an image for any position, with a method for the positions outside. All goroutines can use the same view.
+`View.Window` gives some adjacent rows. If the window moves down, it keeps the rows that it already has. Use it for operations that
+calculate a pixel from its neighbors. `View.Image` can have more channels than the original image. Make the result from this image.
+
 ## Measured speed
 
 The times are for a color image of 1920×1080 pixels, on a shared server with four processors.

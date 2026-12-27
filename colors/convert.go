@@ -104,14 +104,18 @@ func isScreen(space raster.Colorspace) bool {
 	return space == raster.SRGB || space == raster.Transparent
 }
 
-// setMetadata sets the metadata and the type for a new color space.
+// setMetadata sets the metadata for a new color space. The type changes only for gray and for CMYK.
 func setMetadata(m *raster.Image) {
 	m.Profiles.Delete("icc")
 	m.Profiles.Delete("icm")
-	m.Type, m.Gamma, m.Chromaticities, m.Intent = raster.TypeUnknown, 1/2.2, nil, raster.Perceptual
+	m.Gamma, m.Chromaticities, m.Intent = 1/2.2, nil, raster.Perceptual
 	switch m.Space {
 	case raster.GRAY:
 		m.Type, m.Intent = raster.Grayscale, raster.IntentUnknown
+	case raster.CMYK:
+		if m.Type = raster.ColorSeparation; m.Has(raster.Alpha) {
+			m.Type = raster.ColorSeparationAlpha
+		}
 	case raster.LinearGRAY:
 		m.Type, m.Intent, m.Gamma = raster.Grayscale, raster.IntentUnknown, 1
 	case raster.RGB, raster.SCRGB, raster.XYZ, raster.XyY:

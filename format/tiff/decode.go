@@ -158,7 +158,7 @@ func (l *loader) load() error {
 	b := l.block()
 	failures := make([]error, len(l.offsets))
 	var buffers sync.Pool // The rows of samples for each goroutine.
-	parallel.Each(len(l.offsets), func(i int) {
+	parallel.Tasks(len(l.offsets), func(i int) {
 		src := l.file.Range(l.offsets[i], l.counts[i])
 		if len(src) == 0 {
 			failures[i] = corrupt("strip " + strconv.Itoa(i))

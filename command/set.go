@@ -17,7 +17,7 @@ package command
 
 import (
 	"fmt"
-	"os"
+	"io"
 	"slices"
 	"strings"
 
@@ -31,7 +31,9 @@ func init() {
 	Register("set", Handler{Run: set})
 	Register("repage", Handler{Image: each(repage)})
 	Register("strip", Handler{Image: each(strip)})
-	Register("identify", Handler{Image: each(identify)})
+	Register("identify", Handler{Image: each(func(c *Call, p *Picture) error {
+		return c.identify(c.Stdout, p, slices.Index(c.Images, p), len(c.Images))
+	})})
 	Register("print", Handler{Run: func(c *Call) error {
 		_, err := fmt.Fprint(c.Stdout, c.Arg())
 		return err
@@ -138,13 +140,14 @@ func (c *Call) setProperty(p *Picture, name, value string) error {
 			return err
 		}
 		p.Image = m
+	case "intensity": // The C program looks for the name in a list without entries. Thus only the option -intensity has an effect.
 	case "compress", "density", "intent", "loop", "page":
 		setters[key](p, value)
 	case "rendering-intent":
 		setters["intent"](p, value)
 	case "units":
 		setName(&p.Resolution.Unit, "units", value) // This does not change the resolution.
-	case "compose", "gravity", "intensity", "interpolate", "tile-offset":
+	case "compose", "gravity", "interpolate", "tile-offset":
 		p.Attributes.Set(key, value)
 	case "delay":
 		setDelay(p, value)
@@ -198,7 +201,7 @@ func (c *Call) addProfile(p *Picture, text string) error {
 	if name == "" {
 		name = extension(n.path)
 	}
-	data, err := os.ReadFile(n.path)
+	data, err := c.ReadData(n.path)
 	if err != nil {
 		return fmt.Errorf("unable to open file '%s': %w", n.path, reason(err))
 	}
@@ -252,16 +255,23 @@ func strip(_ *Call, p *Picture) error {
 	return nil
 }
 
-// identify writes the information of an image, or the text of the option -format.
-func identify(c *Call, p *Picture) error {
-	pattern, found := c.Settings.Get("format")
-	if !found {
-		_, err := fmt.Fprintln(c.Stdout, c.describe(p, slices.Index(c.Images, p), len(c.Images)))
+// identify writes the text of the option -format, or the information of an image. The option -verbose gives all information.
+//
+// Parameters:
+//   - w: the destination.
+//   - p: the image.
+//   - index, length: the position in the list, and the length of the list.
+func (s *Session) identify(w io.Writer, p *Picture, index, length int) error {
+	if pattern, found := s.Settings.Get("format"); found {
+		text, err := s.Expand(p, pattern)
+		if err == nil {
+			_, err = io.WriteString(w, text)
+		}
 		return err
 	}
-	text, err := c.Expand(p, pattern)
-	if err == nil {
-		_, err = fmt.Fprint(c.Stdout, text)
+	if s.Verbose() {
+		return s.inform(w, p, length)
 	}
+	_, err := fmt.Fprintln(w, s.describe(p, index, length))
 	return err
 }

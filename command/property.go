@@ -27,6 +27,7 @@ import (
 	"github.com/avsuite-go/picturemagic/geometry"
 	"github.com/avsuite-go/picturemagic/internal/number"
 	"github.com/avsuite-go/picturemagic/raster"
+	"github.com/avsuite-go/picturemagic/statistics"
 	"github.com/avsuite-go/picturemagic/transform"
 )
 
@@ -46,7 +47,7 @@ var letters = map[byte]property{
 	'g': func(_ *Session, p *Picture) string { return pageText(p) },
 	'h': func(_ *Session, p *Picture) string { return strconv.Itoa(p.Height()) },
 	'i': func(_ *Session, p *Picture) string { return p.File },
-	'k': func(_ *Session, p *Picture) string { return strconv.Itoa(countColors(p.Image)) },
+	'k': func(_ *Session, p *Picture) string { return strconv.Itoa(statistics.Colors(p.Image)) },
 	'l': func(_ *Session, p *Picture) string { return p.text("label") },
 	'm': func(_ *Session, p *Picture) string { return p.Format },
 	'n': func(s *Session, _ *Picture) string { return strconv.Itoa(max(len(s.Images), 1)) },
@@ -95,6 +96,7 @@ var letters = map[byte]property{
 	'W': func(_ *Session, p *Picture) string { return strconv.Itoa(p.Page.Width) },
 	'X': func(_ *Session, p *Picture) string { return fmt.Sprintf("%+d", p.Page.X) },
 	'Y': func(_ *Session, p *Picture) string { return fmt.Sprintf("%+d", p.Page.Y) },
+	'#': func(_ *Session, p *Picture) string { return statistics.Signature(p.Image, p.Selection) },
 	'@': func(_ *Session, p *Picture) string {
 		r := bounds(p)
 		return fmt.Sprintf("%dx%d%+d%+d", r.Width, r.Height, r.X, r.Y)
@@ -103,7 +105,8 @@ var letters = map[byte]property{
 
 // properties has the escapes with a name, such as "%[colorspace]".
 var properties = map[string]property{
-	"basename": letters['t'],
+	"basename":  letters['t'],
+	"bit-depth": func(_ *Session, p *Picture) string { return strconv.Itoa(statistics.Depth(p.Image, p.Selection)) },
 	"bounding-box": func(_ *Session, p *Picture) string {
 		r := bounds(p)
 		return fmt.Sprintf("%d,%d %d,%d", r.X, r.Y, r.X+r.Width, r.Y+r.Height)
@@ -160,9 +163,39 @@ var properties = map[string]property{
 	"quality":      func(_ *Session, p *Picture) string { return strconv.Itoa(p.Quality) },
 	"resolution.x": func(_ *Session, p *Picture) string { return number.Format(p.Resolution.X, 6) },
 	"resolution.y": func(_ *Session, p *Picture) string { return number.Format(p.Resolution.Y, 6) },
-	"scene":        letters['s'], "scenes": letters['n'], "size": letters['b'], "units": letters['U'],
+	"scene":        letters['s'], "scenes": letters['n'], "size": letters['b'],
+	"type": func(_ *Session, p *Picture) string { return statistics.Type(p.Image).String() }, "units": letters['U'],
+	"entropy":            measured(func(v statistics.Values) float64 { return v.Entropy }),
+	"kurtosis":           measured(func(v statistics.Values) float64 { return v.Kurtosis }),
+	"mean":               measured(func(v statistics.Values) float64 { return v.Mean }),
+	"median":             measured(func(v statistics.Values) float64 { return v.Median }),
+	"skewness":           measured(func(v statistics.Values) float64 { return v.Skewness }),
+	"standard-deviation": measured(func(v statistics.Values) float64 { return v.Deviation }),
+	"max":                highest, "maxima": highest, "min": lowest, "minima": lowest,
 	"version": func(*Session, *Picture) string { return Version },
 	"width":   func(_ *Session, p *Picture) string { return strconv.Itoa(p.BaseWidth) },
+}
+
+// measured makes the function for an escape that gives one of the statistics.
+//
+// Parameters:
+//   - part: selects the value.
+func measured(part func(statistics.Values) float64) property {
+	return func(s *Session, p *Picture) string {
+		return number.Format(part(statistics.Of(p.Image, p.Selection).Overall), s.Precision())
+	}
+}
+
+// lowest returns the lowest sample of an image.
+func lowest(s *Session, p *Picture) string {
+	low, _ := statistics.Range(p.Image, p.Selection)
+	return number.Format(low, s.Precision())
+}
+
+// highest returns the highest sample of an image.
+func highest(s *Session, p *Picture) string {
+	_, high := statistics.Range(p.Image, p.Selection)
+	return number.Format(high, s.Precision())
 }
 
 // letter returns the value for an escape such as "%w". The second result tells if there is a value.
@@ -292,26 +325,4 @@ func opaque(m *raster.Image) bool {
 		}
 	}
 	return true
-}
-
-// countColors returns the number of different colors in an image. Colors are equal if their integers with 16 bits are equal.
-func countColors(m *raster.Image) int {
-	r, g, b := m.ColorOffsets()
-	k, a, n := m.Offset(raster.Black), m.Offset(raster.Alpha), len(m.Channels())
-	seen := map[[5]uint16]struct{}{}
-	var last [5]uint16
-	for p := m.Pix; len(p) >= n; p = p[n:] {
-		key := [5]uint16{raster.To16(p[r]), raster.To16(p[g]), raster.To16(p[b]), 0, math.MaxUint16}
-		if k >= 0 {
-			key[3] = raster.To16(p[k])
-		}
-		if a >= 0 {
-			key[4] = raster.To16(p[a])
-		}
-		// Adjacent pixels are frequently equal, and this comparison is faster than the map.
-		if key != last || len(seen) == 0 {
-			seen[key], last = struct{}{}, key
-		}
-	}
-	return len(seen)
 }

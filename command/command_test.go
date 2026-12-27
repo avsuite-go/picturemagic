@@ -23,6 +23,7 @@ import (
 	"github.com/avsuite-go/picturemagic/format"
 	_ "github.com/avsuite-go/picturemagic/format/canvas"
 	_ "github.com/avsuite-go/picturemagic/format/pnm"
+	"github.com/avsuite-go/picturemagic/policy"
 	"github.com/avsuite-go/picturemagic/raster"
 )
 
@@ -44,7 +45,9 @@ func TestTables(t *testing.T) {
 	}
 	for _, name := range Names("list") {
 		var out bytes.Buffer
-		if err := writeList(&out, name); err != nil && !errors.Is(err, format.ErrUnsupported) || err == nil && out.Len() == 0 {
+		s := NewSession(nil, &out, nil)
+		s.Policy, _ = policy.LoadFrom(nil, nil)
+		if err := s.writeList(name); err != nil && !errors.Is(err, format.ErrUnsupported) || err == nil && out.Len() == 0 {
 			t.Errorf("the list %s gives %v", name, err)
 		}
 	}
@@ -64,24 +67,6 @@ func TestMatchName(t *testing.T) {
 		if got, known := MatchName(test.list, test.text); got != test.want || known != (test.want != "") {
 			t.Errorf("%s in %s is %q", test.text, test.list, got)
 		}
-	}
-}
-
-// TestMatch examines the patterns for names.
-func TestMatch(t *testing.T) {
-	for _, test := range []struct {
-		name, pattern string
-		want          bool
-	}{
-		{"a.png", "*.png", true}, {"a.png", "?.p[m-o]g", true}, {"a.png", "?.p[^n]g", false}, {"a.png", "*.{gif,png}", true},
-		{"a*", `a\*`, true}, {"ab", `a\*`, false}, {"", "*", true}, {"a", "", false}, {"abcabd", "*abd", true}, {"a", "[", false},
-	} {
-		if got := match(test.name, test.pattern, false); got != test.want {
-			t.Errorf("%q with %q gives %v", test.name, test.pattern, got)
-		}
-	}
-	if !match("PNG:a", "png:*", true) {
-		t.Error("the case of the letters has an effect")
 	}
 }
 
@@ -234,6 +219,33 @@ func FuzzExpand(f *testing.F) {
 		splitName(text)
 		selectScenes(text, 4, 1)
 	})
+}
+
+// TestInform examines the parts of the information that no format of the comparison with the C program has.
+func TestInform(t *testing.T) {
+	m, err := raster.New(40, 30, raster.SRGB)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := range m.Pix {
+		m.Pix[i] = float32(i)
+	}
+	m.Profiles.Set("icc", make([]byte, 128))
+	m.Profiles.Set("iptc", []byte("x\x1c\x02\x5a\x00\x03Ulm\x1c\x02\xc9\x00\x01a\x1c\x02\x01\xff\xffz"))
+	m.Interlace, m.LittleEndian = raster.InterlaceLine, true
+	var b strings.Builder
+	p := &Picture{Image: m, File: "a.zork", Source: "b.zork", Format: "ZORK", Mode: 0o640, Bytes: 5e6}
+	p.Artifacts.Set("identify:unique-colors", "true")
+	if err := NewSession(nil, nil, nil).inform(&b, p, 1); err != nil {
+		t.Fatal(err)
+	}
+	for _, line := range []string{"Base filename: b.zork", "Permissions: rw-r-----", "Format: ZORK\n", "Endianness: LSB", "Colors: 1200\n  Rendering",
+		"Interlace: Line", "Profile-icc: 128 bytes\n    Profile-iptc: 21 bytes\n      City[2,90]: Ulm\n      Custom Field 2[2,201]: a\n      unknown[2,1]: z\n",
+		"Artifacts:\n    identify:unique-colors: true", "Filesize: 4.76837MiB", "Number pixels: 1200\n"} {
+		if !strings.Contains(b.String(), "  "+line) {
+			t.Errorf("the text %q is not in\n%s", line, &b)
+		}
+	}
 }
 
 // BenchmarkExpand measures a usual text for the option -format.
