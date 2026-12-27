@@ -55,6 +55,8 @@ type page struct {
 
 	// The subsampling of the colors in YCbCr. The other images have the value 1.
 	subX, subY int
+	// toRGB tells that the decoder for JPEG changes YCbCr to RGB. Then the blocks have no subsampling.
+	toRGB bool
 
 	tiled                   bool
 	blockWidth, blockHeight int // The size of a strip or a tile.
@@ -181,7 +183,8 @@ func (p *page) checkColors() error {
 			}
 			p.subX, p.subY = int(x), int(y)
 		}
-		if p.separate {
+		p.toRGB = p.method == codec.JPEG && !p.separate
+		if p.separate || p.toRGB {
 			p.subX, p.subY = 1, 1
 		}
 	}

@@ -19,7 +19,7 @@ import (
 )
 
 // writers has the methods that have a writer.
-var writers = []Method{None, PackBits, LZW, Deflate, LZMA, Zstd, Fax3, Fax4}
+var writers = []Method{None, PackBits, LZW, Deflate, LZMA, Zstd, LERC, Fax3, Fax4}
 
 // newBlock returns the settings for a block.
 //

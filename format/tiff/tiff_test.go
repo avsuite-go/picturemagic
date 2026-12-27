@@ -20,8 +20,11 @@ import (
 	"math"
 	"math/rand/v2"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/avsuite-go/imagelibs/jpeg"
 
 	"github.com/avsuite-go/picturemagic/format"
 	_ "github.com/avsuite-go/picturemagic/format/tiff"
@@ -34,6 +37,7 @@ import (
 // different has the files for which the C program gives a different result. The file DETAILS.md of the package has the reasons.
 var different = map[string]bool{
 	"logl.tif": true, "pixarf.tif": true, "rlew.tif": true,
+	"JPEG separate gray alpha": true, "JPEG separate white is zero": true, "JPEG separate RGB unknown": true,
 	"YCbCr 1 4": true, "YCbCr 1 4 tiles": true, "YCbCr 2 4": true, "YCbCr 2 4 tiles": true, "YCbCr 4 4 tiles": true,
 }
 
@@ -125,7 +129,7 @@ type writerCase struct {
 // newCase returns the settings that a text gives.
 //
 // Parameters:
-//   - text: the name of the format, and settings with the form name=value. Names without a colon are "compress" and "interlace".
+//   - text: the name of the format, and settings with the form name=value. Names without a colon are "compress", "quality" and "interlace".
 func newCase(text string) writerCase {
 	words := strings.Fields(text)
 	c := writerCase{format: words[0]}
@@ -135,6 +139,9 @@ func newCase(text string) writerCase {
 		case "compress":
 			c.options.Compression, _ = raster.ParseCompression(value)
 			c.args = append(c.args, "-compress", value)
+		case "quality":
+			c.options.Quality, _ = strconv.Atoi(value)
+			c.args = append(c.args, "-quality", value)
 		case "interlace":
 			c.options.Interlace = raster.InterlacePlane
 			c.args = append(c.args, "-interlace", value)
@@ -169,6 +176,11 @@ func writerFiles() []file {
 var writerSettings = []string{
 	"TIFF", "TIF", "TIFF64", "PTIF", "GROUP4",
 	"TIFF compress=none", "TIFF compress=rle", "TIFF compress=lzw", "TIFF compress=zip", "TIFF compress=lzma", "TIFF compress=zstd",
+	"TIFF compress=jpeg", "TIFF compress=jpeg quality=30", "TIFF compress=jpeg tiff:jpeg-tables-mode=0",
+	"TIFF compress=jpeg tiff:jpeg-tables-mode=1 interlace=plane", "TIFF compress=jpeg tiff:tile-geometry=32x48",
+	"TIFF compress=lerc", "TIFF compress=lerc interlace=plane", "TIFF compress=lerc quantum:format=signed",
+	"TIFF compress=lerc tiff:endian=msb tiff:alpha=associated",
+	"TIFF compress=webp", "TIFF compress=webp quality=100",
 	"TIFF compress=fax", "TIFF compress=group4",
 	"TIFF interlace=plane", "TIFF compress=lzw interlace=plane",
 	"TIFF tiff:endian=msb", "TIFF tiff:endian=msb compress=lzw", "TIFF tiff:fill-order=lsb", "TIFF tiff:predictor=1 compress=zip",
@@ -181,10 +193,15 @@ var writerSettings = []string{
 
 // differentWriter has the settings for which the C program gives a different result. The file DETAILS.md has the reasons.
 var differentWriter = map[string]bool{
-	"metadata TIFF compress=fax":                  true,
-	"palette PTIF tiff:tile-geometry=32x32":       true,
-	"palette TIFF quantum:format=floating-point":  true,
-	"RGB float TIFF tiff:endian=msb compress=lzw": true,
+	"gray alpha TIFF compress=jpeg tiff:tile-geometry=32x48":             true,
+	"RGB alpha TIFF compress=jpeg tiff:tile-geometry=32x48":              true,
+	"CMYK TIFF compress=jpeg tiff:tile-geometry=32x48":                   true,
+	"metadata TIFF compress=jpeg tiff:tile-geometry=32x48":               true,
+	"metadata TIFF compress=fax":                                         true,
+	"palette PTIF tiff:tile-geometry=32x32":                              true,
+	"palette TIFF quantum:format=floating-point":                         true,
+	"RGB float TIFF tiff:endian=msb compress=lzw":                        true,
+	"RGB float TIFF compress=lerc tiff:endian=msb tiff:alpha=associated": true,
 }
 
 // tags returns a text for each tag of a file. It leaves out the positions and the sizes of the strips, because these depend on the
@@ -238,10 +255,14 @@ func TestEncodeReference(t *testing.T) {
 					t.Fatal(err)
 				}
 				var b bytes.Buffer
-				if err := format.Encode(&b, images, c.format, &c.options); err != nil {
-					t.Fatal(err)
+				encodeErr := format.Encode(&b, images, c.format, &c.options)
+				want, err := magick.Try(f.data, append(append([]string{"TIFF:-"}, c.args...), c.format+":-")...)
+				if err != nil && errors.Is(encodeErr, format.ErrUnsupported) {
+					return // The two programs refuse the image.
 				}
-				want := magick.Run(t, f.data, append(append([]string{"TIFF:-"}, c.args...), c.format+":-")...)
+				if err != nil || encodeErr != nil {
+					t.Fatalf("the error is %v, the C program has %v", encodeErr, err)
+				}
 				if c.format == "GROUP4" {
 					if !bytes.Equal(b.Bytes(), want) {
 						t.Errorf("%d bytes are different from the %d bytes of the C program", b.Len(), len(want))
@@ -376,8 +397,39 @@ func TestSpecialFiles(t *testing.T) {
 	}
 	// The two files have the same pixels.
 	samePixels(t, first("rlew.tif"), first("rle.tif"), 0)
+	// These two files also have the same pixels. The first one moves the adaptive pixel, and the other one has the smaller context.
+	samePixels(t, first("jbigmove.tif"), first("jbigrows.tif"), 0)
 	if m := first("logl.tif"); m.Space != raster.GRAY {
 		t.Errorf("LogL: the color space is %v", m.Space)
+	}
+}
+
+// TestJPEG12 makes sure that the port reads JPEG data with 12 bits. Many versions of the C library cannot read them.
+func TestJPEG12(t *testing.T) {
+	const width, height = 33, 17
+	pixels := make([]uint16, width*height)
+	for i := range pixels {
+		pixels[i] = uint16(2048 + 1500*math.Sin(float64(i%width)/9)*math.Cos(float64(i/width)/7))
+	}
+	var b bytes.Buffer
+	e, err := jpeg.NewEncoder(&b, jpeg.EncodeOptions{
+		Width: width, Height: height, Components: 1, Precision: 12, InputColor: jpeg.ColorGray, Quality: 100,
+	})
+	if err == nil {
+		err = errors.Join(e.WriteRows16(pixels, width, height), e.Close())
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := newFile("", source{photometric: 1, samples: 1, bits: 12, width: width, height: height, method: codec.JPEG, pixels: b.Bytes()})
+	got, err := format.Decode(f.data, "", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, v := range got[0].Pix {
+		if d := v - raster.FromRange(uint64(pixels[i]), 4095); d > 50 || d < -50 {
+			t.Fatalf("pixel %d has a difference of %v", i, d)
+		}
 	}
 }
 
@@ -445,7 +497,7 @@ func TestLimits(t *testing.T) {
 // TestEncodeErrors makes sure that the writer refuses the settings that are not possible.
 func TestEncodeErrors(t *testing.T) {
 	m := scene(t, 20, 20, 0, raster.SRGB)
-	for _, setting := range []string{"TIFF compress=jpeg", "TIFF compress=webp"} {
+	for _, setting := range []string{"TIFF compress=lerc quantum:format=floating-point", "TIFF compress=webp quantum:format=floating-point"} {
 		c := newCase(setting)
 		if err := format.Encode(io.Discard, []*raster.Image{m}, c.format, &c.options); err == nil {
 			t.Errorf("%s: there is no error", setting)
@@ -480,7 +532,7 @@ func FuzzDecode(f *testing.F) {
 }
 
 // benchmarkCases has the settings for the benchmarks.
-var benchmarkCases = []string{"none", "rle", "lzw", "zip", "zstd", "group4"}
+var benchmarkCases = []string{"none", "rle", "lzw", "zip", "zstd", "jpeg", "webp", "lerc", "group4"}
 
 // benchmark calls a function for an image with two million pixels and each compression.
 //
