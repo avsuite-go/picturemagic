@@ -20,6 +20,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/avsuite-go/picturemagic/metadata"
 	"github.com/avsuite-go/picturemagic/raster"
 )
 
@@ -39,7 +40,7 @@ type description struct {
 }
 
 // calculated has the start of the names of properties that the C program calculates after it reads a file.
-var calculated = []string{"date:", "exif:", "icc:", "signature", "xmp:"}
+var calculated = []string{"date:", "icc:", "signature"}
 
 // SameMetadata compares the metadata of an image with those of the C program: the properties, the profiles, the gamma, the
 // intent, the chromaticities, the background, the interlace and the compression.
@@ -63,14 +64,7 @@ func (p Program) SameMetadata(t testing.TB, got *raster.Image, file []byte, form
 	short := func(v float64) string { return strconv.FormatFloat(v, 'g', 6, 64) }
 	compare("gamma", short(got.Gamma), short(want.Gamma))
 	compare("intent", got.Intent.String(), want.RenderingIntent)
-	c := raster.SRGBPrimaries
-	switch {
-	case got.Chromaticities != nil:
-		c = *got.Chromaticities
-	case got.Space.IsGray(), got.Space == raster.RGB, got.Space == raster.XYZ, got.Space == raster.XyY:
-		// The C program has no values, but the port has nil for the usual values.
-		c = raster.Primaries{}
-	}
+	c := got.Primaries()
 	w := want.Chromaticity
 	compare("chromaticities", fmt.Sprintf("%.6g", [...]raster.Point{c.Red, c.Green, c.Blue, c.White}),
 		fmt.Sprintf("%.6g", [...]raster.Point{w.RedPrimary, w.GreenPrimary, w.BluePrimary, w.WhitePrimary}))
@@ -126,7 +120,7 @@ func (p Program) sameProperties(t testing.TB, got *raster.Image, want map[string
 func (p Program) sameProfiles(t testing.TB, got *raster.Image, names []string, file []byte, format string) {
 	t.Helper()
 	contents := map[string][]byte{}
-	for name, data := range got.Profiles.All {
+	for name, data := range metadata.Store(got).Profiles.All { // The C program also changes the profiles when it writes them.
 		contents[name] = data
 	}
 	if have := slices.Sorted(maps.Keys(contents)); !slices.Equal(have, names) {

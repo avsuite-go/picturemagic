@@ -21,6 +21,7 @@ import (
 	"strings"
 
 	"github.com/avsuite-go/picturemagic/internal/glob"
+	"github.com/avsuite-go/picturemagic/metadata"
 	"github.com/avsuite-go/picturemagic/raster"
 )
 
@@ -161,8 +162,10 @@ func (s *Session) named(p *Picture, name string) (string, bool) {
 	if v, found := s.calculate(p, name); found {
 		return v, true
 	}
-	if v, found := properties.Get(name); found {
-		return v, true
+	if p != nil {
+		if v, found := metadata.Property(&p.Metadata, name); found {
+			return v, true
+		}
 	}
 	if isGlob(name) {
 		return lookUp(&properties, name)

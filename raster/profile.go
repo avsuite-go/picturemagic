@@ -18,6 +18,7 @@ package raster
 import (
 	"bytes"
 	"encoding/binary"
+	"iter"
 	"slices"
 	"strings"
 )
@@ -58,36 +59,51 @@ func (m *Metadata) SetProfile(name string, data []byte) {
 	}
 }
 
+// These are the numbers of some parts of a profile of Photoshop.
+const (
+	ResolutionResource = 0x03ed
+	ExifResource       = 0x0422
+)
+
 // resourceProfiles has the names of the profiles in a profile of Photoshop.
-var resourceProfiles = map[uint16]string{0x0404: "iptc", 0x040f: "icc", 0x0422: "exif", 0x0424: "xmp"}
+var resourceProfiles = map[uint16]string{0x0404: "iptc", 0x040f: "icc", ExifResource: "exif", 0x0424: "xmp"}
 
-// resolutionResource is the number of the resource with the resolution.
-const resolutionResource = 0x03ed
-
-// resources reads the parts of a profile of Photoshop. It stops at the first part that is damaged.
+// Resources returns the numbers and the contents of the parts of a profile of Photoshop. It stops at the first part that is damaged.
+// A change of the contents changes the profile.
 //
 // Each part has the text "8BIM", a number, a name, the size of the contents, and the contents. The name and the contents use an
 // even number of bytes.
+func Resources(data []byte) iter.Seq2[uint16, []byte] {
+	return func(yield func(uint16, []byte) bool) {
+		for len(data) >= 12 && strings.EqualFold(string(data[:4]), "8BIM") {
+			id, name := binary.BigEndian.Uint16(data[4:]), int(data[6])
+			data = data[7:]
+			if name >= len(data) {
+				return
+			}
+			data = data[name|1:]
+			if len(data) < 4 {
+				return
+			}
+			size := int(binary.BigEndian.Uint32(data))
+			if data = data[4:]; size > len(data) {
+				return
+			}
+			contents := data[:size]
+			data = data[min(size+size&1, len(data)):]
+			if !yield(id, contents) {
+				return
+			}
+		}
+	}
+}
+
+// resources uses the parts of a profile of Photoshop.
 func (m *Metadata) resources(data []byte) {
-	for len(data) >= 12 && strings.EqualFold(string(data[:4]), "8BIM") {
-		id, name := binary.BigEndian.Uint16(data[4:]), int(data[6])
-		data = data[7:]
-		if name >= len(data) {
-			return
-		}
-		data = data[name|1:]
-		if len(data) < 4 {
-			return
-		}
-		size := int(binary.BigEndian.Uint32(data))
-		if data = data[4:]; size > len(data) {
-			return
-		}
-		contents := data[:size]
-		data = data[min(size+size&1, len(data)):]
+	for id, contents := range Resources(data) {
 		if key := resourceProfiles[id]; key != "" {
 			m.SetProfile(key, contents)
-		} else if id == resolutionResource && size >= 16 {
+		} else if id == ResolutionResource && len(contents) >= 16 {
 			m.Resolution = resourceResolution(contents)
 		}
 	}
