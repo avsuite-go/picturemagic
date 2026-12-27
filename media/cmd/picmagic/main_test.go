@@ -18,6 +18,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/avsuite-go/picturemagic/command"
@@ -114,8 +115,11 @@ func TestLedger(t *testing.T) {
 		t.Error("the ledger has no formats of this module")
 	}
 	for _, e := range entries {
-		if f := format.Find(e.Name); f == nil || !f.CanRead() {
+		f := format.Find(e.Name)
+		if f == nil || !f.CanRead() {
 			t.Errorf("there is no reader for the format %s", e.Name)
+		} else if writes := strings.Contains(e.Modes, "w") && f.Encode != nil; writes != (e.State == ledger.Done) {
+			t.Errorf("%s: the state is %q, but the port has a writer: %v", e.Name, e.State, writes)
 		}
 	}
 }

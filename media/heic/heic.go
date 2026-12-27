@@ -13,7 +13,7 @@
 
 // Changed: ported to Go from coders/heic.c in ImageMagick 7.1.2-39.
 
-// Package heic reads the formats AVCI, AVIF, HEIC and HEIF.
+// Package heic reads the formats AVCI, AVIF, HEIC and HEIF. It writes HEIC and HEIF.
 //
 // The file DETAILS.md of the module gives the technical information.
 package heic
@@ -22,6 +22,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"io"
 	"slices"
 	"strconv"
 	"strings"
@@ -47,14 +48,15 @@ const startSize = 128
 
 func init() {
 	const module = "HEIC"
-	register := func(name, description, mime string, detect func(start []byte) bool) {
+	type writer = func(io.Writer, []*raster.Image, *format.EncodeOptions) error
+	register := func(name, description, mime string, detect func(start []byte) bool, encode writer) {
 		format.Register(&format.Format{Name: name, Module: module, Description: description, MIME: mime, SizeInFirst: true, Detect: detect,
-			ByName: name != module, Decode: decode})
+			ByName: name != module, Decode: decode, Encode: encode})
 	}
-	register("HEIC", "High Efficiency Image Format", "image/heic", func(start []byte) bool { return detect(start) && !isAVIF(start) })
-	register("AVIF", "AV1 Image File Format", "image/avif", func(start []byte) bool { return detect(start) && isAVIF(start) })
-	register("HEIF", "High Efficiency Image Format", "image/heif", nil)
-	register("AVCI", "AVC Image File Format", "image/avci", nil)
+	register("HEIC", "High Efficiency Image Format", "image/heic", func(start []byte) bool { return detect(start) && !isAVIF(start) }, encode)
+	register("AVIF", "AV1 Image File Format", "image/avif", func(start []byte) bool { return detect(start) && isAVIF(start) }, nil)
+	register("HEIF", "High Efficiency Image Format", "image/heif", nil, encode)
+	register("AVCI", "AVC Image File Format", "image/avci", nil, nil)
 }
 
 // detect tells if a file has one of the formats.

@@ -100,7 +100,7 @@ func TestFormats(t *testing.T) {
 			t.Errorf("%s: the state is %q, but the port has the format: %v", e.Name, e.State, f != nil)
 			continue
 		}
-		if e.State == ledger.Done &&
+		if ported && e.State == ledger.Done &&
 			(strings.Contains(e.Modes, "r") && !f.CanRead() || strings.Contains(e.Modes, "w") && f.Encode == nil) {
 			t.Errorf("%s: the state is %q, but the port has not all of %q", e.Name, e.State, e.Modes)
 		}

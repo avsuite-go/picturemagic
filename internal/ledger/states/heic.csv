@@ -1,5 +1,5 @@
 kind,name,state,tolerance,note
 format,AVCI,partial,,Only the reader in the module media
 format,AVIF,partial,,Only the reader in the module media
-format,HEIC,partial,,Only the reader in the module media
-format,HEIF,partial,,Only the reader in the module media
+format,HEIC,done,,In the module media
+format,HEIF,done,,In the module media
