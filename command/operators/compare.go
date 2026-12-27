@@ -19,7 +19,6 @@ import (
 	"errors"
 	"fmt"
 	"strings"
-	"unicode"
 
 	"github.com/avsuite-go/picturemagic/colors"
 	"github.com/avsuite-go/picturemagic/command"
@@ -28,9 +27,6 @@ import (
 	"github.com/avsuite-go/picturemagic/raster"
 	"github.com/avsuite-go/picturemagic/transform"
 )
-
-// maxSpaces is the largest number of color spaces for the metric PHASH.
-const maxSpaces = 6
 
 // init registers the options that compare images.
 func init() {
@@ -145,19 +141,7 @@ func comparison(c *command.Call, p *command.Picture) compare.Options {
 			*target = *v
 		}
 	}
-	o := compare.Options{Extend: isTrue(extend), Window: &window, Normalize: isTrue(normalize)}
-	if text, found := c.Setting(p, "phash:colorspaces"); found {
-		o.Spaces = []raster.Colorspace{}
-		for name := range strings.FieldsFuncSeq(text, func(r rune) bool { return r == ',' || unicode.IsSpace(r) }) {
-			name, _ = command.MatchName("colorspace", name)
-			space, known := raster.ParseColorspace(name)
-			if !known || len(o.Spaces) == maxSpaces {
-				break
-			}
-			o.Spaces = append(o.Spaces, space)
-		}
-	}
-	return o
+	return compare.Options{Extend: isTrue(extend), Window: &window, Normalize: isTrue(normalize), Spaces: c.HashSpaces(p)}
 }
 
 // side returns an image with its settings for the package compare.

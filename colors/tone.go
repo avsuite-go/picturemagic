@@ -177,6 +177,7 @@ func Posterize(m *raster.Image, count int, dither Dither, channels raster.Select
 		if err != nil {
 			return nil, err
 		}
+		result[0].Type = raster.TypeUnknown // The colors are not from the file.
 		return result[0], nil
 	}
 	m = m.Clone()

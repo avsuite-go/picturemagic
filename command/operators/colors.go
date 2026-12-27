@@ -127,6 +127,7 @@ func remap(c *command.Call, p *command.Picture) (*raster.Image, error) {
 	if err != nil {
 		return nil, err
 	}
+	images[0].Type = raster.TypeUnknown // The colors are not from the file.
 	return images[0], nil
 }
 
