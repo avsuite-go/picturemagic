@@ -53,7 +53,7 @@ type Options struct {
 	Space      raster.Colorspace // The color space for [Hue] and similar methods. SRGB is the same as HCL.
 	Illuminant colors.Illuminant // The color of white in this color space.
 	Luminance  float64           // The brightness of white for Jzazbz. The value 0 is the same as 10000.
-	Intensity  colors.Intensity  // The calculation of the brightness.
+	Intensity  raster.Intensity  // The calculation of the brightness.
 
 	Virtual       transform.VirtualPixel  // The method for the positions outside of the images.
 	Interpolation transform.Interpolation // The method for positions between the pixels.
@@ -120,6 +120,8 @@ type layout struct {
 	from        []int  // The position in a pixel of the source for each channel of the canvas. It is negative if there is none.
 	selected    []bool // The channels of the canvas that change.
 	colors      [4]int // The positions of red, green, blue and black in a pixel of the canvas, or a negative number.
+
+	intensity func(red, green, blue float64) float64 // The calculation of the brightness.
 }
 
 // newLayout finds the positions.
@@ -128,7 +130,7 @@ type layout struct {
 //   - canvas, source: the images.
 //   - o: the settings with the position and the channels.
 func newLayout(canvas, source *raster.Image, o *Options) *layout {
-	l := &layout{canvas: canvas, source: source, x: o.X, y: o.Y}
+	l := &layout{canvas: canvas, source: source, x: o.X, y: o.Y, intensity: colors.Intensity(o.Intensity, canvas.Space)}
 	l.left, l.right = max(o.X, 0), min(o.X+source.Width(), canvas.Width())
 	r, g, b := source.ColorOffsets()
 	places := [...]int{raster.Red: r, raster.Green: g, raster.Blue: b, raster.Black: source.Offset(raster.Black),
@@ -220,7 +222,7 @@ func draw(canvas, source *raster.Image, method Method, b *blend, o *Options) err
 				l.surround(b, outside, sample, y, right, canvas.Width())
 			}
 			if below {
-				l.mix(b, &p, sample, o, y)
+				l.mix(b, &p, sample, y)
 			}
 		}
 	})
@@ -233,9 +235,8 @@ func draw(canvas, source *raster.Image, method Method, b *blend, o *Options) err
 //   - b: the calculations of the method.
 //   - p: memory for the calculations.
 //   - sample: the function from [store].
-//   - o: the settings.
 //   - y: the row of the canvas.
-func (l *layout) mix(b *blend, p *pair, sample func(float64) float32, o *Options, y int) {
+func (l *layout) mix(b *blend, p *pair, sample func(float64) float32, y int) {
 	channels, n, size := l.canvas.Channels(), len(l.canvas.Channels()), len(l.source.Channels())
 	sourceAlpha, alpha := l.source.Offset(raster.Alpha), l.canvas.Offset(raster.Alpha)
 	for dst, src := l.row(y); len(dst) >= n; dst, src = dst[n:], src[size:] {
@@ -251,7 +252,7 @@ func (l *layout) mix(b *blend, p *pair, sample func(float64) float32, o *Options
 			p.gain = number.Reciprocal(p.cover)
 		}
 		if b.full {
-			l.load(p, dst, src, o)
+			l.load(p, dst, src)
 		}
 		if b.prepare != nil {
 			b.prepare(p)
@@ -283,8 +284,7 @@ func (l *layout) mix(b *blend, p *pair, sample func(float64) float32, o *Options
 // Parameters:
 //   - p: the pair to change.
 //   - dst, src: the pixels of the canvas and of the source.
-//   - o: the settings.
-func (l *layout) load(p *pair, dst, src []float32, o *Options) {
+func (l *layout) load(p *pair, dst, src []float32) {
 	for i, place := range l.colors {
 		if place < 0 {
 			continue
@@ -294,8 +294,8 @@ func (l *layout) load(p *pair, dst, src []float32, o *Options) {
 			p.source[i] = float64(src[l.from[place]])
 		}
 	}
-	p.si = o.Intensity.Of(p.source[0], p.source[1], p.source[2], l.canvas.Space)
-	p.di = o.Intensity.Of(p.canvas[0], p.canvas[1], p.canvas[2], l.canvas.Space)
+	p.si = l.intensity(p.source[0], p.source[1], p.source[2])
+	p.di = l.intensity(p.canvas[0], p.canvas[1], p.canvas[2])
 }
 
 // surround calculates the pixels of a row that are not below the source. The selection of the channels has no effect here.
@@ -351,7 +351,7 @@ func overwrite(canvas, source *raster.Image, method Method, o *Options) {
 		for y := top + row; y < top+end; y++ {
 			for dst, src := l.row(y); len(dst) >= n; dst, src = dst[n:], src[size:] {
 				if method == Intensity {
-					l.load(&p, dst, src, o)
+					l.load(&p, dst, src)
 					dst[alpha] = sample(p.si)
 					continue
 				}
