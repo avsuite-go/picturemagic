@@ -231,11 +231,11 @@ func clamp(v float64) float64 {
 	}
 }
 
-// table returns a function that gives a table with a value for each integer sample. The first call calculates the table.
+// levels returns a function that gives a table with a value for each integer sample. The first call calculates the table.
 //
 // Parameters:
 //   - value: the function that calculates a value.
-func table(value func(i float64) float64) func() []float64 {
+func levels(value func(i float64) float64) func() []float64 {
 	return sync.OnceValue(func() []float64 {
 		values := make([]float64, raster.Max+1)
 		for i := range values {

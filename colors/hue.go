@@ -21,6 +21,11 @@ import (
 	"github.com/avsuite-go/picturemagic/raster"
 )
 
+// hues has the functions for the text form of colors with a hue. The components are from 0 to 1, and the results are samples.
+var hues = map[string]func(pixel) pixel{
+	"hcl": decodeHCL, "hsb": decodeHSB, "hsl": decodeHSL, "hsv": decodeHSV, "hwb": decodeHWB,
+}
+
 // sector returns the color for a hue. The color has a component with the full chroma, a component with the value middle, and a
 // component with the value 0.
 //

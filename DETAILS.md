@@ -5,11 +5,11 @@
 | Package | Contents |
 |---|---|
 | `raster` | The image type, color spaces, and the change between integers and samples. |
-| `colors` | Changes between color spaces. |
 | `format` | The list of the formats, detection, limits, and the functions `Decode` and `Encode`. |
 | `format/pnm` | PBM, PGM, PPM, PNM, PAM, PFM and PHM. |
 | `format/all` | Registers all formats. |
 | `geometry` | Reads the geometry arguments, such as `50%x20+3-4!`, and applies the gravity. |
+| `colors` | Changes between color spaces, the names of the colors, and the text form of colors, such as `rgb(255,0,0)`. |
 | `cmd/picmagic` | The command-line program. |
 | `internal/parallel` | Divides the rows of an image between the processors. |
 | `internal/number` | Reads numbers with the rules of the C library. |

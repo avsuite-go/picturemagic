@@ -12,6 +12,7 @@
 package number
 
 import (
+	"fmt"
 	"math"
 	"strconv"
 	"strings"
@@ -81,4 +82,23 @@ func Parse(text string) (float64, int) {
 	end += n
 	value, _ := strconv.ParseFloat(text[start:end], 64) // A number that is too large becomes infinity.
 	return value, end
+}
+
+// Format returns the text of a number with the rules of the conversion "%.*g" in C.
+//
+// Parameters:
+//   - v: the number.
+//   - precision: the number of digits. A negative number selects 6 digits.
+func Format(v float64, precision int) string {
+	switch {
+	case math.IsNaN(v):
+		return "nan"
+	case math.IsInf(v, 1):
+		return "inf"
+	case math.IsInf(v, -1):
+		return "-inf"
+	case precision < 0:
+		precision = 6
+	}
+	return fmt.Sprintf("%.*g", max(precision, 1), v)
 }

@@ -158,7 +158,6 @@ func linear(v float64) float64 { return scale * Decode(v) }
 
 // reciprocal returns 1/v, but not more than 1e12.
 func reciprocal(v float64) float64 {
-	const epsilon = 1e-12
 	switch {
 	case math.Abs(v) >= epsilon || math.IsNaN(v):
 		return 1 / v
@@ -203,7 +202,7 @@ func decodeCMYK(p pixel) pixel {
 }
 
 // isZero tells if a number is almost 0.
-func isZero(v float64) bool { return math.Abs(v) < 1e-12 }
+func isZero(v float64) bool { return math.Abs(v) < epsilon }
 
 // smallest returns the smallest of three numbers.
 func smallest(a, b, c float64) float64 {
@@ -242,12 +241,12 @@ func film(properties *raster.Properties) model {
 	black := math.Pow(10, (low-white)*0.002*reciprocal(gamma))
 
 	// Each table is made on its first use, because a conversion usually needs only one of them.
-	encode := table(func(i float64) float64 {
+	encode := levels(func(i float64) float64 {
 		density := math.Log10(black+float64(i/raster.Max*(1-black))) * reciprocal(0.002*reciprocal(gamma))
 		return clamp(raster.Max * (white + density) / steps)
 	})
 	first, last := math.Trunc(low*raster.Max/steps), math.Trunc(white*raster.Max/steps)
-	decode := table(func(i float64) float64 {
+	decode := levels(func(i float64) float64 {
 		switch {
 		case i <= first:
 			return 0

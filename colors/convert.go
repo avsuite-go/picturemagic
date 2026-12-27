@@ -13,7 +13,7 @@
 
 // Changed: ported to Go from MagickCore/colorspace.c in ImageMagick 7.1.2-39.
 
-// Package colors has the operations on the colors of an image.
+// Package colors has the operations on the colors of an image, the names of the colors, and the text form of colors.
 package colors
 
 import (
