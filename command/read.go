@@ -153,14 +153,14 @@ func (s *Session) readFile(source, name string) ([]*Picture, error) {
 	if err := s.Resources.CheckLength(len(images)); err != nil {
 		return nil, fmt.Errorf("'%s': %w", name, err)
 	}
-	// As in ImageMagick, only the last image of a file knows the size of the file.
+	// As in ImageMagick, usually only the last image of a file knows the size of the file.
 	pictures := make([]*Picture, len(images))
 	for i, m := range images {
 		pictures[i] = &Picture{Image: m, Source: source, File: path, Format: f.Name, Scene: i, Mode: info.mode}
 		pictures[i].adoptLayer()
 	}
 	layered := len(pictures) > 1 && pictures[1].Layer != nil // For a file with layers, it is the first image.
-	if layered {
+	if layered || f.SizeInFirst && len(pictures) > 0 {
 		pictures[0].Bytes = info.size
 	} else if len(pictures) > 0 {
 		pictures[len(pictures)-1].Bytes = info.size

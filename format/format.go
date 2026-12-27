@@ -51,6 +51,8 @@ type Format struct {
 	ByName bool
 	// Single tells that a file can have only one image. The command line then writes each image to its own file.
 	Single bool
+	// SizeInFirst tells that the first image of a file knows the size of the file. In the other formats, it is the last image.
+	SizeInFirst bool
 	// Generate makes images from the text after the name, such as "red" for "xc:red". It is nil if the format has files.
 	Generate func(text string, o *DecodeOptions) ([]*raster.Image, error)
 	// Decode reads all images of a file. It is nil if the port cannot read the format.
