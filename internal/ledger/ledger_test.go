@@ -94,7 +94,7 @@ func TestFormats(t *testing.T) {
 		if e.Kind != ledger.FormatKind {
 			continue
 		}
-		f, ported := formats[e.Name], e.State == ledger.Done || e.State == ledger.Partial
+		f, ported := formats[e.Name], !e.InMedia() && (e.State == ledger.Done || e.State == ledger.Partial)
 		delete(formats, e.Name)
 		if ported != (f != nil) {
 			t.Errorf("%s: the state is %q, but the port has the format: %v", e.Name, e.State, f != nil)
