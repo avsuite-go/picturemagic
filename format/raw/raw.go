@@ -95,7 +95,7 @@ func init() {
 		{"O", "Raw opacity samples", opacity, false}, {"R", "Raw red samples", red, false}, {"Y", "Raw yellow samples", blue, true},
 	} {
 		s := single{v.component, v.inks}
-		format.Register(&format.Format{Name: v.name, Module: "RAW", Description: v.description, Decode: s.decode, Encode: s.encode})
+		format.Register(&format.Format{Name: v.name, Module: "RAW", Description: v.description, PrefixOnly: true, Decode: s.decode, Encode: s.encode})
 	}
 	format.Register(
 		&format.Format{Name: "BAYER", Description: "Raw mosaiced samples", Decode: decodeBayer, Encode: encodeBayer},

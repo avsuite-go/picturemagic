@@ -47,6 +47,9 @@ func init() {
 		"interpolative-resize": sized(func(c *command.Call, p *command.Picture, width, height int) (*raster.Image, error) {
 			return transform.InterpolativeResize(p.Image, width, height, interpolation(c, p))
 		}),
+		"reshape": sized(func(_ *command.Call, p *command.Picture, width, height int) (*raster.Image, error) {
+			return transform.Reshape(p.Image, width, height)
+		}),
 		"resize": sized(func(c *command.Call, p *command.Picture, width, height int) (*raster.Image, error) {
 			return transform.Resize(p.Image, width, height, filter(c, p))
 		}),
