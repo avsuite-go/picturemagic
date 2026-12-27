@@ -13,7 +13,7 @@
 
 // Changed: ported to Go from coders/png.c in ImageMagick 7.1.2-39.
 
-// Package png reads and writes the format PNG and its variants.
+// Package png reads and writes the format PNG, its variants, and the animations of MNG.
 //
 // A file has a signature and then chunks. Each chunk has a size, a name with four letters, the data and a checksum. The chunk IHDR
 // is first, the chunks IDAT have the compressed pixels, and the chunk IEND is last. The names of the variants select what the
@@ -24,6 +24,7 @@
 //	PNG8           a palette
 //	PNG24, PNG48   red, green and blue with 8 or 16 bits
 //	PNG32, PNG64   red, green, blue and alpha with 8 or 16 bits
+//	MNG            an animation of PNG images
 package png
 
 import (
@@ -34,6 +35,9 @@ import (
 
 // signature is at the start of each file.
 const signature = "\x89PNG\r\n\x1a\n"
+
+// animationSignature is at the start of each MNG file.
+const animationSignature = "\x8aMNG\r\n\x1a\n"
 
 // smallest is the size of the smallest file that ImageMagick accepts.
 const smallest = 61
@@ -98,6 +102,10 @@ func init() {
 		f.Module, f.MIME, f.Single, f.Decode, f.Encode = "PNG", "image/png", true, decode, encode
 		format.Register(&f)
 	}
+	format.Register(&format.Format{
+		Name: "MNG", Description: "Multiple-image Network Graphics", MIME: "video/x-mng", Decode: decodeAnimation, Encode: encodeAnimation,
+		Detect: func(start []byte) bool { return bytes.HasPrefix(start, []byte(animationSignature)) },
+	})
 }
 
 // detect tells if a file starts with the signature.

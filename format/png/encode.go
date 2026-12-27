@@ -38,9 +38,21 @@ func encode(w io.Writer, images []*raster.Image, o *format.EncodeOptions) error 
 	if _, found := o.Defines.Get("png:preserve-colormap"); found {
 		return fmt.Errorf("the define png:preserve-colormap: %w", format.ErrUnsupported)
 	}
-	m := images[0]
-	s := parseSettings(m, o)
-	m, err := prepare(m, &s)
+	if _, err := io.WriteString(w, signature); err != nil {
+		return err
+	}
+	s := parseSettings(images[0], o)
+	return writeImage(w, images[0], &s)
+}
+
+// writeImage writes the chunks of an image, from IHDR to IEND.
+//
+// Parameters:
+//   - w: the destination.
+//   - m: the image. It does not change.
+//   - s: the settings for the image.
+func writeImage(w io.Writer, m *raster.Image, s *settings) error {
+	m, err := prepare(m, s)
 	if err != nil {
 		return err
 	}
@@ -51,11 +63,11 @@ func encode(w io.Writer, images []*raster.Image, o *format.EncodeOptions) error 
 		depth = 16
 	}
 	r.round = depth == 8 && s.colorType != typeRGBA
-	p, err := makePlan(&r, &s, depth)
+	p, err := makePlan(&r, s, depth)
 	if err != nil {
 		return err
 	}
-	e := encoder{w: w, m: m, settings: &s, plan: p}
+	e := encoder{w: w, m: m, settings: s, plan: p}
 	e.metadata()
 	if e.err != nil {
 		return e.err

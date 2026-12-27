@@ -113,11 +113,18 @@ type Image struct {
 func (p Program) Read(t testing.TB, file []byte, format string) []Image {
 	t.Helper()
 	images := parseDetails(t, p.Run(t, file, format+":-", "-format", detailsFormat, "info:-"))
+	comments := strings.Split(string(p.Run(t, file, format+":-", "-format", "%[comment]\x1e", "info:-")), "\x1e")
+	raw := []byte(nil)
+	if len(images) > 0 {
+		raw = p.Run(t, file, slices.Concat([]string{format + ":-"}, exact, []string{images[0].channels() + ":-"})...)
+	}
 	for index := range images {
 		m := &images[index]
-		source := format + ":-[" + strconv.Itoa(index) + "]"
-		m.Comment = string(p.Run(t, file, source, "-format", "%[comment]", "info:-"))
-		m.Pix = p.samples(t, file, source, *m)
+		m.Comment = comments[index]
+		m.Pix, raw = unpack(t, raw, *m)
+	}
+	if len(raw) != 0 {
+		t.Fatalf("the C program gives %d more bytes", len(raw))
 	}
 	return images
 }
@@ -144,21 +151,6 @@ func parseDetails(t testing.TB, text []byte) []Image {
 
 // exact has the arguments that let the C program write samples as numbers with 64 bits.
 var exact = []string{"-define", "quantum:format=floating-point", "-depth", "64", "-endian", "LSB"}
-
-// samples returns the samples of an image. The program writes them as numbers with 64 bits, thus they are exact.
-//
-// Parameters:
-//   - file: the file.
-//   - source: the format and the index of the image.
-//   - m: the image with its size and color space.
-func (p Program) samples(t testing.TB, file []byte, source string, m Image) []float32 {
-	t.Helper()
-	pix, rest := unpack(t, p.Run(t, file, slices.Concat([]string{source}, exact, []string{m.channels() + ":-"})...), m)
-	if len(rest) != 0 {
-		t.Fatalf("the C program gives %d more bytes", len(rest))
-	}
-	return pix
-}
 
 // channels returns the name of the format that has all samples of an image.
 func (m *Image) channels() string {

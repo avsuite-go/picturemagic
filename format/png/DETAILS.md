@@ -1,6 +1,6 @@
 # Technical details of `format/png`
 
-The package reads and writes PNG, PNG00, PNG8, PNG24, PNG32, PNG48 and PNG64. The tests compare the pixels, the metadata, and all
+The package reads and writes PNG, PNG00, PNG8, PNG24, PNG32, PNG48, PNG64, and the animations of MNG. The tests compare the pixels, the metadata, and all
 chunks of the written files with the C program.
 
 ## Reader
@@ -42,6 +42,28 @@ With `png:color-type=3`, both programs ignore the transparent pixels. Use PNG8 t
 
 The define `png:preserve-colormap` gives an error.
 
+## Animations
+
+`mng_decode.go` reads a file with one pass over its chunks. The type `animation` keeps the state: the chunks that all images share,
+the positions and clips of the objects, the loops, and the frame. Each embedded image goes through the same reader as a PNG file.
+
+- The result has the layers of the file and not complete frames. Use `-coalesce` to get complete frames.
+- `MAGN` makes images larger with the methods 0 to 5.
+- The chunks `JHDR`, `DHDR`, `BASI`, `CLON`, `PAST` and `SHOW`, objects above 255, and a `MAGN` chunk for an object other than 0 give
+  an error.
+- The loops can read a maximum of 1,000,000 chunks again. Thus a small damaged file cannot stop the program for a long time.
+
+`mng_encode.go` writes one file from a list of images. Several processors compress the images at the same time. It writes a common
+palette and common metadata only one time. `mng:need-cacheoff` adds a chunk that tells a viewer not to keep the images. MNG has no
+equivalent of the dispose method "previous", thus this method can give an error. Use `-coalesce` first. JPEG compression also gives
+an error, because it needs JNG.
+
+These results are different from ImageMagick:
+
+- After an image with transparent pixels, ImageMagick writes all other images with an alpha channel. The port selects the smallest
+  type for each image. The pixels are the same.
+- ImageMagick ignores the alpha values of a `tRNS` chunk that all images share. The port uses them, as the MNG specification says.
+
 ## Measured speed
 
 The "photographs" are waves with noise, and not real photographs. The times are for images of 1920×1080 pixels with 8 bits, on a shared server with four processors. The times of the C program do
@@ -59,5 +81,14 @@ make it larger.
 
 The Go library needs one level more than zlib for a similar size, thus the writer adds 1 to the levels 1 to 8. The files are still
 larger than those of zlib, but only level 9 is better, and it needs two times longer.
+
+The time for a complete run of the programs, with an animation of eight images of 960×540 pixels with noise:
+
+| | Port | C |
+|---|---|---|
+| Read | 0.11 s | 0.11 s |
+| Read and write | 0.26 s | |
+| Write | | 0.87 s |
+| Size | 7.19 MB | 6.88 MB |
 
 Run the benchmarks with `go test -run '^$' -bench . ./format/png`.
