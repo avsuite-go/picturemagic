@@ -88,6 +88,7 @@ type Session struct {
 	Stdout, Stderr io.Writer
 	Policy         *policy.Policy    // The security rules. The value nil permits everything.
 	Resources      *policy.Resources // The largest images that the program accepts.
+	IPTC           []byte            // The profile for a file that [Session.Read] reads with the format APP1JPEG. It is usually nil.
 
 	escapes  bool         // Percent escapes in the arguments of all options have an effect.
 	quiet    bool         // Do not show warnings.
