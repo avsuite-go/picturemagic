@@ -83,6 +83,8 @@ go run ./internal/tools/options PATH_TO_IMAGEMAGICK_SOURCE
 - The skewness of a symmetrical distribution is 0. ImageMagick can show a very small number, such as 1e-20.
 - After an error in one file, `identify` shows the information of the subsequent files. ImageMagick does not show it.
 - `mogrify` and `identify` do not permit parentheses.
+- `identify` shows the message that `-moments` and `-features` have a replacement. ImageMagick shows it only for
+  `magick`.
 - With `-verbose`, `mogrify` shows the name of the new file, and not the name of the temporary file.
 - `composite` writes no file after an error in the composition. ImageMagick writes the unchanged canvas. Thus `composite -distort` operates in
   the port, but it always gives an error in ImageMagick.

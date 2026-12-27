@@ -36,8 +36,8 @@ type Window struct {
 // UsualWindow has the usual settings.
 var UsualWindow = Window{Radius: 5, Sigma: 1.5, K1: 0.01, K2: 0.03}
 
-// usualSpaces are the usual color spaces for [PerceptualHash].
-var usualSpaces = []raster.Colorspace{raster.XyY, raster.HSB}
+// UsualSpaces are the usual color spaces for [PerceptualHash]. Do not change them.
+var UsualSpaces = []raster.Colorspace{raster.XyY, raster.HSB}
 
 // average returns a result with the mean of the distances of the channels.
 func average(values []float64) Result {
@@ -256,14 +256,14 @@ func (s *products) pearson(n float64) float64 {
 func perceptual(p *pair, o *Options) (Result, error) {
 	spaces := o.Spaces
 	if spaces == nil {
-		spaces = usualSpaces
+		spaces = UsualSpaces
 	}
 	values := make([]float64, len(p.channels))
 	for _, space := range spaces {
 		var hashes [2]func(raster.Channel) [7]float64
 		for i, s := range p.sides {
 			var err error
-			if hashes[i], err = hash(s, space); err != nil {
+			if hashes[i], err = Hash(s, space); err != nil {
 				return Result{}, err
 			}
 		}
@@ -285,12 +285,12 @@ func perceptual(p *pair, o *Options) (Result, error) {
 	return r, nil
 }
 
-// hash prepares the hash of an image in a color space. The result is a function that calculates the numbers of one channel.
+// Hash prepares the perceptual hash of an image in a color space. The result is a function that calculates the numbers of one channel.
 //
 // Parameters:
 //   - s: the image.
 //   - space: the color space.
-func hash(s Side, space raster.Colorspace) (func(raster.Channel) [7]float64, error) {
+func Hash(s Side, space raster.Colorspace) (func(raster.Channel) [7]float64, error) {
 	m, err := morphology.Blur(s.Image, 0, 1, morphology.Options{Channels: s.Channels, Virtual: s.Virtual})
 	if err != nil {
 		return nil, err
@@ -302,7 +302,8 @@ func hash(s Side, space raster.Colorspace) (func(raster.Channel) [7]float64, err
 		var numbers [7]float64
 		if m.Has(channel) && s.Channels.Has(channel) {
 			moments := statistics.MomentsOf(m, m.Offset(channel))
-			numbers = moments.Hu()
+			hu := moments.Hu()
+			copy(numbers[:], hu[:])
 		}
 		for i, v := range numbers {
 			// math.Log10 is not correct for numbers that are almost 0, but math.Log2 is.
