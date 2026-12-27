@@ -27,8 +27,8 @@ import (
 	"github.com/avsuite-go/picturemagic/raster"
 )
 
-// numeric is an operation with a geometry argument, such as "10x20%".
-type numeric func(c *command.Call, p *command.Picture, v geometry.Values, flags geometry.Flags) (*raster.Image, error)
+// calculation is an operation with a geometry argument, such as "10x20%".
+type calculation func(c *command.Call, p *command.Picture, v geometry.Values, flags geometry.Flags) (*raster.Image, error)
 
 // first has the options that must have the first number of the geometry. The others accept, for example, "x20".
 var first = []string{"brightness-contrast", "level", "linear-stretch", "posterize", "sigmoidal-contrast"}
@@ -42,7 +42,7 @@ func init() {
 			return operation(p.Image, p.Selection), nil
 		})
 	}
-	for name, operation := range map[string]numeric{
+	for name, operation := range map[string]calculation{
 		"black-threshold": limits(colors.BlackThreshold), "white-threshold": limits(colors.WhiteThreshold),
 		"brightness-contrast": brightnessContrast, "colorize": colorize, "gamma": gamma, "level": level,
 		"linear-stretch": linearStretch, "modulate": modulate, "posterize": posterize, "range-threshold": rangeThreshold,
@@ -113,26 +113,10 @@ func function(c *command.Call, p *command.Picture) (*raster.Image, error) {
 	name, _ := command.MatchName("function", c.Arg())
 	f, known := colors.ParseFunction(name)
 	parameters, correct := numbers(c.Args[1])
-	if !known || !correct {
+	if !known || !correct || len(parameters) == 0 {
 		return nil, c.Invalid(strings.Join(c.Args, " "))
 	}
 	return colors.Apply(p.Image, f, parameters, p.Selection)
-}
-
-// numbers reads a list of numbers, with commas or spaces between them. The second result tells if the text is correct.
-func numbers(text string) ([]float64, bool) {
-	const spaces = " \t\n\v\f\r"
-	var list []float64
-	for text = strings.TrimLeft(text, spaces); text != ""; {
-		v, n := number.Parse(text)
-		if n == 0 {
-			return nil, false
-		}
-		list = append(list, v)
-		text = strings.TrimLeft(text[n:], spaces)
-		text = strings.TrimLeft(strings.TrimPrefix(text, ","), spaces)
-	}
-	return list, len(list) > 0
 }
 
 // colorMatrix calculates each channel from all channels. The argument is a list of numbers, or "3x3:" and a list.
@@ -193,7 +177,7 @@ func components(p *command.Picture, v geometry.Values, flags geometry.Flags, alp
 }
 
 // limits returns an option for a function that compares each channel with a limit.
-func limits(work func(*raster.Image, raster.Color, raster.Selection) (*raster.Image, error)) numeric {
+func limits(work func(*raster.Image, raster.Color, raster.Selection) (*raster.Image, error)) calculation {
 	return func(_ *command.Call, p *command.Picture, v geometry.Values, flags geometry.Flags) (*raster.Image, error) {
 		return work(p.Image, components(p, v, flags, 100, percent(flags, raster.Max)), p.Selection)
 	}

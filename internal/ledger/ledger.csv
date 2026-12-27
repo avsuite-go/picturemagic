@@ -405,17 +405,17 @@ command,+display,partial,,,Only the setting. No operation uses it
 command,+dispose,done,,,
 command,+dissimilarity-threshold,todo,,,
 command,+dissolve,todo,,,
-command,+distort,partial,,,Only in the library
+command,+distort,done,,,
 command,+dither,done,,,
 command,+duplicate,done,,,
 command,+duration,todo,,,
 command,+encoding,partial,,,Only the setting. No operation uses it
 command,+endian,done,,,
-command,+extract,partial,,,The options -crop and -resize are necessary
+command,+extract,done,,,
 command,+features,todo,,,
 command,+fft,todo,,,
 command,+fill,partial,,,Only the setting. No operation uses it
-command,+filter,partial,,,Only the setting. No operation uses it
+command,+filter,done,,,
 command,+floodfill,todo,,,
 command,+font,partial,,,Only the setting. No operation uses it
 command,+foreground,todo,,,
@@ -424,7 +424,7 @@ command,+fuzz,done,,,
 command,+fx,todo,,,
 command,+gamma,done,,,
 command,+geometry,todo,,,
-command,+gravity,partial,,,Only the setting. No operation uses it
+command,+gravity,partial,,,Not all operations that use it are there
 command,+green-primary,done,,,
 command,+highlight-color,partial,,,Only the setting. No operation uses it
 command,+iconGeometry,todo,,,
@@ -438,7 +438,7 @@ command,+intensity,partial,,,Only the setting. No operation uses it
 command,+intent,done,,,
 command,+interlace,done,,,
 command,+interline-spacing,partial,,,Only the setting. No operation uses it
-command,+interpolate,partial,,,Only the setting. No operation uses it
+command,+interpolate,done,,,
 command,+interword-spacing,partial,,,Only the setting. No operation uses it
 command,+kerning,partial,,,Only the setting. No operation uses it
 command,+label,done,,,
@@ -448,7 +448,7 @@ command,+log,todo,,,
 command,+loop,done,,,
 command,+lowlight-color,partial,,,Only the setting. No operation uses it
 command,+mask,todo,,,
-command,+mattecolor,partial,,,Only the setting. No operation uses it
+command,+mattecolor,partial,,,Not all operations that use it are there
 command,+metric,todo,,,
 command,+mode,todo,,,
 command,+moments,todo,,,
@@ -519,7 +519,7 @@ command,+update,todo,,,
 command,+use-pixmap,todo,,,
 command,+verbose,done,,,
 command,+view,partial,,,Only the setting. No operation uses it
-command,+virtual-pixel,partial,,,Only the setting. No operation uses it
+command,+virtual-pixel,done,,,
 command,+visual,todo,,,
 command,+watermark,todo,,,
 command,+white-point,done,,,
@@ -529,7 +529,7 @@ command,+word-break,partial,,,Only the setting. No operation uses it
 command,+write,done,,,
 command,+write-mask,todo,,,
 command,-adaptive-blur,todo,,,
-command,-adaptive-resize,partial,,,Only in the library
+command,-adaptive-resize,done,,,
 command,-adaptive-sharpen,todo,,,
 command,-adjoin,done,,,
 command,-alpha,todo,,,
@@ -540,7 +540,7 @@ command,-attenuate,partial,,,Only the setting. No operation uses it
 command,-authenticate,partial,,,Only the setting. No operation uses it
 command,-auto-gamma,done,,,
 command,-auto-level,done,,,
-command,-auto-orient,partial,,,Only in the library
+command,-auto-orient,done,,,
 command,-auto-threshold,todo,,,
 command,-backdrop,todo,,,
 command,-background,done,,,
@@ -563,7 +563,7 @@ command,-cdl,todo,,,
 command,-channel,partial,,,Resize and the depth do not use it
 command,-channel-fx,todo,,,
 command,-charcoal,todo,,,
-command,-chop,partial,,,Only in the library
+command,-chop,done,,,
 command,-clahe,todo,,,
 command,-clamp,done,,,
 command,-clip,todo,,,
@@ -590,7 +590,7 @@ command,-connected-components,todo,,,
 command,-contrast-stretch,done,,,
 command,-convolve,todo,,,
 command,-copy,todo,,,
-command,-crop,partial,,,Only in the library
+command,-crop,done,,,
 command,-cycle,todo,,,
 command,-debug,partial,,,Only the setting. No operation uses it
 command,-decipher,todo,,,
@@ -608,7 +608,7 @@ command,-display,partial,,,Only the setting. No operation uses it
 command,-dispose,done,,,
 command,-dissimilarity-threshold,todo,,,
 command,-dissolve,todo,,,
-command,-distort,partial,,,Only in the library
+command,-distort,done,,,
 command,-dither,done,,,
 command,-draw,todo,,,
 command,-duplicate,done,,,
@@ -623,17 +623,17 @@ command,-equalize,done,,,
 command,-evaluate,partial,,,No noise
 command,-evaluate-sequence,todo,,,
 command,-exit,todo,,,
-command,-extent,partial,,,Only in the library and only with -compose Over
-command,-extract,partial,,,The options -crop and -resize are necessary
+command,-extent,partial,,,Only with -compose Over
+command,-extract,done,,,
 command,-family,partial,,,Only the setting. No operation uses it
 command,-features,todo,,,
 command,-fft,todo,,,
 command,-fill,partial,,,Only the setting. No operation uses it
-command,-filter,partial,,,Only the setting. No operation uses it
+command,-filter,done,,,
 command,-flatten,todo,,,
-command,-flip,partial,,,Only in the library
+command,-flip,done,,,
 command,-floodfill,todo,,,
-command,-flop,partial,,,Only in the library
+command,-flop,done,,,
 command,-font,partial,,,Only the setting. No operation uses it
 command,-foreground,todo,,,
 command,-format,done,,,
@@ -644,7 +644,7 @@ command,-fx,todo,,,
 command,-gamma,done,,,
 command,-gaussian-blur,todo,,,
 command,-geometry,todo,,,
-command,-gravity,partial,,,Only the setting. No operation uses it
+command,-gravity,partial,,,Not all operations that use it are there
 command,-grayscale,todo,,,
 command,-green-primary,done,,,
 command,-guided-filter,todo,,,
@@ -663,8 +663,8 @@ command,-intensity,partial,,,Only the setting. No operation uses it
 command,-intent,done,,,
 command,-interlace,done,,,
 command,-interline-spacing,partial,,,Only the setting. No operation uses it
-command,-interpolate,partial,,,Only the setting. No operation uses it
-command,-interpolative-resize,partial,,,Only in the library
+command,-interpolate,done,,,
+command,-interpolative-resize,done,,,
 command,-interword-spacing,partial,,,Only the setting. No operation uses it
 command,-kerning,partial,,,Only the setting. No operation uses it
 command,-kmeans,todo,,,
@@ -684,7 +684,7 @@ command,-loop,done,,,
 command,-lowlight-color,partial,,,Only the setting. No operation uses it
 command,-magnify,todo,,,
 command,-mask,todo,,,
-command,-mattecolor,partial,,,Only the setting. No operation uses it
+command,-mattecolor,partial,,,Not all operations that use it are there
 command,-metric,todo,,,
 command,-modulate,done,,,
 command,-moments,todo,,,
@@ -732,18 +732,18 @@ command,-remap,done,,,
 command,-remote,todo,,,
 command,-render,partial,,,Only the setting. No operation uses it
 command,-repage,done,,,
-command,-resample,partial,,,Only in the library
+command,-resample,done,,,
 command,-reshape,todo,,,
-command,-resize,partial,,,Only in the library
+command,-resize,done,,,
 command,-respect-parentheses,done,,,
 command,-respect-parenthesis,done,,,
 command,-reverse,done,,,
-command,-roll,partial,,,Only in the library
-command,-rotate,partial,,,Only in the library
+command,-roll,done,,,
+command,-rotate,done,,,
 command,-rotational-blur,todo,,,
-command,-sample,partial,,,Only in the library
+command,-sample,done,,,
 command,-sampling-factor,partial,,,Only the setting. No operation uses it
-command,-scale,partial,,,Only in the library
+command,-scale,done,,,
 command,-scene,done,,,
 command,-scenes,todo,,,
 command,-screen,todo,,,
@@ -758,8 +758,8 @@ command,-shade,todo,,,
 command,-shadow,todo,,,
 command,-shared-memory,todo,,,
 command,-sharpen,todo,,,
-command,-shave,partial,,,Only in the library
-command,-shear,partial,,,Only in the library
+command,-shave,done,,,
+command,-shear,done,,,
 command,-shuffle,todo,,,
 command,-sigmoidal-contrast,done,,,
 command,-silent,todo,,,
@@ -771,7 +771,7 @@ command,-snaps,todo,,,
 command,-solarize,done,,,
 command,-sort-pixels,todo,,,
 command,-sparse-color,todo,,,
-command,-splice,partial,,,Only in the library
+command,-splice,done,,,
 command,-spread,todo,,,
 command,-statistic,todo,,,
 command,-stegano,todo,,,
@@ -790,17 +790,17 @@ command,-taint,partial,,,Only the setting. No operation uses it
 command,-text-font,todo,,,
 command,-texture,partial,,,Only the setting. No operation uses it
 command,-threshold,done,,,
-command,-thumbnail,partial,,,Only in the library. Does not write the Thumb:: properties
+command,-thumbnail,partial,,,Does not write the property software
 command,-tile,partial,,,Only the setting. No operation uses it
 command,-tile-offset,partial,,,Only the setting. No operation uses it
 command,-tint,done,,,
 command,-title,todo,,,
 command,-transparent,todo,,,
 command,-transparent-color,done,,,
-command,-transpose,partial,,,Only in the library
-command,-transverse,partial,,,Only in the library
+command,-transpose,done,,,
+command,-transverse,done,,,
 command,-treedepth,done,,,
-command,-trim,partial,,,Only in the library
+command,-trim,done,,,
 command,-type,done,,,
 command,-undercolor,partial,,,Only the setting. No operation uses it
 command,-unique,todo,,,
@@ -813,7 +813,7 @@ command,-verbose,done,,,
 command,-version,done,,,
 command,-view,partial,,,Only the setting. No operation uses it
 command,-vignette,todo,,,
-command,-virtual-pixel,partial,,,Only the setting. No operation uses it
+command,-virtual-pixel,done,,,
 command,-visual,todo,,,
 command,-watermark,todo,,,
 command,-wave,todo,,,
