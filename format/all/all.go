@@ -15,6 +15,9 @@
 package all
 
 import (
+	_ "github.com/avsuite-go/picturemagic/format/bmp"    // BMP, BMP2, BMP3, DIB, ICODIB.
 	_ "github.com/avsuite-go/picturemagic/format/canvas" // XC, CANVAS, NULL.
+	_ "github.com/avsuite-go/picturemagic/format/gif"    // GIF, GIF87.
+	_ "github.com/avsuite-go/picturemagic/format/ico"    // CUR, ICN, ICO, ICON.
 	_ "github.com/avsuite-go/picturemagic/format/pnm"    // PBM, PGM, PPM, PNM, PAM, PFM, PHM.
 )

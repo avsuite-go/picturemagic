@@ -252,9 +252,11 @@ func details(m *raster.Image) string {
 		page.Width, page.Height = m.Width(), m.Height()
 	}
 	if resolution.X == 0 || resolution.Y == 0 { // The C program shows these values if the file has none.
-		resolution.X, resolution.Y = 72, 72
+		if resolution.X, resolution.Y = 72, 72; resolution.Unit == raster.PixelsPerCentimeter {
+			resolution.X, resolution.Y = 72/2.54, 72/2.54
+		}
 	}
-	return fmt.Sprintf("%v %dx%d%+d%+d %.6gx%.6g %v %d %v", m.Orientation, page.Width, page.Height, page.X, page.Y,
+	return fmt.Sprintf("%v %dx%d%+d%+d %.17gx%.17g %v %d %v", m.Orientation, page.Width, page.Height, page.X, page.Y,
 		resolution.X, resolution.Y, resolution.Unit, m.Animation.Delay, m.Animation.Dispose)
 }
 
