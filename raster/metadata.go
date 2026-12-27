@@ -31,6 +31,7 @@ type Metadata struct {
 	Orientation Orientation
 	Intensity   Intensity // The method for operations that use the brightness of a color.
 	Animation   Animation
+	Layer       *Layer // The information of a layer, or nil for other images.
 
 	Gamma          float64    // The exponent of the samples. The usual value for SRGB is 1/2.2.
 	Chromaticities *Primaries // The colors of the components, or nil for the usual colors of SRGB.
