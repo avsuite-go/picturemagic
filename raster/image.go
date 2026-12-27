@@ -222,6 +222,21 @@ func (m *Image) Row(y int) []float32 {
 	return m.Pix[y*n : (y+1)*n : (y+1)*n]
 }
 
+// EachPixel calls a function for the samples of each pixel. Several goroutines make the calls at the same time.
+//
+// Parameters:
+//   - f: the function. It can change the samples.
+func (m *Image) EachPixel(f func(p []float32)) {
+	n := len(m.channels)
+	parallel.Rows(m.height, func(y, end int) {
+		for ; y < end; y++ {
+			for row := m.Row(y); len(row) >= n; row = row[n:] {
+				f(row[:n:n])
+			}
+		}
+	})
+}
+
 // Map changes the samples and the colors of the palette with a function. The function gets calls from several goroutines at the same
 // time.
 //
@@ -242,7 +257,7 @@ func (m *Image) Map(channels Selection, f func(float32) float32) {
 	for i := range m.Palette {
 		c := &m.Palette[i]
 		for channel, v := range []*float32{Red: &c.Red, Green: &c.Green, Blue: &c.Blue, Black: &c.Black, Alpha: &c.Alpha} {
-			if channels.Has(Channel(channel)) {
+			if m.Changes(channels, Channel(channel)) {
 				*v = f(*v)
 			}
 		}

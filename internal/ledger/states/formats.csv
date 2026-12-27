@@ -1,0 +1,74 @@
+kind,name,state,tolerance,note
+format,A,partial,,Without -interlace partition
+format,APNG,done,,Own code and not FFmpeg; the tests against FFmpeg do not run in CI
+format,B,partial,,Without -interlace partition
+format,BAYER,partial,,Without the filter defines
+format,BAYERA,partial,,Without the filter defines
+format,BGR,partial,,Without -interlace partition
+format,BGRA,partial,,Without -interlace partition
+format,BGRO,partial,,Without -interlace partition
+format,BMP,done,,
+format,BMP2,done,,
+format,BMP3,done,,
+format,C,partial,,Without -interlace partition
+format,CANVAS,done,,
+format,CMYK,partial,,Without -interlace partition
+format,CMYKA,partial,,Without -interlace partition
+format,CUR,done,,
+format,DIB,done,,
+format,G,partial,,Without -interlace partition
+format,GIF,done,,
+format,GIF87,done,,
+format,GRAY,partial,,Without -interlace partition
+format,GRAYA,partial,,Without -interlace partition
+format,GROUP4,done,,
+format,ICN,done,,
+format,ICO,done,,
+format,ICODIB,done,,
+format,ICON,done,,
+format,INFO,partial,,"Without moments, features, locations and clipping paths"
+format,JPE,partial,,No gain maps of Ultra HDR
+format,JPEG,partial,,No gain maps of Ultra HDR
+format,JPG,partial,,No gain maps of Ultra HDR
+format,JPS,partial,,No gain maps of Ultra HDR
+format,K,partial,,Without -interlace partition
+format,M,partial,,Without -interlace partition
+format,MAP,done,,
+format,MIFF,partial,,The writer has no BZip. Without LZMA and meta channels and montage lists
+format,MNG,partial,,Without JNG images and delta images; objects above 255 and MAGN for objects other than 0 give an error
+format,MONO,done,,
+format,MPO,partial,,No gain maps of Ultra HDR
+format,NULL,done,,
+format,O,partial,,Without -interlace partition
+format,PAL,done,,
+format,PAM,done,,
+format,PBM,done,,
+format,PFM,done,,
+format,PGM,done,,
+format,PHM,done,,
+format,PJPEG,partial,,No gain maps of Ultra HDR
+format,PNG,partial,,Without the define png:preserve-colormap
+format,PNG00,partial,,Without the define png:preserve-colormap
+format,PNG24,partial,,Without the define png:preserve-colormap
+format,PNG32,partial,,Without the define png:preserve-colormap
+format,PNG48,partial,,Without the define png:preserve-colormap
+format,PNG64,partial,,Without the define png:preserve-colormap
+format,PNG8,partial,,Without the define png:preserve-colormap
+format,PNM,done,,
+format,PPM,done,,
+format,PTIF,partial,,Without the compressions JPEG and LERC and JBIG and WebP and without the layers of Photoshop
+format,R,partial,,Without -interlace partition
+format,RGB,partial,,Without -interlace partition
+format,RGB565,partial,,Without -interlace partition
+format,RGBA,partial,,Without -interlace partition
+format,RGBO,partial,,Without -interlace partition
+format,TIF,partial,,Without the compressions JPEG and LERC and JBIG and WebP and without the layers of Photoshop
+format,TIFF,partial,,Without the compressions JPEG and LERC and JBIG and WebP and without the layers of Photoshop
+format,TIFF64,partial,,Without the compressions JPEG and LERC and JBIG and WebP and without the layers of Photoshop
+format,UYVY,done,,
+format,X,excluded,,Needs the X11 window system
+format,XC,done,,
+format,Y,partial,,Without -interlace partition
+format,YCBCR,partial,,Without -interlace partition
+format,YCBCRA,partial,,Without -interlace partition
+format,YUV,partial,,Without -interlace partition

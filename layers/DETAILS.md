@@ -22,6 +22,14 @@ These rules are the same as in ImageMagick:
 
 If an image is fully outside of the page, it has no effect. ImageMagick can then clear all pixels of the canvas.
 
+## Merge
+
+`Merge` puts all images on one canvas with the background color of the first image. The result always has an alpha channel. Each image
+has its own compose method. `Bounds` selects the size of the canvas for `-layers merge`, `-flatten` and `-mosaic`. The settings of the
+first image are for all methods.
+
+`Compose` puts one list of images on another list, for `-layers composite`.
+
 ## Measured speed
 
 `go test ./layers -run '^$' -bench .` for four images with 1920×1080 pixels, on a cloud computer with 4 processors:
@@ -30,3 +38,6 @@ If an image is fully outside of the page, it has no effect. ImageMagick can then
 |---|---|---|
 | Without alpha | 57 ms | - |
 | With alpha | 130 ms | 172 ms |
+
+`Merge` puts three images of this size with alpha on one canvas in 51 ms. ImageMagick does it in approximately 109 ms, with the start of
+the program.

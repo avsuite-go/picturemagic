@@ -35,6 +35,7 @@ type Metadata struct {
 	Gamma          float64    // The exponent of the samples. The usual value for SRGB is 1/2.2.
 	Chromaticities *Primaries // The colors of the components, or nil for the usual colors of SRGB.
 	Intent         Intent     // The method to change colors that the destination cannot show.
+	AlphaMode      AlphaMode  // The effect of operations on the alpha channel.
 	Background     Color      // The color behind transparent pixels.
 	Transparent    *Color     // The color that a format without alpha uses for transparent pixels, or nil.
 
@@ -189,6 +190,19 @@ func name[T ~uint8](value T, names ...string) string {
 	}
 	return strconv.Itoa(int(value))
 }
+
+// AlphaMode tells how operations use the alpha channel. An image without alpha has the value [AlphaBlend].
+type AlphaMode uint8
+
+// These are the values of [AlphaMode].
+const (
+	AlphaBlend  AlphaMode = iota // Alpha is the opacity of the colors. This is the usual mode.
+	AlphaUpdate                  // Alpha is an independent channel, which operations change.
+	AlphaCopy                    // Operations do not change alpha.
+)
+
+// String returns the name that ImageMagick uses.
+func (a AlphaMode) String() string { return name(a, "Blend", "Update", "Copy") }
 
 // Compression is the method that makes a file smaller.
 type Compression uint8
