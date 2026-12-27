@@ -42,6 +42,7 @@ type document struct {
 type dialect struct {
 	prefix  string // The first part of the names of its options, such as "json:".
 	overall string // The name for the statistics of all channels.
+	path    string // The name for the clipping path.
 	size    func(v int) string
 	mode    func(os.FileMode) string
 	depths  func(raster.Channel) raster.Channel // The channel whose depth ImageMagick writes.
@@ -53,14 +54,14 @@ type dialect struct {
 // dialects has the formats that [document] writes.
 var dialects = map[string]*dialect{
 	"JSON": {
-		prefix: "json:", overall: "Overall", write: notation.JSON,
+		prefix: "json:", overall: "Overall", path: "clipping path", write: notation.JSON,
 		size:    func(v int) string { return fmt.Sprint(v) },
 		mode:    func(m os.FileMode) string { return strings.TrimLeft(fmt.Sprintf("%03o", m), "0") },
 		depths:  func(c raster.Channel) raster.Channel { return c },
 		records: recordRules{next: 0, long: true},
 	},
 	"YAML": {
-		prefix: "yaml:", overall: "overall", write: notation.YAML,
+		prefix: "yaml:", overall: "overall", path: "clippingPath", write: notation.YAML,
 		size:    func(v int) string { return short(float64(v)) },
 		mode:    func(m os.FileMode) string { return fmt.Sprintf("%03o", m) },
 		depths:  mixedDepth,
@@ -493,6 +494,9 @@ func (d *document) table(name string, table raster.Properties) {
 // tables adds the profiles, the properties and the other values with names.
 func (d *document) tables() {
 	d.table("properties", d.properties())
+	if path, found := d.clippingPath(); found {
+		d.text(d.dialect.path, path)
+	}
 	if d.Profiles.Len() > 0 {
 		profiles := &notation.Group{}
 		for name, data := range sorted(&d.Profiles) {

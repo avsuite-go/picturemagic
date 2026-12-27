@@ -55,6 +55,17 @@ func (m *Image) Mask(width, height int, meter func(p []float32) float64) []float
 	return mask
 }
 
+// Masks returns the number of the masks, from 0 to 2. ImageMagick counts them as channels.
+func (m *Image) Masks() int {
+	count := 0
+	for _, mask := range [][]float32{m.ReadMask, m.WriteMask} {
+		if mask != nil {
+			count++
+		}
+	}
+	return count
+}
+
 // Readable tells if a calculation that measures the image uses a pixel. This is the function of the read mask.
 //
 // Parameters:
