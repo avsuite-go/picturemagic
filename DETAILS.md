@@ -91,7 +91,7 @@ All versions give the same bits. Do not use fused operations, and do not change 
 ## Comparison with the C program
 
 ```sh
-sudo apt-get install zlib1g-dev libbz2-dev libpng-dev libtiff-dev libfftw3-dev
+sudo apt-get install zlib1g-dev libbz2-dev libpng-dev libtiff-dev libxml2-dev libfftw3-dev
 scripts/build-reference.sh .reference
 MAGICK_REFERENCE=$PWD/.reference/bin/magick go test ./...
 ```
