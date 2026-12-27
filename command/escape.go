@@ -36,7 +36,7 @@ func (s *Session) Expand(p *Picture, text string) (string, error) {
 	}
 	text = strings.TrimLeft(text, " \t\r\n\v\f")
 	if name, found := strings.CutPrefix(text, "@"); found && exists(name) {
-		data, err := s.readList(name)
+		data, err := s.ReadList(name)
 		return string(data), err
 	}
 	var b strings.Builder
