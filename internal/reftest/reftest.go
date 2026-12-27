@@ -19,16 +19,17 @@ import (
 	"bytes"
 	"encoding/binary"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"math"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
 	"testing"
 
+	"github.com/avsuite-go/picturemagic/internal/filetime"
 	"github.com/avsuite-go/picturemagic/raster"
 )
 
@@ -42,35 +43,43 @@ const Version = "7.1.2-39"
 type Program struct {
 	path        string
 	environment []string
-	files       bool     // The program reads a file, and not the standard input.
+	files       bool     // The program reads and writes files, and not the standard input and output.
 	records     *records // The results of earlier runs, or nil if the program always operates.
 }
 
-// WithFiles returns the program with a different way to give it the input: a file, and not the standard input. The program does not
-// know the size of the standard input, and thus some of its readers refuse each image that comes from there.
+// WithFiles returns the program with a different way for the input and the output: files, and not the standard input and output. The
+// program does not know its position in the standard input and output, and thus some of its readers refuse each image that comes from
+// there, and some of its writers make files that are not correct.
 func (p Program) WithFiles() Program {
 	p.files = true
 	return p
 }
 
-// store writes the input to a file and returns its name and the arguments with this name. The first argument that ends with ":-"
-// becomes the name of the file.
+// outputName is the name of the file that the program writes. Some writers use it in the file.
+const outputName = "output"
+
+// useFiles writes the input to a file, and returns the arguments with the names of files. The first and the last argument that end with
+// ":-" change.
 //
 // Parameters:
+//   - directory: the directory for the files.
 //   - input: the input.
 //   - args: the arguments. They do not change.
-func store(input []byte, args []string) (name string, changed []string, err error) {
-	file, err := os.CreateTemp("", "picturemagic-*")
-	if err != nil {
-		return "", nil, err
-	}
-	name, changed = file.Name(), slices.Clone(args)
-	if i := slices.IndexFunc(args, func(s string) bool { return strings.HasSuffix(s, ":-") }); i >= 0 {
+func useFiles(directory string, input []byte, args []string) (output string, changed []string, err error) {
+	changed = slices.Clone(args)
+	const name = "input"
+	if i := slices.IndexFunc(args, isStandard); i >= 0 {
 		changed[i] = strings.TrimSuffix(args[i], "-") + name
 	}
-	_, err = file.Write(input)
-	return name, changed, errors.Join(err, file.Close())
+	if last := len(args) - 1; isStandard(changed[last]) {
+		output = filepath.Join(directory, outputName)
+		changed[last] = strings.TrimSuffix(args[last], "-") + outputName
+	}
+	return output, changed, os.WriteFile(filepath.Join(directory, name), input, 0o600)
 }
+
+// isStandard tells if an argument is the standard input or output with the name of a format.
+func isStandard(argument string) bool { return strings.HasSuffix(argument, ":-") }
 
 // With returns the program with more environment variables, such as "NAME=VALUE".
 func (p Program) With(environment ...string) Program {
@@ -112,15 +121,25 @@ func (p Program) Try(input []byte, args ...string) ([]byte, error) {
 		p.records = nil
 		return r.try(input, args, func() ([]byte, error) { return p.Try(input, args...) })
 	}
-	if p.files && len(input) > 0 {
-		name, changed, err := store(input, args)
-		defer os.Remove(name)
-		if err != nil {
-			return nil, err
-		}
-		input, args = nil, changed
+	if !p.files || len(input) == 0 {
+		return p.command(input, args).Output()
 	}
-	return p.command(input, args).Output()
+	directory, err := os.MkdirTemp("", "picturemagic-*")
+	if err != nil {
+		return nil, err
+	}
+	defer os.RemoveAll(directory)
+	output, args, err := useFiles(directory, input, args)
+	if err != nil {
+		return nil, err
+	}
+	cmd := p.command(nil, args)
+	cmd.Dir = directory // The names of the files in the arguments, and thus also in the output, are without a directory.
+	standard, err := cmd.Output()
+	if err != nil || output == "" {
+		return standard, err
+	}
+	return os.ReadFile(output)
 }
 
 // Messages runs the program and returns the text from stderr and its error.
@@ -144,6 +163,9 @@ func (p Program) command(input []byte, args []string) *exec.Cmd {
 	cmd := exec.Command(p.path, args...)
 	// The configuration of the computer must not change the result.
 	cmd.Env = append([]string{"HOME=/nonexistent", "LC_ALL=C"}, p.environment...)
+	if seconds := os.Getenv(filetime.Variable); seconds != "" {
+		cmd.Env = append(cmd.Env, filetime.Variable+"="+seconds) // The two programs must write the same time.
+	}
 	cmd.Stdin = bytes.NewReader(input)
 	return cmd
 }

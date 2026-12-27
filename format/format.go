@@ -88,6 +88,9 @@ type DecodeOptions struct {
 	// Open reads the images of a different file, for formats such as "tile:a.png". Its parameter is a file argument. The value nil tells
 	// that the caller does not permit this.
 	Open func(name string) ([]*raster.Image, error)
+	// Scenes is the list of images that the user selected, such as "0,2-4", or an empty text. The caller selects the images, thus only
+	// formats that have the same image in several sizes use it.
+	Scenes string
 	// Beside reads a file that has the name of the image file, but a different extension such as ".pal", or no extension. It is for
 	// formats whose palette is in its own file. The result is nil if there is no such file. The value nil tells that the caller does
 	// not permit this.
@@ -115,6 +118,9 @@ type EncodeOptions struct {
 	Defines raster.Properties
 	// Path is the name of the file, or empty. The formats that are C source code use it for the names of the variables.
 	Path string
+	// BaseWidth and BaseHeight are the size that the first image had in the file from which it comes, or 0. If the image has a different
+	// size now, DPX does not write the position that the image had in a larger image.
+	BaseWidth, BaseHeight int
 }
 
 // Type returns the type of the image that the setting "type" selects, or [raster.TypeUnknown].
@@ -190,7 +196,7 @@ func prepare(o *DecodeOptions) *DecodeOptions {
 	options := DecodeOptions{}
 	if o != nil {
 		options.Limits, options.Defines, options.Open, options.IPTC = o.Limits, o.Defines, o.Open, o.IPTC
-		options.Beside = o.Beside
+		options.Beside, options.Scenes = o.Beside, o.Scenes
 	}
 	if options.Limits == nil {
 		options.Limits = &DefaultLimits

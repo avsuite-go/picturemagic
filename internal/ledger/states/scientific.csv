@@ -1,0 +1,11 @@
+kind,name,state,tolerance,note
+format,CIN,done,,
+format,DPX,done,,
+format,EXR,partial,,"Channels that are not colors are only in the properties. The methods HTJ2K, LJ2K and ZSTD are not ported."
+format,FITS,done,,
+format,FL32,done,,
+format,FTS,done,,
+format,HDR,done,,
+format,VICAR,done,,
+format,VIFF,done,,
+format,XV,done,,

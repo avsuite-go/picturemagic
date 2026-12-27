@@ -33,6 +33,7 @@ import (
 	"github.com/avsuite-go/picturemagic/format"
 	"github.com/avsuite-go/picturemagic/format/mvg"
 	"github.com/avsuite-go/picturemagic/geometry"
+	"github.com/avsuite-go/picturemagic/internal/filetime"
 	"github.com/avsuite-go/picturemagic/policy"
 	"github.com/avsuite-go/picturemagic/raster"
 )
@@ -146,6 +147,9 @@ func (s *Session) readFile(source, name string) ([]*Picture, error) {
 		settings.Set("svg:external-references", "false") // This name has priority over "mvg:external-references".
 	}
 	options := &format.DecodeOptions{Limits: s.limits(), Defines: settings.Properties, Open: s.open, IPTC: s.IPTC}
+	if isScenes(n.part) {
+		options.Scenes = n.part
+	}
 	var images []*raster.Image
 	var err error
 	info := fileInfo{modified: time.Now()}
@@ -309,10 +313,12 @@ func (s *Session) finish(p *Picture, settings *Settings, info fileInfo) (*Pictur
 	if err != nil {
 		return nil, err
 	}
-	stamp := func(t time.Time) string { return t.UTC().Format("2006-01-02T15:04:05-07:00") }
-	p.Properties.Set("date:timestamp", stamp(time.Now()))
-	p.Properties.Set("date:modify", stamp(info.modified))
-	p.Properties.Set("date:create", stamp(info.modified))
+	if _, isFixed := filetime.Fixed(); !isFixed { // With a constant time, the files must not depend on the current time.
+		stamp := func(t time.Time) string { return t.UTC().Format("2006-01-02T15:04:05-07:00") }
+		p.Properties.Set("date:timestamp", stamp(time.Now()))
+		p.Properties.Set("date:modify", stamp(info.modified))
+		p.Properties.Set("date:create", stamp(info.modified))
+	}
 	if v, found := settings.Get("delay"); found {
 		setDelay(p, v)
 	}

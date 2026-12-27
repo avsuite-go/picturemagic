@@ -1,0 +1,3 @@
+kind,name,state,tolerance,note
+format,PCD,partial,,An overview file gives separate images and not a montage
+format,PCDS,partial,,An overview file gives separate images and not a montage
