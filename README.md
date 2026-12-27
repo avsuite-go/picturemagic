@@ -10,8 +10,6 @@ lists of images, and show information. The command line follows the rules of `ma
 ```sh
 go install ./cmd/picmagic
 picmagic photo.png -colors 16 small.png
-picmagic identify small.png
-picmagic mogrify -resize 50% *.png
 ```
 
 - The results are the same as those of ImageMagick 7.1.2-39. The tests compare them.

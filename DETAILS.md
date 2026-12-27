@@ -8,6 +8,10 @@
 | `transform` | Resize with all filters, crop, trim, extent, turn, mirror, and other changes of size and position. |
 | `format` | The list of the formats, detection, limits, and the functions `Decode` and `Encode`. |
 | `format/pnm` | PBM, PGM, PPM, PNM, PAM, PFM and PHM. |
+| `format/bmp` | BMP, BMP2, BMP3, DIB and ICODIB. |
+| `format/gif` | GIF and GIF87, with animations. |
+| `format/ico` | ICO, CUR, ICON and ICN. |
+| `format/internal` | Functions for palettes and for the pixels of Windows bitmaps, which several formats use. |
 | `format/png` | PNG and its variants from PNG8 to PNG64. |
 | `format/canvas` | XC, CANVAS and NULL, which make images with one color. |
 | `format/all` | Registers all formats. |
