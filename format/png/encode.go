@@ -35,14 +35,22 @@ func encode(w io.Writer, images []*raster.Image, o *format.EncodeOptions) error 
 	if len(images) > 1 {
 		return fmt.Errorf("%d images in one file: %w", len(images), format.ErrUnsupported)
 	}
-	if _, found := o.Defines.Get("png:preserve-colormap"); found {
-		return fmt.Errorf("the define png:preserve-colormap: %w", format.ErrUnsupported)
+	if err := checkDefines(o); err != nil {
+		return err
 	}
 	if _, err := io.WriteString(w, signature); err != nil {
 		return err
 	}
 	s := parseSettings(images[0], o)
 	return writeImage(w, images[0], &s)
+}
+
+// checkDefines returns an error if the user wants something that the writer does not have.
+func checkDefines(o *format.EncodeOptions) error {
+	if _, found := o.Defines.Get("png:preserve-colormap"); found {
+		return fmt.Errorf("the define png:preserve-colormap: %w", format.ErrUnsupported)
+	}
+	return nil
 }
 
 // writeImage writes the chunks of an image, from IHDR to IEND.
@@ -56,14 +64,7 @@ func writeImage(w io.Writer, m *raster.Image, s *settings) error {
 	if err != nil {
 		return err
 	}
-	depth, r := 8, newPixelReader(m, false)
-	if s.variant {
-		depth = s.depth
-	} else if m.Depth > 8 && (s.depth == 16 || !fits8(&r)) {
-		depth = 16
-	}
-	r.round = depth == 8 && s.colorType != typeRGBA
-	p, err := makePlan(&r, s, depth)
+	p, readers, err := planImages([]*raster.Image{m}, s)
 	if err != nil {
 		return err
 	}
@@ -72,12 +73,47 @@ func writeImage(w io.Writer, m *raster.Image, s *settings) error {
 	if e.err != nil {
 		return e.err
 	}
-	rows := rowWriter{header: &p.header, w: w, level: s.level, packer: func() packer { return p.packer(&r) }}
-	rows.adaptive = s.filter == filterAlways || s.filter == filterUsual && p.colorType != typePalette && p.depth >= 8
-	if err := rows.write(); err != nil {
+	if err := p.rows(readers[0], s).write(w); err != nil {
 		return err
 	}
 	return writeChunk(w, "IEND")
+}
+
+// planImages selects one type and one depth for all images of a file. It also returns the readers for their pixels.
+//
+// Parameters:
+//   - images: the images. They have the same size and the same channels.
+//   - s: the settings.
+func planImages(images []*raster.Image, s *settings) (*plan, []*pixelReader, error) {
+	depth := 8
+	if s.variant {
+		depth = s.depth
+	}
+	readers := make([]*pixelReader, len(images))
+	for i, m := range images {
+		r := newPixelReader(m, false)
+		if !s.variant && depth == 8 && m.Depth > 8 && (s.depth == 16 || !fits8(&r)) {
+			depth = 16
+		}
+		readers[i] = &r
+	}
+	for _, r := range readers {
+		r.round = depth == 8 && s.colorType != typeRGBA
+	}
+	p, err := makePlan(readers, s, depth)
+	return p, readers, err
+}
+
+// rows returns the writer for the pixels of an image. The image has the size of the plan.
+//
+// Parameters:
+//   - r: the reader for the pixels.
+//   - s: the settings.
+func (p *plan) rows(r *pixelReader, s *settings) *rowWriter {
+	return &rowWriter{
+		header: &p.header, level: s.level, packer: func() packer { return p.packer(r) },
+		adaptive: s.filter == filterAlways || s.filter == filterUsual && p.colorType != typePalette && p.depth >= 8,
+	}
 }
 
 // prepare changes the color space to one that a file can have. For PNG8, it also decreases the number of colors.
