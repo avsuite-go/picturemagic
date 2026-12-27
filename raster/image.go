@@ -109,11 +109,32 @@ func New(width, height int, space Colorspace, more ...Channel) (*Image, error) {
 // Parameters:
 //   - width, height: the size in pixels.
 func (m *Image) NewLike(width, height int) (*Image, error) {
-	result, err := New(width, height, m.Space, m.channels[len(m.Space.Channels()):]...)
+	return m.newAs(width, height, m.Space, m.channels[len(m.Space.Channels()):], slices.Clone(m.Palette))
+}
+
+// NewSpace returns an empty image with the same size, alpha channel and metadata, but with a different color space. It has no
+// palette.
+func (m *Image) NewSpace(space Colorspace) (*Image, error) {
+	var more []Channel
+	if m.Has(Alpha) {
+		more = []Channel{Alpha}
+	}
+	return m.newAs(m.width, m.height, space, more, nil)
+}
+
+// newAs returns an empty image with the type, the depth and the metadata of the image.
+//
+// Parameters:
+//   - width, height: the size in pixels.
+//   - space: the color space.
+//   - more: the channels that are not colors.
+//   - palette: the palette of the new image.
+func (m *Image) newAs(width, height int, space Colorspace, more []Channel, palette []Color) (*Image, error) {
+	result, err := New(width, height, space, more...)
 	if err != nil {
 		return nil, err
 	}
-	result.Type, result.Depth, result.Palette = m.Type, m.Depth, slices.Clone(m.Palette)
+	result.Type, result.Depth, result.Palette = m.Type, m.Depth, palette
 	result.Metadata = m.Metadata.Clone()
 	return result, nil
 }

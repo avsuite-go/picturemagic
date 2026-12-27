@@ -5,10 +5,12 @@
 | Package | Contents |
 |---|---|
 | `raster` | The image type, color spaces, and the change between integers and samples. |
+| `colors` | Changes between color spaces. |
 | `format` | The list of the formats, detection, limits, and the functions `Decode` and `Encode`. |
 | `format/pnm` | PBM, PGM, PPM, PNM, PAM, PFM and PHM. |
 | `format/all` | Registers all formats. |
 | `cmd/picmagic` | The command-line program. |
+| `internal/parallel` | Divides the rows of an image between the processors. |
 | `internal/reftest` | Compares the port with the C program. |
 | `internal/ledger` | The list of all parts of ImageMagick, and which parts the port has. |
 
@@ -28,6 +30,22 @@ on amd64. To prevent this, put an explicit conversion around the product: `float
 compression. An operation makes its result with `Image.NewLike`, which copies this information. It then changes the parts that are
 no longer correct, such as the page after a crop.
 
+## Color spaces
+
+`colors.Convert` changes an image to a different color space, and `colors.ConvertColor` changes one color. Both go through sRGB, as
+ImageMagick does. A color space is a `model` with two functions, `encode` and `decode`. Models come from smaller parts, such as a
+`matrix`, CIE XYZ (`absolute`) or the range 0 to 1 (`unit`). To add a color space, add its functions or data and one line in
+`newModel`.
+
+Some behavior of ImageMagick is not usual, and the port does the same:
+
+- OHTA, YCC, Rec601YCbCr, Rec709YCbCr and Log round the samples to 16 bits. The other color spaces do not.
+- An image in CMYK does not use linear light, but one color, such as a background, does.
+- PGM, PFM and PHM files from CMYK contain the samples of the inks. PPM files contain sRGB.
+
+The mathematical functions of C and Go do not round in the same way. For HSI, Lab, Luv, LCH, Jzazbz, Oklab, Oklch and Log, the tests
+permit a difference of 1 part in 1,000,000. For all other color spaces, the results are identical.
+
 ## Add a format
 
 1. Make the package `format/NAME`. Register each name in `init` with a `format.Format`.
@@ -45,7 +63,8 @@ no longer correct, such as the page after a crop.
 
 1. Make a function in a package for the group, such as `transform` or `colors`. The parameters are the image and the settings. The
    results are a new image and an error. The function does not change its input.
-2. Keep the hot loops on rows (`Image.Row`). Work on all channels, and do not make a special function for each color space.
+2. Keep the hot loops on rows (`Image.Row`), and use `parallel.Rows` for large images. Work on all channels, and do not make a
+   special function for each color space.
 3. Add a comparison with the C program for images with and without alpha, and for gray and color. Add a benchmark.
 4. Change the state of the options and operations in the ledger.
 
@@ -97,4 +116,15 @@ Benchmarks of `format/pnm` with a color image of 1920×1080 pixels, on a shared 
 | 16 bits | 18 ms | 23 ms |
 | 10 bits | 26 ms | 26 ms |
 
-Run them with `go test -run '^$' -bench . ./format/pnm`.
+Benchmarks of `colors` with the same image size:
+
+| Color space | From sRGB | To sRGB |
+|---|---|---|
+| Gray | 5 ms | 7 ms |
+| RGB | 29 ms | 31 ms |
+| CMYK | 15 ms | 8 ms |
+| HSL | 18 ms | 25 ms |
+| YCbCr | 8 ms | 9 ms |
+| Lab | 93 ms | 38 ms |
+
+Run them with `go test -run '^$' -bench . ./format/pnm ./colors`.

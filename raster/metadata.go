@@ -222,6 +222,16 @@ func (c Compression) String() string { return name(c, compressions[:]...) }
 // ParseCompression returns the compression with a name. The second result tells if the name is known. The function ignores the
 // case of the letters.
 func ParseCompression(text string) (Compression, bool) {
-	i := slices.IndexFunc(compressions[:], func(n string) bool { return strings.EqualFold(n, text) })
-	return Compression(max(i, 0)), i >= 0
+	return parse[Compression](text, compressions[:])
+}
+
+// parse returns the constant with a name. The second result tells if the name is known. The function ignores the case of the
+// letters.
+//
+// Parameters:
+//   - text: the name.
+//   - names: the names from the constant 0.
+func parse[T ~uint8](text string, names []string) (T, bool) {
+	i := slices.IndexFunc(names, func(n string) bool { return strings.EqualFold(n, text) })
+	return T(max(i, 0)), i >= 0
 }

@@ -134,6 +134,17 @@ func (p Program) samples(t testing.TB, file []byte, source string, m Image) []fl
 		channels = "CMYKA"
 	}
 	raw := p.Run(t, file, source, "-define", "quantum:format=floating-point", "-depth", "64", "-endian", "LSB", channels+":-")
+	return p.unpack(t, raw, channels, m)
+}
+
+// unpack changes the bytes of the program to samples.
+//
+// Parameters:
+//   - raw: the bytes, with 64 bits for each sample.
+//   - channels: "RGBA" or "CMYKA".
+//   - m: the image with its size.
+func (Program) unpack(t testing.TB, raw []byte, channels string, m Image) []float32 {
+	t.Helper()
 	n := len(channels)
 	if len(raw) != 8*n*m.Width*m.Height {
 		t.Fatalf("the C program gives %d bytes for %d×%d pixels", len(raw), m.Width, m.Height)
@@ -173,14 +184,41 @@ func Same(t testing.TB, got []*raster.Image, want []Image, tolerance float64) {
 			t.Errorf("image %d: %s, the C program has %s", i, a, b)
 			continue
 		}
-		all := expand(g)
-		for j := range all {
-			if d := math.Abs(float64(all[j]) - float64(pix[j])); !(d <= tolerance) && all[j] != pix[j] {
-				t.Errorf("image %d, pixel (%d,%d), channel %d: %v, the C program has %v",
-					i, j/5%g.Width(), j/5/g.Width(), j%5, all[j], pix[j])
-				break
-			}
+		w.Pix = pix
+		SamePixels(t, g, w, tolerance)
+	}
+}
+
+// SamePixels reports the samples that are different in an image of the port and of the C program.
+//
+// Parameters:
+//   - got: the image of the port.
+//   - want: the image of the C program.
+//   - tolerance: the permitted difference, as a part of the sample or of the usual range, if that is larger. The value 0 permits no
+//     difference.
+func SamePixels(t testing.TB, got *raster.Image, want Image, tolerance float64) {
+	t.Helper()
+	if got.Width() != want.Width || got.Height() != want.Height {
+		t.Errorf("%d×%d pixels, the C program has %d×%d", got.Width(), got.Height(), want.Width, want.Height)
+		return
+	}
+	count, worst, first, all := 0, 0.0, -1, expand(got)
+	for i, v := range all {
+		w := want.Pix[i]
+		if v == w {
+			continue
 		}
+		d := math.Abs(float64(v)-float64(w)) / max(raster.Max, math.Abs(float64(w)))
+		if d <= tolerance {
+			continue
+		}
+		if count++; first < 0 || d > worst {
+			worst, first = d, i
+		}
+	}
+	if count > 0 {
+		t.Errorf("%d of %d samples are different. The largest difference is in pixel (%d,%d), channel %d: %v, the C program has %v",
+			count, len(all), first/5%got.Width(), first/5/got.Width(), first%5, all[first], want.Pix[first])
 	}
 }
 
@@ -216,4 +254,44 @@ func expand(m *raster.Image) []float32 {
 		out = append(out, v[:]...)
 	}
 	return out
+}
+
+// Convert sends an image to the C program, applies operations to it, and returns the result.
+//
+// Parameters:
+//   - m: the image.
+//   - args: the operations and settings, for example "-colorspace", "Lab".
+func (p Program) Convert(t testing.TB, m *raster.Image, args ...string) Image {
+	t.Helper()
+	// Numbers with 64 bits keep all samples, also those outside of the usual range.
+	exact := []string{"-define", "quantum:format=floating-point", "-depth", "64", "-endian", "LSB"}
+	channels, all := "RGBA", expand(m)
+	if m.Space == raster.CMYK {
+		channels = "CMYKA"
+	}
+	raw := make([]byte, 0, 8*len(all))
+	for i, v := range all {
+		if i%5 != 3 || m.Space == raster.CMYK {
+			raw = binary.LittleEndian.AppendUint64(raw, math.Float64bits(float64(v)/raster.Max))
+		}
+	}
+	command := append(exact, "-size", fmt.Sprintf("%dx%d", m.Width(), m.Height()), channels+":-",
+		"-set", "colorspace", m.Space.String())
+	command = append(command, args...)
+	// The program would change the samples to SRGB when it writes them, thus the name of the space changes before that.
+	const line = `{"Width":%w,"Height":%h,"Space":"%[colorspace]"}` + "\n"
+	out := p.Run(t, raw, append(command, "-format", line, "-write", "info:-", "null:")...)
+	var result Image
+	if err := json.Unmarshal(out, &result); err != nil {
+		t.Fatalf("%v: %s", err, out)
+	}
+	if space, _ := raster.ParseColorspace(result.Space); !space.IsSRGBCompatible() && space != raster.CMYK {
+		command = append(command, "-set", "colorspace", "sRGB")
+	}
+	channels = "RGBA"
+	if result.Space == "CMYK" {
+		channels = "CMYKA"
+	}
+	result.Pix = p.unpack(t, p.Run(t, raw, append(command, channels+":-")...), channels, result)
+	return result
 }
