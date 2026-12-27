@@ -75,6 +75,13 @@ var lines = [][]string{
 	{"pair.pam", "-set", "comment", "%s", "out%[comment].pam"}, {"red.ppm", "-verbose", "pair.pam", "out.pam"}, {"red.ppm", "pgm:out"},
 	{"red.ppm", "-write", "out.pgm", "-format", "%i|%M|%m", "info:out.txt"}, {"red.ppm", "-exit"}, {"red.ppm", "null:"},
 	{"-size", "4x3", "xc:rgba(10,20,30,0.5)", "-background", "blue", "canvas:", "out.pam"},
+	// Files with only samples, and the format of ImageMagick.
+	{"-size", "4x3", "-depth", "8", "rgb:noise.ppm", "out.ppm"}, {"-size", "6x5+7", "-depth", "8", "gray:noise.ppm[3x2+1+2]", "-format", "%wx%h%g", "-write", "info:", "out.pgm"},
+	{"-size", "6x5", "-depth", "8", "-extract", "3x2+1+2", "gray:noise.ppm", "out.pgm"}, {"rgb:noise.ppm", "out.ppm"}, {"-size", "90x90", "rgb:noise.ppm", "out.ppm"},
+	{"noise.ppm", "out.rgb"}, {"noise.ppm", "-depth", "16", "-endian", "MSB", "out.rgba"}, {"noise.ppm", "-interlace", "plane", "out.bgr"},
+	{"noise.ppm", "-sampling-factor", "2x1", "-interlace", "plane", "out.yuv"}, {"noise.ppm", "-define", "quantum:format=floating-point", "out.gray"},
+	{"noise.ppm", "out.uyvy"}, {"noise.ppm", "out.cmyk"}, {"noise.ppm", "out.mono"}, {"noise.ppm", "out.map"},
+	{"noise.ppm", "-strip", "out.miff"}, {"noise.ppm", "-strip", "-compress", "rle", "-comment", "a b", "out.miff"},
 	// The percent escapes.
 	{"red.ppm", "-format", "%b %B %c %d %e %f %g %h %i %k %l %m %n %o %p %q %r %s %t %u %w %x %y %z", "info:"},
 	{"red.ppm", "-format", "%A %C %D %G %H %M %N %O %P %Q %S %T %U %W %X %Y %%", "info:"}, {"pair.pam", "-format", "%n %p %s %A %k %N|", "info:"},

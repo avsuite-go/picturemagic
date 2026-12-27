@@ -12,6 +12,8 @@
 | `format/gif` | GIF and GIF87, with animations. |
 | `format/ico` | ICO, CUR, ICON and ICN. |
 | `format/internal` | Functions for palettes and for the pixels of Windows bitmaps, which several formats use. |
+| `format/miff` | MIFF, the format of ImageMagick. |
+| `format/raw` | Files with only samples, such as RGB, GRAY, CMYK, YUV and BAYER. |
 | `format/png` | PNG and its variants from PNG8 to PNG64. |
 | `format/canvas` | XC, CANVAS and NULL, which make images with one color. |
 | `format/all` | Registers all formats. |
@@ -23,6 +25,8 @@
 | `cmd/picmagic` | The command-line program. |
 | `internal/parallel` | Divides the rows of an image between the processors. |
 | `internal/number` | Reads numbers with the rules of the C library. |
+| `internal/names` | Finds the constants of the library by name. |
+| `internal/samples` | Changes rows of samples to bytes and back, for all depths from 1 to 64 bits. |
 | `internal/reftest` | Compares the port with the C program. |
 | `internal/ledger` | The list of all parts of ImageMagick, and which parts the port has. |
 
@@ -53,7 +57,7 @@ no longer correct, such as the page after a crop.
 1. Make the package `format/NAME`. Register each name in `init` with a `format.Format`.
 2. In the reader, use `format.Source` for the bytes and `DecodeOptions.NewImage` for the memory. Compare the size of the file with
    the size of the image before you call `NewImage`.
-3. Use `raster.Layout` for samples with full bytes.
+3. Use `raster.Layout` for samples with full bytes. Use `internal/samples` for other depths and for the settings `quantum:...`.
 4. Return an error that wraps `format.ErrCorrupt` for damaged files. Return `format.ErrUnsupported` for a part that is missing. Do
    not write a result that is different from the result of ImageMagick.
 5. Set `Format.Single` if a file can have only one image. For a format without files, such as `xc:red`, write `Format.Generate`.

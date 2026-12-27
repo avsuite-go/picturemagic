@@ -58,6 +58,9 @@ func (p Program) SameWriter(t testing.TB, file []byte, from, to string, o format
 		t.Fatal(err)
 	}
 	args := append([]string{from + ":-"}, arguments(&o.Defines, o.Compression)...)
+	for _, name := range []string{"create", "modify", "timestamp"} { // These times are different for each start of the program.
+		args = append(args, "+set", "date:"+name)
+	}
 	want := p.Run(t, file, append(args, to+":-")...)
 	if bytes.Equal(got.Bytes(), want) {
 		return
