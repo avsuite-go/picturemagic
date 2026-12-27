@@ -26,6 +26,10 @@ alpha channel. The results are identical to those of the C program for all dithe
 The result has the channel `raster.Index` with the number of the color, and also the colors themselves. Thus the operations that do
 not know palettes work without a change.
 
+`Segment` finds groups of colors from the peaks in the histograms of red, green and blue. A comparison of the peaks at different blur
+values removes the noise. The C program gives a pixel outside of all groups to the group with the largest membership (the method
+"fuzzy c-means"). This is always the group with the nearest color, thus the port calculates only the distance.
+
 ## Operations on values
 
 `colors.Evaluate` and `colors.Apply` calculate each sample with an operator or a function. To add one, add a line to the table
@@ -105,5 +109,6 @@ Operations on values:
 | Random limits | 38 ms |
 | Limits for colors | 38 ms |
 | Sort the pixels of each row | 84 ms |
+| Segment | 100 ms |
 
 Run the benchmarks with `go test -run '^$' -bench . ./colors`.
