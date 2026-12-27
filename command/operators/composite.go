@@ -171,30 +171,17 @@ func position(c *command.Call, canvas, source *command.Picture, width, height in
 func compositeImages(c *command.Call, pictures []*command.Picture) ([]*command.Picture, error) {
 	text, found := c.Settings.Get("compose")
 	method := composeMethod(text, found)
-	area := composite.UsualArea
-	if text, found := c.Settings.Get("compose:clip-to-self"); found {
-		area = choose(isTrue(text))
-	}
-	if text, found := c.Settings.Get("compose:outside-overlay"); found {
-		area = choose(isFalse(text))
-	}
+	area := areaSetting(c)
 	if len(pictures) < 2 {
 		return nil, fmt.Errorf("%s: %w", c.Option.Name, errSequence)
 	}
 	canvas, source := pictures[0], pictures[1]
-	if source.Geometry != "" {
-		r, _, _ := geometry.Region(source.Geometry, source.Width(), source.Height())
-		if r.Width != source.Width() || r.Height != source.Height() {
-			m, err := transform.Resize(source.Image, r.Width, r.Height, filter(c, source))
-			if err != nil {
-				return nil, err
-			}
-			source = source.With(m)
-		}
+	source, err := toGeometry(c, source)
+	if err != nil {
+		return nil, err
 	}
 	x, y := position(c, canvas, source, canvas.Width(), canvas.Height(), geometry.Rect{Width: source.Width(), Height: source.Height()})
 	var result *command.Picture
-	var err error
 	if len(pictures) == 2 {
 		result, err = draw(c, canvas, source.Image, method, area, x, y)
 	} else {
@@ -204,6 +191,34 @@ func compositeImages(c *command.Call, pictures []*command.Picture) ([]*command.P
 		return nil, err
 	}
 	return []*command.Picture{result}, nil
+}
+
+// areaSetting returns the area that a composition changes.
+func areaSetting(c *command.Call) composite.Area {
+	area := composite.UsualArea
+	if text, found := c.Settings.Get("compose:clip-to-self"); found {
+		area = choose(isTrue(text))
+	}
+	if text, found := c.Settings.Get("compose:outside-overlay"); found {
+		area = choose(isFalse(text))
+	}
+	return area
+}
+
+// toGeometry gives an image the size from its option -geometry.
+func toGeometry(c *command.Call, p *command.Picture) (*command.Picture, error) {
+	if p.Geometry == "" {
+		return p, nil
+	}
+	r, _, _ := geometry.Region(p.Geometry, p.Width(), p.Height())
+	if r.Width == p.Width() && r.Height == p.Height() {
+		return p, nil
+	}
+	m, err := transform.Resize(p.Image, r.Width, r.Height, filter(c, p))
+	if err != nil {
+		return nil, err
+	}
+	return p.With(m), nil
 }
 
 // choose returns the area for a setting that tells if only the pixels below the source change.
