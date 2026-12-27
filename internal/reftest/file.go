@@ -1,0 +1,71 @@
+// Copyright 2026 The PictureMagic authors
+//
+// Licensed under the ImageMagick License (the "License"); you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//	https://imagemagick.org/license/
+//
+// Unless required by applicable law or agreed to in writing, software distributed under the License is distributed on an
+// "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the License for the specific
+// language governing permissions and limitations under the License.
+
+package reftest
+
+import (
+	"bytes"
+	"strings"
+	"testing"
+
+	"github.com/avsuite-go/picturemagic/format"
+	"github.com/avsuite-go/picturemagic/raster"
+)
+
+// arguments returns the settings as arguments for the C program.
+//
+// Parameters:
+//   - defines: the settings. A name with a colon, such as "bmp:format", is an argument of -define. All others are options, such as
+//     "depth" for -depth.
+//   - compression: the compression, or [raster.CompressionUnknown] for no option.
+func arguments(defines *raster.Properties, compression raster.Compression) []string {
+	var args []string
+	for name, value := range defines.All {
+		if strings.Contains(name, ":") {
+			args = append(args, "-define", name+"="+value)
+		} else {
+			args = append(args, "-"+name, value)
+		}
+	}
+	if compression != raster.CompressionUnknown {
+		args = append(args, "-compress", compression.String())
+	}
+	return args
+}
+
+// SameWriter compares the bytes of a writer with the C program. Both read the same file and write it in a different format.
+//
+// Parameters:
+//   - file: the file.
+//   - from, to: the names of the two formats.
+//   - o: the settings for the writer.
+func (p Program) SameWriter(t testing.TB, file []byte, from, to string, o format.EncodeOptions) {
+	t.Helper()
+	images, err := format.Find(from).Read(file, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got bytes.Buffer
+	if err := format.Encode(&got, images, to, &o); err != nil {
+		t.Fatal(err)
+	}
+	args := append([]string{from + ":-"}, arguments(&o.Defines, o.Compression)...)
+	want := p.Run(t, file, append(args, to+":-")...)
+	if bytes.Equal(got.Bytes(), want) {
+		return
+	}
+	at := 0
+	for at < min(got.Len(), len(want)) && got.Bytes()[at] == want[at] {
+		at++
+	}
+	t.Errorf("%s with %q: byte %d is different (%d bytes, the C program has %d)\n%.64x\nthe C program has\n%.64x",
+		to, args, at, got.Len(), len(want), got.Bytes()[at:], want[at:])
+}
