@@ -187,6 +187,7 @@ func (s *Session) encode(w io.Writer, images []*Picture, f *format.Format) error
 	}
 	options := &format.EncodeOptions{Defines: s.Settings.Properties.Clone()}
 	setName(&options.Compression, "compress", s.Settings.Text("compress"))
+	setName(&options.Interlace, "interlace", s.Settings.Text("interlace"))
 	options.Quality = max(int(s.Settings.Number("quality", 0)), 0)
 	list := make([]*raster.Image, len(images))
 	for i, p := range images {

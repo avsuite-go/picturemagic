@@ -36,6 +36,9 @@ not know palettes work without a change.
 - `remap` makes a table from the number of pixels for each brightness.
 - `threshold` compares the brightness of a pixel with a limit.
 
+The other files have one group of operations each: `noise.go`, `grayscale.go`, `autothreshold.go` and `decision.go`, which reads files
+with ASC CDL color corrections.
+
 A `raster.Selection` has the channels that an operation changes. The value 0 is the usual selection, and it includes the alpha channel.
 With the usual selection, `Stretch`, `AutoLevel`, `AutoGamma` and `Threshold` use one calculation for all channels. With a smaller
 selection, each channel gets its own.
@@ -45,6 +48,13 @@ Some behavior of ImageMagick is not usual, and the port does the same:
 - `LevelColors`, `Modulate`, `Colorize` and `Tint` do not convert the samples or the colors to a different color space.
 - `Colorize`, `AutoLevel` and `AutoGamma` find a channel with its position in the pixel. Thus they change alpha only in CMYK images, if
   the selection is not the usual one. `Colorize` does this also for the usual selection.
+
+- `Grayscale` does not convert color spaces such as Lab or CMYK to SRGB.
+- `Correct` uses a saturation of 0 if the file has none. The result is then gray.
+
+With a seed, `AddNoise` uses one generator for all rows. Thus the result is the same on each computer. It is also the same as that of
+the C program with one thread. With more threads, the C program uses the same random numbers for several parts of the image. Without a
+seed, each part has its own generator, and all processors do the work.
 
 The tests compare more than 5,000 combinations of images, channels and settings with the C program. They permit a difference of 1 part
 in 10,000,000, because the powers and the trigonometric functions of C and Go do not round in the same way.

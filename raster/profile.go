@@ -1,0 +1,108 @@
+// Copyright 1999 ImageMagick Studio LLC, a non-profit organization dedicated to making software imaging solutions freely
+// available.
+// Copyright 2026 The PictureMagic authors
+//
+// Licensed under the ImageMagick License (the "License"); you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//	https://imagemagick.org/license/
+//
+// Unless required by applicable law or agreed to in writing, software distributed under the License is distributed on an
+// "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the License for the specific
+// language governing permissions and limitations under the License.
+
+// Changed: ported to Go from MagickCore/profile.c in ImageMagick 7.1.2-39.
+
+package raster
+
+import (
+	"bytes"
+	"encoding/binary"
+	"slices"
+	"strings"
+)
+
+// exifPrefix is at the start of each Exif profile. The profiles of some files do not have it.
+const exifPrefix = "Exif\x00\x00"
+
+// xmpEnd is the end of an XMP profile. Some programs write other data after it.
+const xmpEnd = `<?xpacket end="w"?>`
+
+// SetProfile adds or replaces a profile, and corrects the usual errors of a profile. A reader must use this function. A profile
+// with the name "8bim" (from Photoshop) can contain other profiles and the resolution, and the function also adds them.
+//
+// Parameters:
+//   - name: the name of the profile, such as "icc", "exif" or "xmp".
+//   - data: the profile. The function does nothing if it is empty.
+func (m *Metadata) SetProfile(name string, data []byte) {
+	if len(data) == 0 {
+		return
+	}
+	name = strings.ToLower(name)
+	switch name {
+	case "xmp":
+		if before, _, found := bytes.Cut(data, []byte(xmpEnd)); found {
+			data = data[:len(before)+len(xmpEnd)]
+		}
+	case "exif", "app1":
+		if start := strings.ToUpper(string(data[:min(2, len(data))])); len(data) > 2 && (start == "MM" || start == "II") {
+			data = append([]byte(exifPrefix), data...)
+		}
+		if len(data) > 4 && strings.EqualFold(string(data[:4]), "exif") {
+			name = "exif"
+		}
+	}
+	m.Profiles.Set(name, slices.Clone(data))
+	if name == "8bim" {
+		m.resources(data)
+	}
+}
+
+// resourceProfiles has the names of the profiles in a profile of Photoshop.
+var resourceProfiles = map[uint16]string{0x0404: "iptc", 0x040f: "icc", 0x0422: "exif", 0x0424: "xmp"}
+
+// resolutionResource is the number of the resource with the resolution.
+const resolutionResource = 0x03ed
+
+// resources reads the parts of a profile of Photoshop. It stops at the first part that is damaged.
+//
+// Each part has the text "8BIM", a number, a name, the size of the contents, and the contents. The name and the contents use an
+// even number of bytes.
+func (m *Metadata) resources(data []byte) {
+	for len(data) >= 12 && strings.EqualFold(string(data[:4]), "8BIM") {
+		id, name := binary.BigEndian.Uint16(data[4:]), int(data[6])
+		data = data[7:]
+		if name >= len(data) {
+			return
+		}
+		data = data[name|1:]
+		if len(data) < 4 {
+			return
+		}
+		size := int(binary.BigEndian.Uint32(data))
+		if data = data[4:]; size > len(data) {
+			return
+		}
+		contents := data[:size]
+		data = data[min(size+size&1, len(data)):]
+		if key := resourceProfiles[id]; key != "" {
+			m.SetProfile(key, contents)
+		} else if id == resolutionResource && size >= 16 {
+			m.Resolution = resourceResolution(contents)
+		}
+	}
+}
+
+// resourceResolution returns the resolution in a profile of Photoshop. The profile always has the number of pixels per inch, but
+// it also tells which unit the user selected.
+func resourceResolution(data []byte) Resolution {
+	r := Resolution{
+		X:    float64(binary.BigEndian.Uint32(data)) / 65536,
+		Y:    float64(binary.BigEndian.Uint32(data[8:])) / 65536,
+		Unit: PixelsPerInch,
+	}
+	if Unit(binary.BigEndian.Uint16(data[4:])) == PixelsPerCentimeter {
+		r = Resolution{r.X / 2.54, r.Y / 2.54, PixelsPerCentimeter}
+	}
+	return r
+}

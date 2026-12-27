@@ -251,11 +251,20 @@ func details(m *raster.Image) string {
 	if page.Width == 0 || page.Height == 0 {
 		page.Width, page.Height = m.Width(), m.Height()
 	}
-	if resolution.X == 0 || resolution.Y == 0 { // The C program shows these values if the file has none.
-		resolution.X, resolution.Y = 72, 72
+	return fmt.Sprintf("%v %dx%d%+d%+d %sx%s %v %d %v", m.Orientation, page.Width, page.Height, page.X, page.Y,
+		density(resolution.X, resolution.Unit), density(resolution.Y, resolution.Unit), resolution.Unit, m.Animation.Delay, m.Animation.Dispose)
+}
+
+// density returns the text that the C program gives for one number of a resolution. If the file has none, it is 72 pixels per inch.
+func density(v float64, unit raster.Unit) string {
+	switch {
+	case v != 0:
+	case unit == raster.PixelsPerCentimeter:
+		v = 72 / 2.54
+	default:
+		v = 72
 	}
-	return fmt.Sprintf("%v %dx%d%+d%+d %.6gx%.6g %v %d %v", m.Orientation, page.Width, page.Height, page.X, page.Y,
-		resolution.X, resolution.Y, resolution.Unit, m.Animation.Delay, m.Animation.Dispose)
+	return strconv.FormatFloat(v, 'g', 17, 64)
 }
 
 // toJSON returns a text with all fields.
