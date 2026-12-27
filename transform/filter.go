@@ -144,8 +144,7 @@ func (f Filter) String() string { return filters[f].name }
 // ParseFilter returns the filter with a name. The second result tells if the name is known. The function ignores the case of the
 // letters, and the characters "-" and "_".
 func ParseFilter(text string) (Filter, bool) {
-	text = strings.ToLower(strings.NewReplacer("-", "", "_", "").Replace(text))
-	switch text { // These are frequent errors.
+	switch text = simplify(text); text { // These are frequent errors.
 	case "hanning":
 		return FilterHann, true
 	case "welsh":
