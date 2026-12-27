@@ -16,14 +16,13 @@
 package command
 
 import (
-	"math"
 	"slices"
-	"strconv"
 	"strings"
 
 	"github.com/avsuite-go/picturemagic/colors"
 	"github.com/avsuite-go/picturemagic/fx"
 	"github.com/avsuite-go/picturemagic/internal/number"
+	"github.com/avsuite-go/picturemagic/internal/random"
 	"github.com/avsuite-go/picturemagic/raster"
 	"github.com/avsuite-go/picturemagic/transform"
 )
@@ -37,13 +36,7 @@ func (s *Session) Seed(p *Picture) *uint64 {
 	if !found {
 		return nil
 	}
-	text = strings.TrimPrefix(strings.TrimSpace(text), "+")
-	digits := len(text) - len(strings.TrimLeft(text, "0123456789"))
-	v, _ := strconv.ParseUint(text[:digits], 10, 64) // Without digits, the number is 0. A large number becomes the maximum.
-	if v == math.MaxUint64 {
-		return nil
-	}
-	return &v
+	return random.ParseSeed(text)
 }
 
 // Named returns the constant for a setting. The value is 0 if the setting is not there or if its name is not known.
