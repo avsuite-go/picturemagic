@@ -27,16 +27,12 @@ type Matcher struct {
 //
 // Parameters:
 //   - m: the image. The result is also correct for other images with the same channels.
-//   - target: the color, in the color space of the image.
+//   - target: the color, in the color space of the image. Set its alpha to [Max] for an opaque color.
 //   - fuzz: the permitted distance between the colors, from 0 to [Max].
 func NewMatcher(m *Image, target Color, fuzz float64) Matcher {
-	k := Matcher{black: m.Offset(Black), alpha: m.Offset(Alpha), targetAlpha: Max}
+	k := Matcher{black: m.Offset(Black), alpha: m.Offset(Alpha), targetAlpha: float64(target.Alpha), limit: 2 * fuzz * fuzz}
 	k.red, k.green, k.blue = m.ColorOffsets()
 	k.target = [4]float64{float64(target.Red), float64(target.Green), float64(target.Blue), float64(target.Black)}
-	if m.Has(Alpha) {
-		k.targetAlpha = float64(target.Alpha)
-	}
-	k.limit = 2 * fuzz * fuzz
 	return k
 }
 
@@ -55,8 +51,11 @@ func isFar(distance, limit float64) bool {
 func (k *Matcher) Match(p []float32) bool {
 	const unit = 1.0 / Max
 	scale, distance, limit := 1.0, 0.0, k.limit
-	if k.alpha >= 0 {
-		alpha := float64(p[k.alpha])
+	if k.alpha >= 0 || k.targetAlpha != Max {
+		alpha := float64(Max)
+		if k.alpha >= 0 {
+			alpha = float64(p[k.alpha])
+		}
 		d := alpha - k.targetAlpha
 		if distance = d * d; isFar(distance, limit) {
 			return false
