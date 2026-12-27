@@ -434,7 +434,7 @@ command,+illuminant,done,,,
 command,+immutable,todo,,,
 command,+insert,done,,,
 command,+integral,todo,,,
-command,+intensity,partial,,,Only the setting. No operation uses it
+command,+intensity,done,,,
 command,+intent,done,,,
 command,+interlace,done,,,
 command,+interline-spacing,partial,,,Only the setting. No operation uses it
@@ -564,7 +564,7 @@ command,-channel,partial,,,Resize and the depth do not use it
 command,-channel-fx,todo,,,
 command,-charcoal,todo,,,
 command,-chop,done,,,
-command,-clahe,todo,,,
+command,-clahe,done,,,
 command,-clamp,done,,,
 command,-clip,todo,,,
 command,-clip-mask,todo,,,
@@ -659,7 +659,7 @@ command,-immutable,todo,,,
 command,-implode,todo,,,
 command,-insert,done,,,
 command,-integral,todo,,,
-command,-intensity,partial,,,Only the setting. No operation uses it
+command,-intensity,done,,,
 command,-intent,done,,,
 command,-interlace,done,,,
 command,-interline-spacing,partial,,,Only the setting. No operation uses it
@@ -667,7 +667,7 @@ command,-interpolate,done,,,
 command,-interpolative-resize,done,,,
 command,-interword-spacing,partial,,,Only the setting. No operation uses it
 command,-kerning,partial,,,Only the setting. No operation uses it
-command,-kmeans,todo,,,
+command,-kmeans,done,,,
 command,-kuwahara,todo,,,
 command,-label,done,,,
 command,-lat,todo,,,

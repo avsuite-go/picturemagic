@@ -52,6 +52,11 @@ Some behavior of ImageMagick is not usual, and the port does the same:
 - `Grayscale` does not convert color spaces such as Lab or CMYK to SRGB.
 - `Correct` uses a saturation of 0 if the file has none. The result is then gray.
 
+`Cluster` divides the image into parts, and the number of parts does not change with the number of processors. Thus the result is the
+same on each computer. The rounding of the C program changes with the number of threads.
+
+The operations that use the brightness of a color use the method in `Metadata.Intensity` of the image.
+
 With a seed, `AddNoise` uses one generator for all rows. Thus the result is the same on each computer. It is also the same as that of
 the C program with one thread. With more threads, the C program uses the same random numbers for several parts of the image. Without a
 seed, each part has its own generator, and all processors do the work.

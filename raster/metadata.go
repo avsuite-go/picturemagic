@@ -29,6 +29,7 @@ type Metadata struct {
 	Page        Page
 	Resolution  Resolution
 	Orientation Orientation
+	Intensity   Intensity // The method for operations that use the brightness of a color.
 	Animation   Animation
 
 	Gamma          float64    // The exponent of the samples. The usual value for SRGB is 1/2.2.

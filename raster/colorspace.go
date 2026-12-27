@@ -143,6 +143,11 @@ func (c Colorspace) Channels() []Channel {
 // IsGray tells if the color space has only one component.
 func (c Colorspace) IsGray() bool { return c == GRAY || c == LinearGRAY }
 
+// IsHue tells if the first channel is an angle, in the opinion of ImageMagick. The spaces HWB and LCH also have an angle.
+func (c Colorspace) IsHue() bool {
+	return c == HCL || c == HCLp || c == HSB || c == HSI || c == HSL || c == HSV
+}
+
 // IsSRGBCompatible tells if the components are red, green and blue, or gray. Equal components are then a gray color.
 func (c Colorspace) IsSRGBCompatible() bool {
 	switch c {
