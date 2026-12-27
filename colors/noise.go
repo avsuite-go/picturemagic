@@ -11,21 +11,18 @@
 // "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the License for the specific
 // language governing permissions and limitations under the License.
 
-// Changed: ported to Go from MagickCore/gem.c, random.c and visual-effects.c in ImageMagick 7.1.2-39.
+// Changed: ported to Go from MagickCore/gem.c and visual-effects.c in ImageMagick 7.1.2-39.
 
 package colors
 
 import (
-	"crypto/sha256"
-	"encoding/binary"
 	"math"
-	"math/bits"
-	"math/rand/v2"
 	"slices"
 	"strings"
 
 	"github.com/avsuite-go/picturemagic/internal/number"
 	"github.com/avsuite-go/picturemagic/internal/parallel"
+	"github.com/avsuite-go/picturemagic/internal/random"
 	"github.com/avsuite-go/picturemagic/raster"
 )
 
@@ -84,11 +81,11 @@ func AddNoise(m *raster.Image, noise Noise, strength float64, o NoiseOptions) (*
 	}
 	offsets, n := result.Offsets(o.Channels), len(result.Channels())
 	rows := func(y, end int) {
-		random := newGenerator(o.Seed)
+		numbers := newGenerator(o.Seed)
 		for ; y < end; y++ {
 			for row := result.Row(y); len(row) >= n; row = row[n:] {
 				for _, i := range offsets {
-					row[i] = float32(store(random.noise(float64(row[i]), noise, strength)))
+					row[i] = float32(store(numbers.noise(float64(row[i]), noise, strength)))
 				}
 			}
 		}
@@ -101,54 +98,26 @@ func AddNoise(m *raster.Image, noise Noise, strength float64, o NoiseOptions) (*
 	return result, nil
 }
 
-// generator makes random numbers with the algorithm xoshiro256+.
-type generator [4]uint64
+// generator makes random numbers and noise.
+type generator struct{ *random.Generator }
 
-// newGenerator makes a generator.
-//
-// Parameters:
-//   - seed: the number that selects the sequence, or nil for a random sequence.
-func newGenerator(seed *uint64) *generator {
-	var g generator
-	if seed == nil {
-		for i := range g {
-			g[i] = rand.Uint64()
-		}
-		return &g
-	}
-	digest := sha256.Sum256(binary.LittleEndian.AppendUint64(nil, *seed))
-	for i := range g {
-		g[i] = binary.LittleEndian.Uint64(digest[8*i:])
-	}
-	return &g
-}
-
-// next returns a random number that is not less than 0 and is less than 1.
-func (g *generator) next() float64 {
-	value, shifted := g[0]+g[3], g[1]<<17
-	g[2] ^= g[0]
-	g[3] ^= g[1]
-	g[1] ^= g[2]
-	g[0] ^= g[3]
-	g[2] ^= shifted
-	g[3] = bits.RotateLeft64(g[3], 45)
-	return float64(value>>11) / (1 << 53)
-}
+// newGenerator makes a generator. For the parameter, refer to [random.New].
+func newGenerator(seed *uint64) generator { return generator{random.New(seed)} }
 
 // noise returns a sample with noise.
 //
 // Parameters:
 //   - v: the sample.
 //   - kind, strength: refer to [AddNoise].
-func (g *generator) noise(v float64, kind Noise, strength float64) float64 {
+func (g generator) noise(v float64, kind Noise, strength float64) float64 {
 	const all = raster.Max
-	first := g.next()
+	first := g.Next()
 	switch kind {
 	case GaussianNoise:
 		if first <= epsilon {
 			first = 1
 		}
-		angle, size := radians*g.next(), math.Sqrt(-2*math.Log(first))
+		angle, size := radians*g.Next(), math.Sqrt(-2*math.Log(first))
 		return v + float64(math.Sqrt(max(v, 0))*(strength*0.015625)*(size*math.Cos(angle))) +
 			float64(all*(strength*0.078125)*(size*math.Sin(angle)))
 	case ImpulseNoise:
@@ -175,7 +144,7 @@ func (g *generator) noise(v float64, kind Noise, strength float64) float64 {
 		if first > epsilon {
 			size = math.Sqrt(-2 * math.Log(first))
 		}
-		return v + float64(v*(strength*0.5)*size*math.Cos(radians*g.next())/2)
+		return v + float64(v*(strength*0.5)*size*math.Cos(radians*g.Next())/2)
 	case PoissonNoise:
 		rate := strength * 12.5
 		if rate <= epsilon {
@@ -183,7 +152,7 @@ func (g *generator) noise(v float64, kind Noise, strength float64) float64 {
 		}
 		count := 0
 		for limit := math.Exp(-rate * scale * v); first > limit; count++ {
-			first *= g.next()
+			first *= g.Next()
 		}
 		return all * float64(count) * number.Reciprocal(rate)
 	case RandomNoise:
