@@ -22,6 +22,7 @@ import (
 	_ "github.com/avsuite-go/picturemagic/format/miff" // The format for the C program.
 	_ "github.com/avsuite-go/picturemagic/format/pcd"  // The format to test.
 	"github.com/avsuite-go/picturemagic/internal/reftest"
+	"github.com/avsuite-go/picturemagic/internal/reftest/filetest"
 	"github.com/avsuite-go/picturemagic/raster"
 )
 
@@ -120,7 +121,7 @@ func TestDecode(t *testing.T) {
 	for _, name := range []string{"PCD", "PCDS"} {
 		for _, size := range []string{"100x100", "192x128", "193x20", "384x256", "700x500", "1000x20", "1536x1024"} {
 			t.Run(name+" "+size, func(t *testing.T) {
-				if program.SameReader(t, file, name, "size", size) == nil {
+				if filetest.SameReader(t, program, file, name, "size", size) == nil {
 					t.Error("there is no image")
 				}
 			})
@@ -130,7 +131,7 @@ func TestDecode(t *testing.T) {
 		t.Run(fmt.Sprint("orientation ", i), func(t *testing.T) {
 			turned := bytes.Clone(file)
 			turned[turn] = i
-			if program.SameReader(t, turned, "PCD") == nil {
+			if filetest.SameReader(t, program, turned, "PCD") == nil {
 				t.Error("there is no image")
 			}
 		})
@@ -143,7 +144,7 @@ func TestLarge(t *testing.T) {
 		t.Skip("the images are large")
 	}
 	program := reftest.Find(t)
-	if program.SameReader(t, large(), "PCD", "size", "3072x2048") == nil {
+	if filetest.SameReader(t, program, large(), "PCD", "size", "3072x2048") == nil {
 		t.Error("there is no image")
 	}
 	// ImageMagick has an error for the largest size, because it calculates an incorrect limit for its memory.
@@ -200,7 +201,7 @@ func TestDamaged(t *testing.T) {
 		} else {
 			bad[(differences+len(bad))/2] = 0xff
 		}
-		t.Run(fmt.Sprint(i), func(t *testing.T) { program.SameReader(t, bad, "PCD", "size", "1536x1024") })
+		t.Run(fmt.Sprint(i), func(t *testing.T) { filetest.SameReader(t, program, bad, "PCD", "size", "1536x1024") })
 	}
 }
 
@@ -217,7 +218,7 @@ func TestEncode(t *testing.T) {
 			if err := format.Encode(&file, []*raster.Image{m}, "MIFF", nil); err != nil {
 				t.Fatal(err)
 			}
-			program.SameWriter(t, file.Bytes(), "MIFF", "PCD", format.EncodeOptions{})
+			filetest.SameWriter(t, program, file.Bytes(), "MIFF", "PCD", format.EncodeOptions{})
 		})
 	}
 }

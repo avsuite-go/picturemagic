@@ -27,6 +27,7 @@ import (
 	_ "github.com/avsuite-go/picturemagic/format/exr"
 	"github.com/avsuite-go/picturemagic/internal/formattest"
 	"github.com/avsuite-go/picturemagic/internal/reftest"
+	"github.com/avsuite-go/picturemagic/internal/reftest/filetest"
 	"github.com/avsuite-go/picturemagic/raster"
 )
 
@@ -295,7 +296,7 @@ func TestColorDifferences(t *testing.T) {
 		for _, pair := range []string{"exr:color-type YC", "exr:color-type yca", "sampling-factor 4:2:0", "sampling-factor 4:2:2",
 			"sampling-factor 2x2", "sampling-factor 2x1", "sampling-factor 2:1:1", "sampling-factor 2", "sampling-factor 2:2:2"} {
 			name, value, _ := strings.Cut(pair, " ")
-			magick.SameWriter(t, file.Data, "EXR", "EXR", formattest.Settings(raster.CompressionNone, name, value))
+			filetest.SameWriter(t, magick, file.Data, "EXR", "EXR", formattest.Settings(raster.CompressionNone, name, value))
 		}
 	}
 }

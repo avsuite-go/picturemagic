@@ -23,6 +23,7 @@ import (
 	"os"
 	"time"
 
+	"github.com/avsuite-go/picturemagic/draw"
 	"github.com/avsuite-go/picturemagic/geometry"
 	"github.com/avsuite-go/picturemagic/policy"
 	"github.com/avsuite-go/picturemagic/raster"
@@ -90,16 +91,17 @@ type Session struct {
 	Resources      *policy.Resources // The largest images that the program accepts.
 	IPTC           []byte            // The profile for a file that [Session.Read] reads with the format APP1JPEG. It is usually nil.
 
-	escapes  bool         // Percent escapes in the arguments of all options have an effect.
-	quiet    bool         // Do not show warnings.
-	silent   bool         // The option -verbose does not show a line for each file that the program reads.
-	depth    int          // The number of files that contain the file that the program reads now.
-	ping     bool         // The user wants only the information of the images.
-	lists    [][]*Picture // The lists outside of the open parentheses.
-	settings []Settings   // The settings outside of the open braces and parentheses.
-	registry raster.Properties
-	start    time.Time
-	failure  error // The problem in an expression in a percent escape. The program stops after the option.
+	typesetter draw.Typesetter // Refer to [Session.Typesetter].
+	escapes    bool            // Percent escapes in the arguments of all options have an effect.
+	quiet      bool            // Do not show warnings.
+	silent     bool            // The option -verbose does not show a line for each file that the program reads.
+	depth      int             // The number of files that contain the file that the program reads now.
+	ping       bool            // The user wants only the information of the images.
+	lists      [][]*Picture    // The lists outside of the open parentheses.
+	settings   []Settings      // The settings outside of the open braces and parentheses.
+	registry   raster.Properties
+	start      time.Time
+	failure    error // The problem in an expression in a percent escape. The program stops after the option.
 }
 
 // NewSession returns a session without images.

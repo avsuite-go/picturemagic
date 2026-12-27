@@ -21,6 +21,7 @@ import (
 	"github.com/avsuite-go/picturemagic/format"
 	_ "github.com/avsuite-go/picturemagic/format/tim" // The format to test.
 	"github.com/avsuite-go/picturemagic/internal/reftest"
+	"github.com/avsuite-go/picturemagic/internal/reftest/filetest"
 )
 
 const headerSize = 30 // The bytes that the test for damaged files changes.
@@ -71,7 +72,7 @@ func TestDecode(t *testing.T) {
 	program := reftest.Find(t)
 	for name, data := range files(t) {
 		t.Run(name, func(t *testing.T) {
-			if program.SameReader(t, data, "TIM") == nil {
+			if filetest.SameReader(t, program, data, "TIM") == nil {
 				t.Error("there is no image")
 			}
 		})
@@ -103,7 +104,7 @@ func TestDamaged(t *testing.T) {
 			for range i % 4 {
 				bad[r.IntN(min(len(bad), headerSize))] = byte(r.Uint32())
 			}
-			t.Run(fmt.Sprint(name, " ", i), func(t *testing.T) { program.SameReader(t, bad, "TIM") })
+			t.Run(fmt.Sprint(name, " ", i), func(t *testing.T) { filetest.SameReader(t, program, bad, "TIM") })
 		}
 	}
 }

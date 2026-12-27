@@ -23,6 +23,7 @@ import (
 	_ "github.com/avsuite-go/picturemagic/format/miff" // The format for the C program.
 	_ "github.com/avsuite-go/picturemagic/format/pict" // The format to test.
 	"github.com/avsuite-go/picturemagic/internal/reftest"
+	"github.com/avsuite-go/picturemagic/internal/reftest/filetest"
 	"github.com/avsuite-go/picturemagic/raster"
 )
 
@@ -208,7 +209,7 @@ func TestDecode(t *testing.T) {
 	program := reftest.Find(t)
 	for name, data := range files(t) {
 		t.Run(name, func(t *testing.T) {
-			if program.SameReader(t, data, "PICT") == nil {
+			if filetest.SameReader(t, program, data, "PICT") == nil {
 				t.Error("there is no image")
 			}
 		})
@@ -229,7 +230,7 @@ func TestDamaged(t *testing.T) {
 			for range i % 3 {
 				bad[start+r.IntN(100)] = byte(r.Uint32())
 			}
-			t.Run(fmt.Sprint(name, " ", i), func(t *testing.T) { program.SameReader(t, bad, "PICT") })
+			t.Run(fmt.Sprint(name, " ", i), func(t *testing.T) { filetest.SameReader(t, program, bad, "PICT") })
 		}
 	}
 }
@@ -269,7 +270,7 @@ func TestEncode(t *testing.T) {
 				if err := format.Encode(&file, []*raster.Image{m}, "MIFF", nil); err != nil {
 					t.Fatal(err)
 				}
-				program.SameWriter(t, file.Bytes(), "MIFF", "PICT", format.EncodeOptions{Compression: compression})
+				filetest.SameWriter(t, program, file.Bytes(), "MIFF", "PICT", format.EncodeOptions{Compression: compression})
 			})
 		}
 	}

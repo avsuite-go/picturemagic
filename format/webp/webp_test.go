@@ -28,6 +28,7 @@ import (
 	_ "github.com/avsuite-go/picturemagic/format/pnm"
 	_ "github.com/avsuite-go/picturemagic/format/webp"
 	"github.com/avsuite-go/picturemagic/internal/reftest"
+	"github.com/avsuite-go/picturemagic/internal/reftest/filetest"
 	"github.com/avsuite-go/picturemagic/raster"
 )
 
@@ -220,7 +221,7 @@ func TestEncodeReference(t *testing.T) {
 		t.Run(f.name, func(t *testing.T) {
 			t.Parallel()
 			for name, o := range options {
-				t.Run(name, func(t *testing.T) { magick.SameWriter(t, []byte(f.data), f.from, "WEBP", o) })
+				t.Run(name, func(t *testing.T) { filetest.SameWriter(t, magick, []byte(f.data), f.from, "WEBP", o) })
 			}
 		})
 	}
@@ -282,7 +283,7 @@ func TestAnimationReference(t *testing.T) {
 			t.Parallel()
 			gif := animate(t, frames)
 			for _, quality := range []int{0, 100} {
-				magick.SameWriter(t, gif, "GIF", "WEBP", encodeOptions(quality))
+				filetest.SameWriter(t, magick, gif, "GIF", "WEBP", encodeOptions(quality))
 			}
 		})
 	}

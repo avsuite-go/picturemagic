@@ -24,6 +24,7 @@ import (
 	_ "github.com/avsuite-go/picturemagic/format/mat"  // The format to test.
 	_ "github.com/avsuite-go/picturemagic/format/miff" // The format for the C program.
 	"github.com/avsuite-go/picturemagic/internal/reftest"
+	"github.com/avsuite-go/picturemagic/internal/reftest/filetest"
 	"github.com/avsuite-go/picturemagic/raster"
 )
 
@@ -187,13 +188,13 @@ func TestDecode(t *testing.T) {
 	program := reftest.Find(t)
 	for name, data := range files(t) {
 		t.Run(name, func(t *testing.T) {
-			if program.SameReader(t, data, "MAT") == nil {
+			if filetest.SameReader(t, program, data, "MAT") == nil {
 				t.Error("there is no image")
 			}
 		})
 	}
 	t.Run("settings", func(t *testing.T) {
-		program.SameReader(t, files(t)["gray 7"], "MAT", "quantum:scale", "100", "quantum:polarity", "min-is-white")
+		filetest.SameReader(t, program, files(t)["gray 7"], "MAT", "quantum:scale", "100", "quantum:polarity", "min-is-white")
 	})
 }
 
@@ -207,7 +208,7 @@ func TestDamaged(t *testing.T) {
 			for range i % 3 {
 				bad[r.IntN(min(len(bad), 200))] = byte(r.Uint32())
 			}
-			t.Run(fmt.Sprint(name, " ", i), func(t *testing.T) { program.SameReader(t, bad, "MAT") })
+			t.Run(fmt.Sprint(name, " ", i), func(t *testing.T) { filetest.SameReader(t, program, bad, "MAT") })
 		}
 	}
 }

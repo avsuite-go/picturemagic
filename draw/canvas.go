@@ -213,6 +213,9 @@ func (c *canvas) colored() error {
 // isGray tells if the canvas has only one channel for colors.
 func (c *canvas) isGray() bool { return c.layout[raster.Green] == c.layout[raster.Red] }
 
+// faint is a limit for the alpha value. Below it, the C program makes the colors of a pixel darker, although the new color is transparent.
+const faint = 1e-6
+
 // over puts a color on a pixel.
 //
 // Parameters:
@@ -225,7 +228,7 @@ func (c *canvas) over(p []float32, t *tint, alpha float64) {
 	if a >= 0 {
 		below = float64(p[a])
 	}
-	if below > 0 && below <= raster.Max { // These two conditions give the same results as [gradient.Over] in less time.
+	if below > faint && below <= raster.Max { // These two conditions give the same results as [gradient.Over] in less time.
 		if source == 0 {
 			return
 		}
@@ -402,7 +405,7 @@ func (c *canvas) paint(s *shape, b *brush) {
 //   - x, y: the position in the ink.
 //   - part: the part of the pixel that gets the color, from 0 to 1.
 func (c *canvas) lay(p []float32, i *ink, x, y int, part float64) {
-	if part == 0 && p[c.layout[raster.Alpha]] > 0 && p[c.layout[raster.Alpha]] <= raster.Max {
+	if part == 0 && p[c.layout[raster.Alpha]] > faint && p[c.layout[raster.Alpha]] <= raster.Max {
 		return
 	}
 	if i.pattern == nil {

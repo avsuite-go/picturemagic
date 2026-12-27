@@ -1,0 +1,8 @@
+<?xml version="1.0"?>
+<typemap>
+  <type name="Upright" fullname="Upright Book" family="Tests" weight="400" style="normal" stretch="normal" glyphs="truetype.ttf"/>
+  <type name="Slanted" fullname="Slanted Bold" family="Tests" weight="700" style="italic" stretch="condensed" glyphs="opentype.otf"/>
+  <type name="Old" fullname="Old Light" family="Helvetica" weight="300" style="oblique" stretch="expanded" glyphs="type1.pfb" metrics="type1.afm" encoding="AdobeStandard"/>
+  <type name="Secret" family="Others" weight="bold" style="any" glyphs="truetype.ttf" stealth="true"/>
+  <type name="Lost" family="Tests" glyphs="nothing.ttf"/>
+</typemap>

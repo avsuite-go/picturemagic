@@ -93,9 +93,7 @@ type interpreter struct {
 	defs    int    // The number of open groups with definitions.
 	symbols int
 	stops   []gradient.Stop
-	drawn   int     // The largest number of points up to now that have a paint method. Refer to [shape].
-	textAt  Point   // The position of the last text.
-	cursor  float64 // The length of the last texts with the same position.
+	drawn   int // The largest number of points up to now that have a paint method. Refer to [shape].
 }
 
 // run does the commands of a text.

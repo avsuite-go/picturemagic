@@ -22,6 +22,7 @@ import (
 	"github.com/avsuite-go/picturemagic/format"
 	_ "github.com/avsuite-go/picturemagic/format/rle" // The format to test.
 	"github.com/avsuite-go/picturemagic/internal/reftest"
+	"github.com/avsuite-go/picturemagic/internal/reftest/filetest"
 	"github.com/avsuite-go/picturemagic/raster"
 )
 
@@ -179,7 +180,7 @@ func TestDecode(t *testing.T) {
 	program := reftest.Find(t)
 	for name, data := range files(t) {
 		t.Run(name, func(t *testing.T) {
-			if program.SameReader(t, data, "RLE") == nil {
+			if filetest.SameReader(t, program, data, "RLE") == nil {
 				t.Error("there is no image")
 			}
 		})
@@ -198,7 +199,7 @@ func TestDamaged(t *testing.T) {
 					bad[position] = byte(r.Uint32())
 				}
 			}
-			t.Run(fmt.Sprint(name, " ", i), func(t *testing.T) { program.SameReader(t, bad, "RLE") })
+			t.Run(fmt.Sprint(name, " ", i), func(t *testing.T) { filetest.SameReader(t, program, bad, "RLE") })
 		}
 	}
 }

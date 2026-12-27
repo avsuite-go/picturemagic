@@ -26,6 +26,7 @@ import (
 	_ "github.com/avsuite-go/picturemagic/format/png"
 	_ "github.com/avsuite-go/picturemagic/format/pnm"
 	"github.com/avsuite-go/picturemagic/internal/reftest"
+	"github.com/avsuite-go/picturemagic/internal/reftest/filetest"
 	"github.com/avsuite-go/picturemagic/raster"
 )
 
@@ -350,7 +351,7 @@ func TestEncodeReference(t *testing.T) {
 			t.Parallel()
 			for _, o := range options {
 				for _, to := range []string{"BMP", "BMP2", "BMP3", "DIB"} {
-					magick.SameWriter(t, f.data, f.format, to, o)
+					filetest.SameWriter(t, magick, f.data, f.format, to, o)
 				}
 			}
 		})

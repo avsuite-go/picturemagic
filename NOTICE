@@ -8,6 +8,8 @@ PictureMagic is not the official ImageMagick project. ImageMagick Studio LLC doe
 
 This software is based in part on the work of the Independent JPEG Group.
 
+Portions of this software are copyright © 2026 The FreeType Project (https://freetype.org). All rights reserved.
+
 PictureMagic also includes software from these projects.
 
 libtiff 4.5.1 (the directory format/tiff):
@@ -59,6 +61,7 @@ E-mail: contracts@esri.com
 
 PictureMagic also uses these Go modules, which have their own licences:
 
+- github.com/avsuite-go/imagelibs/freetype (FreeType License)
 - github.com/avsuite-go/imagelibs/jpeg (IJG and BSD 3-Clause). This software is based in part on the work of the Independent JPEG
   Group.
 - github.com/avsuite-go/imagelibs/jxl (BSD 3-Clause)

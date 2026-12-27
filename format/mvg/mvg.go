@@ -124,7 +124,7 @@ func Render(text string, o *format.DecodeOptions, read func(name string) (*raste
 	if err != nil {
 		return nil, err
 	}
-	settings.Read = read
+	settings.Read, settings.Typesetter = read, o.Typesetter
 	x, y := density(o)
 	settings.Affine.SX, settings.Affine.SY = x/96, y/96
 	width, height = math.Floor(settings.Affine.SX*width), math.Floor(settings.Affine.SY*height)

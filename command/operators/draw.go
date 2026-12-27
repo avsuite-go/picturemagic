@@ -17,6 +17,7 @@
 package operators
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 
@@ -43,6 +44,9 @@ func drawCommands(c *command.Call, p *command.Picture) (*raster.Image, error) {
 		text = string(data)
 	}
 	m, err := drawing.Commands(p.Image, text, drawSettings(c, p))
+	if errors.Is(err, drawing.ErrLetters) {
+		return m, err
+	}
 	if err != nil {
 		return nil, fmt.Errorf("non-conforming drawing primitive definition: %w", err)
 	}
@@ -51,9 +55,7 @@ func drawCommands(c *command.Call, p *command.Picture) (*raster.Image, error) {
 
 // drawSettings returns the settings for a drawing.
 func drawSettings(c *command.Call, p *command.Picture) drawing.Settings {
-	s, err := drawing.ReadSettings(&c.Settings.Properties)
-	c.Warn(err)
-	s.FillPattern, s.StrokePattern = c.Settings.Fill, c.Settings.Stroke
+	s := c.DrawSettings(p)
 	s.Fuzz = fuzz(c, p)
 	s.Read = func(name string) (*raster.Image, error) {
 		images, err := c.Read(name)
