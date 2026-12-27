@@ -33,7 +33,7 @@ func Sample(m *raster.Image, width, height int, offsetX, offsetY float64) (*rast
 	if width == m.Width() && height == m.Height() {
 		return Quarter(m, 0)
 	}
-	result, err := newScaled(m, width, height)
+	result, err := NewScaled(m, width, height)
 	if err != nil {
 		return nil, err
 	}

@@ -14,7 +14,8 @@
 // Changed: ported to Go from GetImageStatistics in MagickCore/statistic.c and GetImageDepth in MagickCore/attribute.c in
 // ImageMagick 7.1.2-39.
 
-// Package statistics measures the samples and the colors of an image. It does not change the image.
+// Package statistics measures the samples and the colors of an image. It also makes images from the statistics of adjacent pixels, or of
+// the pixels of several images. The functions do not change their input.
 package statistics
 
 import (

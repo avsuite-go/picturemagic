@@ -193,7 +193,7 @@ func (s *Session) expandFiles(text string) ([]string, error) {
 		return []string{text}, nil
 	}
 	if name, found := strings.CutPrefix(text, "@"); found {
-		data, err := s.readList(name)
+		data, err := s.ReadList(name)
 		if errors.Is(err, policy.ErrDenied) {
 			return nil, err
 		}

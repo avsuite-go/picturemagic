@@ -49,12 +49,12 @@ func pageOf(m *raster.Image) raster.Page {
 	return page
 }
 
-// newScaled makes an empty image with a different size, and changes its page by the same factor.
+// NewScaled makes an image with a different size, and changes its page by the same factor. The samples are 0.
 //
 // Parameters:
 //   - m: the image that gives the channels and the metadata.
 //   - width, height: the new size in pixels.
-func newScaled(m *raster.Image, width, height int) (*raster.Image, error) {
+func NewScaled(m *raster.Image, width, height int) (*raster.Image, error) {
 	result, err := m.NewLike(width, height)
 	if err == nil {
 		result.Page = scalePage(m, width, height)

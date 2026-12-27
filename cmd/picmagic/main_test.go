@@ -67,6 +67,7 @@ var timing = regexp.MustCompile(`[0-9.]+u [0-9]+:[0-9.]+|[0-9]{4}-[0-9]{2}-[0-9]
 // sources are the files for the tests.
 var sources = map[string]string{
 	"correct.cdl": "<a><ColorCorrection><SOPNode><Slope>1.1 0.9</Slope><Offset>0 0.1 -0.1</Offset></SOPNode><SATNode><Saturation>0.7</Saturation></SATNode></ColorCorrection></a>",
+	"kernel.txt":  "3x1: 1 2 1;\n1x3: 1,2,1\n",
 	"red.ppm":     "P3 4 3 255" + strings.Repeat(" 255 0 0", 12),
 	"gray.pgm":    "P2 3 2 255 0 50 100 150 200 255",
 	"noise.ppm":   "P3 4 4 255 200 13 77 9 44 180 91 91 5 250 251 3 0 0 0 128 7 66 31 99 240 17 230 60 88 12 190 140 140 140 5 80 20 222 33 111 70 160 210 255 255 255 45 3 9 180 200 100",
@@ -83,6 +84,13 @@ var lines = [][]string{
 	{"pair.pam", "-set", "comment", "%s", "out%[comment].pam"}, {"red.ppm", "-verbose", "pair.pam", "out.pam"}, {"red.ppm", "pgm:out"},
 	{"red.ppm", "-write", "out.pgm", "-format", "%i|%M|%m", "info:out.txt"}, {"red.ppm", "-exit"}, {"red.ppm", "null:"},
 	{"-size", "4x3", "xc:rgba(10,20,30,0.5)", "-background", "blue", "canvas:", "out.pam"},
+	// Files with only samples, and the format of ImageMagick.
+	{"-size", "4x3", "-depth", "8", "rgb:noise.ppm", "out.ppm"}, {"-size", "6x5+7", "-depth", "8", "gray:noise.ppm[3x2+1+2]", "-format", "%wx%h%g", "-write", "info:", "out.pgm"},
+	{"-size", "6x5", "-depth", "8", "-extract", "3x2+1+2", "gray:noise.ppm", "out.pgm"}, {"rgb:noise.ppm", "out.ppm"}, {"-size", "90x90", "rgb:noise.ppm", "out.ppm"},
+	{"noise.ppm", "out.rgb"}, {"noise.ppm", "-depth", "16", "-endian", "MSB", "out.rgba"}, {"noise.ppm", "-interlace", "plane", "out.bgr"},
+	{"noise.ppm", "-sampling-factor", "2x1", "-interlace", "plane", "out.yuv"}, {"noise.ppm", "-define", "quantum:format=floating-point", "out.gray"},
+	{"noise.ppm", "out.uyvy"}, {"noise.ppm", "out.cmyk"}, {"noise.ppm", "out.mono"}, {"noise.ppm", "out.map"},
+	{"noise.ppm", "-strip", "out.miff"}, {"noise.ppm", "-strip", "-compress", "rle", "-comment", "a b", "out.miff"},
 	// The images of an animation.
 	{"red.ppm", "(", "gray.pgm", "-repage", "+1+1", "-set", "dispose", "background", ")", "pair.pam", "-coalesce", "out%d.pam"},
 	// The percent escapes.
@@ -151,6 +159,15 @@ var lines = [][]string{
 	{"noise.ppm", "-kmeans", "0", "out.ppm"}, {"noise.ppm", "-kmeans", "4x0", "out.ppm"},
 	{"noise.ppm", "-intensity", "mean", "-threshold", "50%", "out.ppm"}, {"noise.ppm", "-intensity", "brightness", "+intensity", "-threshold", "50%", "out.ppm"},
 	{"noise.ppm", "-intensity", "rms", "-auto-threshold", "otsu", "out.ppm"}, {"noise.ppm", "-set", "intensity", "lightness", "-equalize", "out.ppm"},
+	// The operations with several pixels.
+	{"noise.ppm", "-statistic", "median", "3", "out.ppm"}, {"noise.ppm", "-statistic", "nonpeak", "2x3", "out.ppm"}, {"noise.ppm", "-statistic", "rms", "3x0", "out.ppm"},
+	{"noise.ppm", "-virtual-pixel", "tile", "-channel", "G", "-statistic", "standarddeviation", "3x1", "out.ppm"}, {"noise.ppm", "-statistic", "zz", "3", "out.ppm"},
+	{"gray.pgm", "-background", "red", "-virtual-pixel", "background", "-statistic", "mean", "3", "out.pam"}, {"noise.ppm", "-statistic", "mode", "x3", "out.ppm"},
+	{"red.ppm", "-virtual-pixel", "transparent", "-statistic", "maximum", "2", "out.pam"}, {"noise.ppm", "-statistic", "mean", "-3", "out.ppm"},
+	{"noise.ppm", "-colors", "5", "-statistic", "minimum", "2", "out.ppm"}, {"noise.ppm", "-noise", "3", "out.ppm"}, {"noise.ppm", "-noise", "zz", "out.ppm"},
+	{"noise.ppm", "red.ppm", "-evaluate-sequence", "mean", "out.ppm"}, {"gray.pgm", "noise.ppm", "red.ppm", "-evaluate-sequence", "max", "-format", "%f %wx%h", "-write", "info:", "out.ppm"},
+	{"pair.pam", "noise.ppm", "-evaluate-sequence", "median", "out.pam"}, {"noise.ppm", "(", "red.ppm", "-channel", "R", ")", "-evaluate-sequence", "add", "out.ppm"},
+	{"noise.ppm", "-evaluate-sequence", "zz", "out.ppm"}, {"noise.ppm", "gray.pgm", "-seed", "3", "-evaluate-sequence", "gaussiannoise", "out.ppm"},
 	// The operations for the values of the pixels.
 	{"noise.ppm", "-evaluate", "add", "10%", "out.ppm"},
 	{"noise.ppm", "-evaluate", "sin", "3", "out.ppm"},
@@ -252,7 +269,7 @@ func TestReference(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	for _, args := range append(lines, transformLines()...) {
+	for _, args := range slices.Concat(lines, transformLines(), neighborLines()) {
 		var want, got result
 		output, err := program.Try(nil, args...)
 		if e, failed := err.(*exec.ExitError); failed {
