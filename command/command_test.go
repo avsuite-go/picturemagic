@@ -236,6 +236,33 @@ func FuzzExpand(f *testing.F) {
 	})
 }
 
+// TestInform examines the parts of the information that no format of the comparison with the C program has.
+func TestInform(t *testing.T) {
+	m, err := raster.New(40, 30, raster.SRGB)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := range m.Pix {
+		m.Pix[i] = float32(i)
+	}
+	m.Profiles.Set("icc", make([]byte, 128))
+	m.Profiles.Set("iptc", []byte("x\x1c\x02\x5a\x00\x03Ulm\x1c\x02\xc9\x00\x01a\x1c\x02\x01\xff\xffz"))
+	m.Interlace, m.LittleEndian = raster.InterlaceLine, true
+	var b strings.Builder
+	p := &Picture{Image: m, File: "a.zork", Source: "b.zork", Format: "ZORK", Mode: 0o640, Bytes: 5e6}
+	p.Artifacts.Set("identify:unique-colors", "true")
+	if err := NewSession(nil, nil, nil).inform(&b, p, 1); err != nil {
+		t.Fatal(err)
+	}
+	for _, line := range []string{"Base filename: b.zork", "Permissions: rw-r-----", "Format: ZORK\n", "Endianness: LSB", "Colors: 1200\n  Rendering",
+		"Interlace: Line", "Profile-icc: 128 bytes\n    Profile-iptc: 21 bytes\n      City[2,90]: Ulm\n      Custom Field 2[2,201]: a\n      unknown[2,1]: z\n",
+		"Artifacts:\n    identify:unique-colors: true", "Filesize: 4.76837MiB", "Number pixels: 1200\n"} {
+		if !strings.Contains(b.String(), "  "+line) {
+			t.Errorf("the text %q is not in\n%s", line, &b)
+		}
+	}
+}
+
 // BenchmarkExpand measures a usual text for the option -format.
 func BenchmarkExpand(b *testing.B) {
 	m, err := raster.New(2, 2, raster.SRGB)

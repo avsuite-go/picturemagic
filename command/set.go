@@ -17,6 +17,7 @@ package command
 
 import (
 	"fmt"
+	"io"
 	"os"
 	"slices"
 	"strings"
@@ -31,7 +32,9 @@ func init() {
 	Register("set", Handler{Run: set})
 	Register("repage", Handler{Image: each(repage)})
 	Register("strip", Handler{Image: each(strip)})
-	Register("identify", Handler{Image: each(identify)})
+	Register("identify", Handler{Image: each(func(c *Call, p *Picture) error {
+		return c.identify(c.Stdout, p, slices.Index(c.Images, p), len(c.Images))
+	})})
 	Register("print", Handler{Run: func(c *Call) error {
 		_, err := fmt.Fprint(c.Stdout, c.Arg())
 		return err
@@ -252,16 +255,23 @@ func strip(_ *Call, p *Picture) error {
 	return nil
 }
 
-// identify writes the information of an image, or the text of the option -format.
-func identify(c *Call, p *Picture) error {
-	pattern, found := c.Settings.Get("format")
-	if !found {
-		_, err := fmt.Fprintln(c.Stdout, c.describe(p, slices.Index(c.Images, p), len(c.Images)))
+// identify writes the text of the option -format, or the information of an image. The option -verbose gives all information.
+//
+// Parameters:
+//   - w: the destination.
+//   - p: the image.
+//   - index, length: the position in the list, and the length of the list.
+func (s *Session) identify(w io.Writer, p *Picture, index, length int) error {
+	if pattern, found := s.Settings.Get("format"); found {
+		text, err := s.Expand(p, pattern)
+		if err == nil {
+			_, err = io.WriteString(w, text)
+		}
 		return err
 	}
-	text, err := c.Expand(p, pattern)
-	if err == nil {
-		_, err = fmt.Fprint(c.Stdout, text)
+	if s.Verbose() {
+		return s.inform(w, p, length)
 	}
+	_, err := fmt.Fprintln(w, s.describe(p, index, length))
 	return err
 }

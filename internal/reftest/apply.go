@@ -32,14 +32,27 @@ import (
 //   - args: the arguments for the change, such as "-crop" and "10x10+1+2".
 func (p Program) Apply(t testing.TB, m *raster.Image, args ...string) []Image {
 	t.Helper()
-	file := miff(m)
+	return p.ApplyList(t, []*raster.Image{m}, args...)
+}
+
+// ApplyList lets the C program change a list of images, and returns the results. All images must have the same depth.
+//
+// Parameters:
+//   - list: the images. They must not have a palette.
+//   - args: the arguments for the change, such as "-coalesce".
+func (p Program) ApplyList(t testing.TB, list []*raster.Image, args ...string) []Image {
+	t.Helper()
+	var file []byte
+	for _, m := range list {
+		file = append(file, miff(m)...)
+	}
 	images := parseDetails(t, p.Run(t, file, slices.Concat([]string{"MIFF:-"}, args, []string{"-format", detailsFormat, "info:-"})...))
 	if len(images) == 0 {
 		t.Fatal("the C program gives no image")
 	}
 	raw := p.Run(t, file, slices.Concat([]string{"MIFF:-"}, args, exact, []string{images[0].channels() + ":-"})...)
 	for i := range images {
-		images[i].Depth = m.Depth // The depth of the file above is only for the transfer.
+		images[i].Depth = list[0].Depth // The depth of the file above is only for the transfer.
 		images[i].Pix, raw = unpack(t, raw, images[i])
 	}
 	return images
@@ -70,7 +83,7 @@ func miff(m *raster.Image) []byte {
 	if m.Page != (raster.Page{}) {
 		fmt.Fprintf(&b, "page=%dx%d%+d%+d\n", m.Page.Width, m.Page.Height, m.Page.X, m.Page.Y)
 	}
-	fmt.Fprintf(&b, "orientation=%v\ndispose=%v\n\f\n:\x1a", m.Orientation, m.Animation.Dispose)
+	fmt.Fprintf(&b, "orientation=%v\ndispose=%v\ndelay=%d\n\f\n:\x1a", m.Orientation, m.Animation.Dispose, m.Animation.Delay)
 	for _, v := range m.Pix {
 		b.Write(binary.BigEndian.AppendUint64(nil, math.Float64bits(float64(v)/raster.Max)))
 	}

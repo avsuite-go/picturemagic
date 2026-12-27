@@ -125,7 +125,7 @@ format,ICO,done,rw,,
 format,ICODIB,done,r,,
 format,ICON,done,rw,,
 format,IIQ,todo,r,,
-format,INFO,partial,w,,Without the long form of the information
+format,INFO,partial,w,,"Without moments, features, locations and clipping paths"
 format,INLINE,todo,rw,,
 format,IPL,todo,rw,,
 format,IPTC,todo,rw,,
@@ -571,7 +571,7 @@ command,-clip-mask,todo,,,
 command,-clip-path,todo,,,
 command,-clone,done,,,
 command,-clut,done,,,
-command,-coalesce,todo,,,
+command,-coalesce,done,,,
 command,-color-matrix,done,,,
 command,-color-threshold,todo,,,
 command,-colorize,done,,,
@@ -652,7 +652,7 @@ command,-hald-clut,done,,,
 command,-highlight-color,partial,,,Only the setting. No operation uses it
 command,-iconGeometry,todo,,,
 command,-iconic,todo,,,
-command,-identify,partial,,,Without the long form of the information
+command,-identify,partial,,,"Without moments, features, locations and clipping paths"
 command,-ift,todo,,,
 command,-illuminant,done,,,
 command,-immutable,todo,,,

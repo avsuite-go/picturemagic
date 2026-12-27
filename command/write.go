@@ -205,24 +205,21 @@ func (s *Session) encode(w io.Writer, images []*Picture, f *format.Format) error
 //   - w: the destination.
 //   - images: the images.
 func (s *Session) writeInfo(w io.Writer, images []*Picture) error {
-	// The escapes such as "%n" are about the images in this file.
+	// The escapes such as "%n" are about the images in this file. The file is new, and thus it has no permissions.
 	all := s.Images
-	s.Images = images
+	s.Images = make([]*Picture, len(images))
 	defer func() { s.Images = all }()
-	pattern, found := s.Settings.Get("format")
+	_, found := s.Settings.Get("format")
 	for i, p := range images {
-		text := ""
-		if found {
-			var err error
-			if text, err = s.Expand(p, pattern); err != nil {
-				return err
-			}
-		} else {
-			p.File = p.Source
-			p.BaseWidth, p.BaseHeight = p.Width(), p.Height()
-			text = s.describe(p, i, len(images)) + "\n"
+		c := p.Clone()
+		c.Mode, c.LittleEndian = 0, false
+		if !found {
+			c.File, c.BaseWidth, c.BaseHeight = c.Source, c.Width(), c.Height()
 		}
-		if _, err := io.WriteString(w, text); err != nil {
+		s.Images[i] = c
+	}
+	for i, p := range s.Images {
+		if err := s.identify(w, p, i, len(images)); err != nil {
 			return err
 		}
 	}
@@ -264,6 +261,6 @@ func (s *Session) describe(p *Picture, index, length int) string {
 	}
 	// The program does not measure the time of the processor. The two numbers are the time since the start.
 	d := time.Since(s.start)
-	fmt.Fprintf(&b, "%.3fu %d:%02d.%03d", d.Seconds(), int(d.Minutes()), int(d.Seconds())%60, d.Milliseconds()%1000)
+	fmt.Fprintf(&b, "%.3fu %s", d.Seconds(), clock(d))
 	return b.String()
 }

@@ -3,9 +3,10 @@
 PictureMagic reads, changes and writes images. It is a port of [ImageMagick](https://imagemagick.org) to the Go language. You
 do not need a C compiler or other libraries.
 
-**The project is at its start.** It can change images between PNG and the PBM, PGM, PPM, PNM, PAM, PFM and PHM formats. It can
-also resize, crop, trim, extend, turn, mirror, shear and distort images, change colors, brightness and contrast, join and split
-lists of images, and show information. The command line follows the rules of `magick`. BMP, GIF and TIFF come next.
+It reads and writes common image formats. It can resize, crop, rotate and distort images, change their colors, reduce the number of
+colors, and show information. The command line follows the rules of `magick`.
+
+**The project is not complete.** More formats and options come regularly. `picmagic -list format` shows the formats that you can use.
 
 ```sh
 go install ./cmd/picmagic
