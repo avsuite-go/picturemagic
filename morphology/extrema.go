@@ -60,12 +60,15 @@ func erode(p *pass) func() worker {
 func dilate(p *pass) func() worker {
 	cells := p.cells(true, func(v float64) bool { return v > 0.5 })
 	return p.smallest(cells, -1, func(least int32, _ float32) float32 {
-		if least == math.MaxInt32 { // The kernel does not select a pixel.
+		if least == none { // The kernel does not select a pixel.
 			return 0
 		}
 		return fromKey(^least)
 	})
 }
+
+// none is the key of infinity. No sample has a larger key, also in the opposite order.
+const none = 0x7F800000
 
 // toKey changes a sample to an integer. The integers have the same order as the samples, and the processor compares them faster.
 func toKey(v float32) int32 {
@@ -98,7 +101,7 @@ func (p *pass) smallest(cells []cell, reverse int32, finish func(least int32, ce
 			}
 			for _, row := range least[:to-from] {
 				for i := range row {
-					row[i] = math.MaxInt32
+					row[i] = none
 				}
 			}
 			// Each row of the image goes to all rows of the result that need it. Thus the function calculates its table only once.
