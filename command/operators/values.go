@@ -108,6 +108,15 @@ func isTrue(text string) bool {
 	return false
 }
 
+// isFalse tells if a text is one of the words for false.
+func isFalse(text string) bool {
+	switch strings.ToLower(text) {
+	case "false", "off", "no", "0":
+		return true
+	}
+	return false
+}
+
 // function calculates each sample with a function.
 func function(c *command.Call, p *command.Picture) (*raster.Image, error) {
 	name, _ := command.MatchName("function", c.Arg())

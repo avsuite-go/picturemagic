@@ -78,11 +78,11 @@ func arguments(method Method, o Options) []string {
 	if o.Space != raster.SRGB {
 		define("compose:colorspace", o.Space.String())
 	}
-	if o.Intensity != raster.IntensityUnknown {
-		args = append(args, "-intensity", o.Intensity.String())
-	}
 	if o.Virtual != transform.VirtualUnknown {
 		args = append(args, "-virtual-pixel", o.Virtual.String())
+	}
+	if o.Interpolation != transform.InterpolateUnknown {
+		args = append(args, "-interpolate", o.Interpolation.String())
 	}
 	if o.Fuzz != 0 {
 		args = append(args, "-fuzz", fmt.Sprint(o.Fuzz))
@@ -104,14 +104,15 @@ func arguments(method Method, o Options) []string {
 // Parameters:
 //   - program: the C program.
 //   - canvas, source, method, o: the parameters of [Apply].
-func compare(t *testing.T, program reftest.Program, canvas, source *raster.Image, method Method, o Options) {
+//   - settings: more arguments for the C program.
+func compare(t *testing.T, program reftest.Program, canvas, source *raster.Image, method Method, o Options, settings ...string) {
 	t.Helper()
 	before := [][]float32{slices.Clone(canvas.Pix), slices.Clone(source.Pix)}
 	got, err := Apply(canvas, source, method, o)
 	if err != nil {
 		t.Fatal(err)
 	}
-	args := arguments(method, o)
+	args := append(settings, arguments(method, o)...)
 	want := program.ApplyList(t, []*raster.Image{canvas, source}, args...)
 	if len(want) != 1 {
 		t.Fatalf("the C program has %d images", len(want))
@@ -128,11 +129,20 @@ func compare(t *testing.T, program reftest.Program, canvas, source *raster.Image
 	}
 }
 
+// special returns true for the methods that calculate a new source image. They have separate tests.
+func special(m Method) bool {
+	switch m {
+	case Blur, Displace, Distort, SaliencyBlend, SeamlessBlend:
+		return true
+	}
+	return false
+}
+
 // all returns the methods that have no separate test.
 func all() []Method {
 	var list []Method
 	for m := range methodCount {
-		if m != Undefined && m != SaliencyBlend && m != SeamlessBlend && m != Blur && m != Displace && m != Distort {
+		if m != Undefined && !special(m) {
 			list = append(list, m)
 		}
 	}
@@ -190,10 +200,6 @@ func TestOptions(t *testing.T) {
 		Luminize:    {{Space: raster.LCHuv}, {Space: raster.HSI}},
 		Saturate:    {{Space: raster.HSV}, {Space: raster.YCbCr}},
 
-		Bumpmap:          {{Intensity: raster.Rec601Luma}},
-		CopyAlpha:        {{Intensity: raster.Average}, {Intensity: raster.RootMeanSquare, Channels: some}},
-		LightenIntensity: {{Intensity: raster.MeanSquare}, {Intensity: raster.Brightness}},
-
 		Copy:      {{X: 8, Y: -4}, {X: 100}, {Channels: some}, {Channels: some, Area: CanvasArea}, {NoClamp: true, X: -2}},
 		Intensity: {{X: 8, Y: -4}, {Channels: some}},
 		Over:      {{X: 8, Y: -4}, {X: -1000, Y: 5}, {Channels: some}, {Channels: raster.Select(raster.Alpha)}},
@@ -209,6 +215,52 @@ func TestOptions(t *testing.T) {
 					canvas := picture(t, 21, 17, 1, raster.SRGB, alphas&1 != 0)
 					source := picture(t, 15, 11, 2, raster.SRGB, alphas&2 != 0)
 					t.Run(fmt.Sprintf("%+v %d", o, alphas), func(t *testing.T) { compare(t, program, canvas, source, method, o) })
+				}
+			}
+		})
+	}
+}
+
+// TestIntensity compares the methods that use the brightness of the pixels.
+func TestIntensity(t *testing.T) {
+	program := reftest.Find(t)
+	for _, method := range []Method{Bumpmap, CopyAlpha, Intensity, LightenIntensity, Modulate} {
+		for _, intensity := range []raster.Intensity{raster.Average, raster.MeanSquare, raster.Rec601Luminance, raster.RootMeanSquare} {
+			for alphas := range 4 {
+				canvas := picture(t, 21, 17, 1, raster.SRGB, alphas&1 != 0)
+				source := picture(t, 15, 11, 2, raster.SRGB, alphas&2 != 0)
+				canvas.Intensity, source.Intensity = intensity, intensity
+				t.Run(fmt.Sprint(method, intensity, alphas), func(t *testing.T) {
+					compare(t, program, canvas, source, method, Options{}, "-intensity", intensity.String())
+				})
+			}
+		}
+	}
+}
+
+// TestSpecial compares the methods that calculate a new source image.
+func TestSpecial(t *testing.T) {
+	program := reftest.Find(t)
+	some, tile := raster.Select(raster.Red, raster.Blue), transform.VirtualTile
+	moves := []Options{{}, {Args: "7"}, {Args: "7x-3"}, {Args: "30%x40%"}, {Args: "5x5+3+2"}, {Args: "5x5+3+2!"}, {Args: "50x20%!"}, {Args: "4", Virtual: tile},
+		{Args: "4", Interpolation: transform.InterpolateCatrom}, {Args: "9", X: -5, Y: 9}, {Args: "9", Channels: some}, {Args: "9", Area: CanvasArea}}
+	relaxed := []Options{{}, {Args: "2", Channels: raster.Select(raster.Black)}, {Args: "1"}, {Args: "3"}, {Args: "9x0.01", X: 4, Y: 2}, {Args: "3", X: -5, Y: 9}, {Args: "3", X: 12, Y: 9, Virtual: tile}, {Args: "3", Channels: some}, {Args: "3", Virtual: tile}, {Args: "2", X: 100}}
+	tests := map[Method][]Options{
+		Blur: {{Args: "2"}, {Args: "3x1"}, {Args: "3x1+30"}, {Args: "3x1+0+90"}, {Args: "0.5"}, {Args: "2", X: 5, Y: -3}, {Args: "2", Virtual: tile},
+			{Args: "2", Channels: some}},
+		Displace: moves, Distort: moves, SaliencyBlend: relaxed, SeamlessBlend: relaxed,
+	}
+	for method, list := range tests {
+		t.Run(method.String(), func(t *testing.T) {
+			t.Parallel()
+			for _, spaces := range [][2]raster.Colorspace{{raster.SRGB, raster.SRGB}, {raster.GRAY, raster.GRAY}, {raster.SRGB, raster.GRAY},
+				{raster.GRAY, raster.SRGB}, {raster.CMYK, raster.CMYK}, {raster.CMYK, raster.SRGB}} {
+				for _, o := range list {
+					for alphas := range 4 {
+						canvas := picture(t, 21, 17, 1, spaces[0], alphas&1 != 0)
+						source := picture(t, 15, 11, 2, spaces[1], alphas&2 != 0)
+						t.Run(fmt.Sprintf("%v %+v %d", spaces, o, alphas), func(t *testing.T) { compare(t, program, canvas, source, method, o) })
+					}
 				}
 			}
 		})
@@ -249,5 +301,15 @@ func BenchmarkApply(b *testing.B) {
 				}
 			})
 		}
+	}
+	for method, args := range map[Method]string{Blur: "5", Displace: "30", SeamlessBlend: "20x0", SaliencyBlend: "20x0"} {
+		canvas, source := picture(b, 1920, 1080, 1, raster.SRGB, true), picture(b, 1920, 1080, 2, raster.SRGB, true)
+		b.Run(method.String(), func(b *testing.B) {
+			for b.Loop() {
+				if _, err := Apply(canvas, source, method, Options{Args: args}); err != nil {
+					b.Fatal(err)
+				}
+			}
+		})
 	}
 }

@@ -232,6 +232,34 @@ const transforms = `-resize 7x5!;-resize 50%;-resize 200%x100%;-resize 9;-resize
 -mattecolor blue -distort PerspectiveProjection 1,0,0,0,1,0,0.4,0.3;-define distort:viewport=6x6-1-1 -distort SRT 30;-define distort:viewport=zz -distort SRT 30;-define distort:scale=2 -distort SRT 30;-define distort:scale=0 -distort SRT 30;
 -distort Resize 7x7!;-distort Resize 200%;-distort Resize foo;-define shepards:power=3 -distort Shepards 0,0,1,1,3,3,2,3;-distort Affine 1,1,1,1,1,1,1,1,2,2,2,2;-distort DePolar 0;-distort BilinearForward 0,0,0,0,4,0,4,1,4,4,4,4,0,4,1,4`
 
+// compositions are the command lines for the options that put images on other images. The character ; is between two command lines.
+const compositions = `noise.ppm red.ppm -composite;noise.ppm pair.pam -composite;noise.ppm -composite;red.ppm gray.pgm -geometry +1+2 -composite;gray.pgm noise.ppm -geometry +1 -composite;
+noise.ppm ( gray.pgm -geometry 2x2-1+1 ) -composite;noise.ppm ( gray.pgm -geometry 200%-1+1 ) -composite;noise.ppm gray.pgm -geometry 5x5 -composite;noise.ppm gray.pgm -geometry +1+1 +geometry -composite;noise.ppm -geometry foo;
+noise.ppm gray.pgm -gravity center -composite;noise.ppm gray.pgm -gravity southeast -geometry +1 -composite;noise.ppm gray.pgm -gravity west -geometry 2x2+1+1 -composite;noise.ppm gray.pgm -gravity south -compose multiply -composite;
+noise.ppm red.ppm -compose dst-in -composite;noise.ppm gray.pgm -compose src -composite;noise.ppm gray.pgm -compose src -define compose:clip-to-self=true -composite;noise.ppm gray.pgm -compose src -define compose:outside-overlay=false -composite;
+noise.ppm red.ppm -compose blend -define compose:args=30x50 -composite;noise.ppm red.ppm -compose dissolve -set option:compose:args 30 -composite;noise.ppm red.ppm -compose mathematics -define compose:args=0.5,0.2,0.1,0 -composite;
+noise.ppm red.ppm -compose hue -define compose:colorspace=HSL -composite;noise.ppm red.ppm -compose luminize -define compose:illuminant=D50 -define compose:colorspace=LCHuv -composite;noise.ppm red.ppm -compose zork -composite;
+noise.ppm red.ppm -compose plus -define compose:clamp=off -composite;noise.ppm red.ppm -channel G -compose screen -composite;noise.ppm gray.pgm -fuzz 40% -compose change-mask -composite;noise.ppm gray.pgm -intensity average -compose bumpmap -composite;
+noise.ppm gray.pgm -compose blur -define compose:args=2 -composite;noise.ppm gray.pgm -compose blur -composite;noise.ppm gray.pgm -virtual-pixel tile -interpolate integer -compose displace -define compose:args=3 -composite;
+noise.ppm red.ppm gray.pgm -composite;noise.ppm red.ppm gray.pgm -geometry +1+0 -composite;noise.ppm red.ppm gray.pgm noise.ppm red.ppm -composite;noise.ppm red.ppm gray.pgm -compose multiply -composite;noise.ppm red.ppm gray.pgm -compose dst-out -composite;
+noise.ppm red.ppm gray.pgm -compose blend -define compose:args=30 -composite;noise.ppm red.ppm gray.pgm -compose displace -define compose:args=2x3 -composite;noise.ppm gray.pgm gray.pgm -compose distort -define compose:args=2x3 -composite;
+noise.ppm red.ppm gray.pgm -compose seamless-blend -define compose:args=5 -composite;noise.ppm red.ppm gray.pgm -compose saliency-blend -define compose:args=5 -composite;pair.pam noise.ppm gray.pgm -composite;
+noise.ppm red.ppm +composite;noise.ppm -flatten;noise.ppm ( gray.pgm -repage +2+3 ) -flatten;pair.pam -flatten;-background red pair.pam -flatten;-background none noise.ppm -repage 6x7+1+1 -flatten;gray.pgm -background red -repage 6x7+1+1 -flatten;
+noise.ppm ( gray.pgm -repage +2+3 ) -mosaic;noise.ppm ( gray.pgm -repage -1-1 ) -mosaic;noise.ppm -repage 9x2 ( gray.pgm -repage +7+3 ) -mosaic;noise.ppm ( gray.pgm -repage -1-1 ) -layers merge;( noise.ppm -repage +2+3 ) ( gray.pgm -repage +1+4 ) -layers merge;
+noise.ppm ( gray.pgm -repage -1-1 ) ( red.ppm -repage -2+3 ) -layers trim-bounds;noise.ppm ( gray.pgm -repage +1+1 -set compose multiply ) red.ppm -layers flatten;noise.ppm ( gray.pgm -repage +1+1 ) -compose multiply -flatten;noise.ppm gray.pgm -layers coalesce;
+noise.ppm null: gray.pgm -layers composite;noise.ppm null: gray.pgm red.ppm -layers composite;noise.ppm red.ppm null: gray.pgm -layers composite;noise.ppm red.ppm null: gray.pgm pair.pam -layers composite;noise.ppm gray.pgm -layers composite;
+noise.ppm red.ppm red.ppm null: gray.pgm noise.ppm -gravity center -geometry +1+0 -compose multiply -layers composite;noise.ppm null: ( gray.pgm -set delay 7 ) ( red.ppm -set delay 9 -repage +1+1 ) -layers composite;noise.ppm -layers zork;
+noise.ppm -compose multiply -background gray -extent 6x6-1-1;noise.ppm -compose src -background red -gravity center -extent 6x3;pair.pam -compose copy -background red -extent 3x3-1-1;gray.pgm -compose xor -background red -extent 5x5`
+
+// compositionLines returns the command lines for [compositions].
+func compositionLines() [][]string {
+	var lines [][]string
+	for text := range strings.SplitSeq(compositions, ";") {
+		lines = append(lines, append(strings.Fields(text), "-write", "out%d.pam", "-format", "%wx%h %g %x %T %[colorspace] %[channels]|", "info:"))
+	}
+	return lines
+}
+
 // transformLines returns the command lines for [transforms]. The result has the samples and the information of each image.
 func transformLines() [][]string {
 	var lines [][]string
@@ -252,7 +280,7 @@ func TestReference(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	for _, args := range append(lines, transformLines()...) {
+	for _, args := range slices.Concat(lines, transformLines(), compositionLines()) {
 		var want, got result
 		output, err := program.Try(nil, args...)
 		if e, failed := err.(*exec.ExitError); failed {

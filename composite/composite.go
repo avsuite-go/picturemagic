@@ -53,10 +53,10 @@ type Options struct {
 	Space      raster.Colorspace // The color space for [Hue] and similar methods. SRGB is the same as HCL.
 	Illuminant colors.Illuminant // The color of white in this color space.
 	Luminance  float64           // The brightness of white for Jzazbz. The value 0 is the same as 10000.
-	Intensity  raster.Intensity  // The calculation of the brightness.
 
 	Virtual       transform.VirtualPixel  // The method for the positions outside of the images.
 	Interpolation transform.Interpolation // The method for positions between the pixels.
+	Filter        transform.FilterOptions // The settings of the filter for [Blur]. The function of the filter is always Gaussian.
 }
 
 // Apply puts an image on a canvas and returns the result.
@@ -103,6 +103,19 @@ func Draw(canvas, source *raster.Image, method Method, o Options) (*raster.Image
 	case (method == Copy || method == Intensity) && inside:
 		overwrite(canvas, source, method, &o)
 		return canvas, nil
+	case method == Blur || method == Displace || method == Distort:
+		if source, err = warp(canvas, source, method, &o); err != nil {
+			return nil, err
+		}
+	case method == SaliencyBlend || method == SeamlessBlend:
+		if o.X >= canvas.Width() || o.Y >= canvas.Height() || o.X <= -source.Width() || o.Y <= -source.Height() {
+			return canvas, nil
+		}
+		if source, err = relax(canvas, source, method, &o); err != nil {
+			return nil, err
+		}
+		drawOver(canvas, source, &o)
+		return canvas, nil
 	}
 	b, err := newBlend(canvas, source, method, &o)
 	if err != nil {
@@ -121,7 +134,8 @@ type layout struct {
 	selected    []bool // The channels of the canvas that change.
 	colors      [4]int // The positions of red, green, blue and black in a pixel of the canvas, or a negative number.
 
-	intensity func(red, green, blue float64) float64 // The calculation of the brightness.
+	// The calculations of the brightness. Each image can have a different one.
+	sourceIntensity, canvasIntensity func(red, green, blue float64) float64
 }
 
 // newLayout finds the positions.
@@ -130,18 +144,26 @@ type layout struct {
 //   - canvas, source: the images.
 //   - o: the settings with the position and the channels.
 func newLayout(canvas, source *raster.Image, o *Options) *layout {
-	l := &layout{canvas: canvas, source: source, x: o.X, y: o.Y, intensity: colors.Intensity(o.Intensity, canvas.Space)}
+	l := &layout{canvas: canvas, source: source, x: o.X, y: o.Y}
+	l.sourceIntensity = colors.Intensity(source.Intensity, canvas.Space)
+	l.canvasIntensity = colors.Intensity(canvas.Intensity, canvas.Space)
 	l.left, l.right = max(o.X, 0), min(o.X+source.Width(), canvas.Width())
-	r, g, b := source.ColorOffsets()
-	places := [...]int{raster.Red: r, raster.Green: g, raster.Blue: b, raster.Black: source.Offset(raster.Black),
-		raster.Alpha: source.Offset(raster.Alpha), raster.Index: -1}
+	places := offsets(source)
 	for _, c := range canvas.Channels() {
 		l.from = append(l.from, places[c])
 		l.selected = append(l.selected, o.Channels.Has(c))
 	}
-	r, g, b = canvas.ColorOffsets()
+	r, g, b := canvas.ColorOffsets()
 	l.colors = [4]int{r, g, b, canvas.Offset(raster.Black)}
 	return l
+}
+
+// offsets returns the position of each channel in a pixel, or a negative number. Red, green and blue of a gray image have the same
+// position.
+func offsets(m *raster.Image) [raster.Index + 1]int {
+	r, g, b := m.ColorOffsets()
+	return [...]int{raster.Red: r, raster.Green: g, raster.Blue: b, raster.Black: m.Offset(raster.Black),
+		raster.Alpha: m.Offset(raster.Alpha), raster.Index: -1}
 }
 
 // rows returns the rows of the canvas below the source.
@@ -156,6 +178,23 @@ func (l *layout) rows() (top, bottom int) {
 func (l *layout) row(y int) (dst, src []float32) {
 	n, size := len(l.canvas.Channels()), len(l.source.Channels())
 	return l.canvas.Row(y)[l.left*n : max(l.right, l.left)*n], l.source.Row(y - l.y)[(l.left-l.x)*size:]
+}
+
+// values returns the color of a pixel of the source, with the channels that it has in the color space of the canvas.
+//
+// Parameters:
+//   - src: the pixel.
+func (l *layout) values(src []float32) (color transform.Values) {
+	for i, place := range l.colors {
+		if place >= 0 && l.from[place] >= 0 {
+			color[i] = float64(src[l.from[place]])
+		}
+	}
+	color[raster.Alpha] = raster.Max
+	if alpha := l.source.Offset(raster.Alpha); alpha >= 0 {
+		color[raster.Alpha] = float64(src[alpha])
+	}
+	return color
 }
 
 // store returns the function that changes a number to a sample.
@@ -294,8 +333,8 @@ func (l *layout) load(p *pair, dst, src []float32) {
 			p.source[i] = float64(src[l.from[place]])
 		}
 	}
-	p.si = l.intensity(p.source[0], p.source[1], p.source[2])
-	p.di = l.intensity(p.canvas[0], p.canvas[1], p.canvas[2])
+	p.si = l.sourceIntensity(p.source[0], p.source[1], p.source[2])
+	p.di = l.canvasIntensity(p.canvas[0], p.canvas[1], p.canvas[2])
 }
 
 // surround calculates the pixels of a row that are not below the source. The selection of the channels has no effect here.

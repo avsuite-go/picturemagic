@@ -20,8 +20,10 @@ The tests use all methods in the list automatically.
 
 `Over`, and `Copy` with the source fully on the canvas, have their own loops, because they are the most frequent methods.
 
-These methods are not available: `Blur`, `Displace`, `Distort`, `SaliencyBlend` and `SeamlessBlend`. `Apply` then returns
-`ErrMethod`.
+Some methods first calculate a new source image:
+
+- `Blur`, `Displace` and `Distort` get its colors from the canvas. `warp` has a loop for them, and each method has a `reader`.
+- `SaliencyBlend` and `SeamlessBlend` repeat a mean of the neighbors until the colors do not change much. Refer to `relaxer`.
 
 ## Rules from ImageMagick
 
@@ -32,6 +34,7 @@ These methods are not available: `Blur`, `Displace`, `Distort`, `SaliencyBlend` 
 - In the area around the source, some methods use the virtual pixels of the source. If both images have an alpha channel, these pixels
   are transparent, but only a CMYK canvas keeps their alpha values.
 - `Copy` multiplies the colors by the alpha value if the source is only partially on the canvas.
+- Each image can have its own calculation of the brightness, in `Metadata.Intensity`.
 - `Modulate` also changes the transparent pixels of the canvas.
 
 The results are the same as those of the C program, bit for bit. The order of the multiplications and additions is important for
@@ -52,6 +55,10 @@ of the C program are the mean of 8 operations, and include a small part of its s
 | Dissolve | 17 ms | 33 ms | 21 ms | 41 ms |
 | Difference | 24 ms | 48 ms | 28 ms | 54 ms |
 | Luminize | 73 ms | 388 ms | 76 ms | 396 ms |
+| Blur, with the argument 5 | - | - | 1030 ms | 3220 ms |
+| Displace | - | - | 80 ms | 260 ms |
+| SeamlessBlend, 20 steps | - | - | 720 ms | 3550 ms |
+| SaliencyBlend, 20 steps | - | - | 1130 ms | 4890 ms |
 
 Most of the time is in the loop `mix` and in the calls of the calculations. A separate loop for each method is faster, but the code
 is then much longer.

@@ -27,17 +27,31 @@ import (
 //   - x, y: the position of the result in the image. A negative number adds an area at the left or at the top.
 //   - background: the color, in the color space [raster.SRGB].
 func Extent(m *raster.Image, width, height, x, y int, background raster.Color) (*raster.Image, error) {
-	result, err := newFilled(m, width, height, background)
+	result, err := NewCanvas(m, width, height, background)
 	if err != nil {
 		return nil, err
 	}
-	result.Page = scalePage(m, width, height)
 	hasAlpha := m.Has(raster.Alpha)
 	if m, err = direct(m, result.Has(raster.Alpha), result.Has(raster.Green)); err != nil {
 		return nil, err
 	}
 	draw(result, m, limit(x), limit(y), hasAlpha)
 	return result, nil
+}
+
+// NewCanvas makes an image with one color and with the metadata of a different image. The page gets the proportions of the new size. A
+// gray image becomes a color image if the color is not gray.
+//
+// Parameters:
+//   - m: the image that gives the channels and the metadata.
+//   - width, height: the size in pixels.
+//   - background: the color, in the color space [raster.SRGB].
+func NewCanvas(m *raster.Image, width, height int, background raster.Color) (*raster.Image, error) {
+	result, err := newFilled(m, width, height, background)
+	if err == nil {
+		result.Page = scalePage(m, width, height)
+	}
+	return result, err
 }
 
 // draw puts an image in front of a different image with the same channels.
