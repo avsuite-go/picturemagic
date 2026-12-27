@@ -88,6 +88,17 @@ func composition(c *command.Call, p *command.Picture) composite.Options {
 	return o
 }
 
+// Overlay puts an image on a canvas, and returns the canvas with the new image. The settings of the canvas change the method.
+//
+// Parameters:
+//   - s: the session.
+//   - canvas, source: the images. They do not change.
+//   - method: the name of the method, such as "multiply".
+//   - x, y: the position of the source on the canvas.
+func Overlay(s *command.Session, canvas, source *command.Picture, method string, x, y int) (*command.Picture, error) {
+	return draw(&command.Call{Session: s}, canvas, source.Image, composeMethod(method, true), composite.SourceArea, x, y)
+}
+
 // draw puts a source on a canvas and returns the canvas with the new image.
 //
 // Parameters:

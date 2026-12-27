@@ -110,6 +110,10 @@ func NewSession(stdin io.Reader, stdout, stderr io.Writer) *Session {
 		start: time.Now()}
 }
 
+// KeepEscapes makes the percent escapes in the arguments of most options have no effect. A tool that replaces the escapes itself, or
+// that does not have them, uses this function.
+func (s *Session) KeepEscapes() { s.escapes = false }
+
 // Warn shows a message about a problem that does not stop the program. The option -quiet prevents these messages.
 func (s *Session) Warn(err error) {
 	if err != nil && !s.quiet {

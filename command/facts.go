@@ -16,6 +16,7 @@
 package command
 
 import (
+	"fmt"
 	"math"
 	"strings"
 	"unicode"
@@ -43,6 +44,7 @@ func init() {
 func moreInformation(name string, value func(*Call) string) func(*Call, *Picture) ([]*Picture, error) {
 	name = "identify:" + name
 	return func(c *Call, p *Picture) ([]*Picture, error) {
+		c.Warn(fmt.Errorf("option has been replaced '%s', use \"-verbose -define %s=\"", c.Option.Name, name))
 		p = p.Clone()
 		if c.Plus() {
 			p.Artifacts.Delete(name)

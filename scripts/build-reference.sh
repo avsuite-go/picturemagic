@@ -141,8 +141,8 @@ export LIBS=-lsharpyuv # A part of libwebp that configure does not find.
     --without-djvu --without-dmr --without-dps --without-flif --without-fontconfig --without-fpx --without-freetype \
     --without-gslib --without-gvc --without-heic --without-jbig \
     --without-lqr --without-lzma --without-openexr --without-pango --without-raqm --without-raw \
-    --without-rsvg --without-uhdr --without-wmf --without-xml --without-zip --without-zstd \
-    --with-zlib --with-bzlib --with-png --with-tiff --with-jpeg --with-openjp2 --with-webp --with-jxl --with-lcms --with-fftw
+    --without-rsvg --without-uhdr --without-wmf --without-zip --without-zstd \
+    --with-zlib --with-bzlib --with-png --with-tiff --with-jpeg --with-openjp2 --with-webp --with-jxl --with-xml --with-lcms --with-fftw
 # With FFTW, the program finds a part of an image with an approximate method. The port uses the exact method, which is the usual one
 # without FFTW. Thus only the operations "-fft" and "-ift" can use the library.
 sed -i 's/defined(MAGICKCORE_FFTW_DELEGATE)/0/' MagickCore/compare.c

@@ -18,6 +18,7 @@
 //	picmagic identify FILE…
 //	picmagic mogrify OPTION… FILE…
 //	picmagic compare OPTION… FILE FILE OUTPUT
+//	picmagic conjure OPTION… msl:SCRIPT…
 //
 // The program does the options in the order of the command line. The last argument is the file to write. See the package command for
 // the rules.
@@ -32,6 +33,7 @@ import (
 	"strings"
 
 	"github.com/avsuite-go/picturemagic/command"
+	_ "github.com/avsuite-go/picturemagic/command/msl"
 	_ "github.com/avsuite-go/picturemagic/command/operators"
 	_ "github.com/avsuite-go/picturemagic/format/all"
 	"github.com/avsuite-go/picturemagic/policy"
