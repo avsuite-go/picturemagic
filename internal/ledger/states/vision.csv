@@ -21,3 +21,4 @@ command,-bench,done,,
 command,-concurrent,done,,
 command,-duration,done,,
 command,+duration,done,,No effect
+command,-liquid-rescale,partial,,"The method is the same, but not each pixel, because the port has no code from liblqr"
