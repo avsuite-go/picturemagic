@@ -180,6 +180,10 @@ func (f *Format) Read(data []byte, o *DecodeOptions) ([]*raster.Image, error) {
 	if err != nil {
 		return nil, fmt.Errorf("read %s: %w", f.Name, err)
 	}
+	file := &raster.File{Format: f.Name}
+	for _, m := range images {
+		m.File = file
+	}
 	return images, nil
 }
 

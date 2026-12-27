@@ -23,4 +23,5 @@ import (
 	_ "github.com/avsuite-go/picturemagic/format/jpeg"   // JPE, JPEG, JPG, JPS, MPO, PJPEG.
 	_ "github.com/avsuite-go/picturemagic/format/png"    // PNG, PNG00, PNG8, PNG24, PNG32, PNG48, PNG64.
 	_ "github.com/avsuite-go/picturemagic/format/pnm"    // PBM, PGM, PPM, PNM, PAM, PFM, PHM.
+	_ "github.com/avsuite-go/picturemagic/format/webp"   // WEBP.
 )

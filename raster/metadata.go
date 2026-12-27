@@ -42,6 +42,12 @@ type Metadata struct {
 	Quality      int         // The quality of the file, usually from 1 to 100. The value 0 tells that it is not known.
 	Interlace    Interlace   // The order of the rows in the file.
 	LittleEndian bool        // The first byte of a number in the file has the low bits.
+	File         *File       // The file that the image comes from, or nil. All images of a file have the same pointer.
+}
+
+// File describes a file with one or more images. It does not change after the program reads the file.
+type File struct {
+	Format string // The name of the format, such as "PNG".
 }
 
 // Clone returns a separate copy.
