@@ -87,13 +87,12 @@ var table string
 // named has the result of [All].
 var named = sync.OnceValue(func() []Named { return slices.Collect(All()) })
 
-// byName has the colors by the name in small letters.
-var byName = func() map[string]Named {
-	m := map[string]Named{}
+// byName has the colors by the name in small letters. A name can have different colors in different standards.
+var byName = func() map[string][]Named {
+	m := map[string][]Named{}
 	for n := range All() {
-		if key := strings.ToLower(n.Name); m[key].Name == "" {
-			m[key] = n
-		}
+		key := strings.ToLower(n.Name)
+		m[key] = append(m[key], n)
 	}
 	return m
 }()
@@ -125,7 +124,14 @@ func All() iter.Seq[Named] {
 // Parse reads a color, such as "red", "#FF0000", "rgb(255,0,0)" or "cmyk(0%,100%,100%,0%)". An empty text is white.
 //
 // If the text is not correct, the result is black.
-func Parse(text string) (Spec, error) {
+func Parse(text string) (Spec, error) { return ParseStandard(text, SVG|X11|XPM) }
+
+// ParseStandard reads a color in the same way as [Parse], but it knows only the names of some standards.
+//
+// Parameters:
+//   - text: the color.
+//   - allowed: the standards.
+func ParseStandard(text string, allowed Standard) (Spec, error) {
 	black := Spec{Color: raster.Color{Alpha: raster.Max}, Depth: 16}
 	text = strings.TrimLeft(text, " \t\n\v\f\r")
 	if text == "" {
@@ -138,16 +144,18 @@ func Parse(text string) (Spec, error) {
 		return black, fmt.Errorf("%q: %w", text, ErrUnknown)
 	}
 	if strings.Contains(text, "(") {
-		s, err := parseFunction(text)
+		s, err := parseFunction(text, allowed)
 		if err != nil {
 			return black, fmt.Errorf("%q: %w", text, err)
 		}
 		return s, nil
 	}
-	n, found := byName[strings.ToLower(strings.Join(strings.Fields(text), ""))]
-	if !found {
+	list := byName[strings.ToLower(strings.Join(strings.Fields(text), ""))]
+	i := slices.IndexFunc(list, func(n Named) bool { return n.Standards&allowed != 0 })
+	if i < 0 {
 		return black, fmt.Errorf("%q: %w", text, ErrUnknown)
 	}
+	n := list[i]
 	if prefix := strings.ToLower(text[:min(4, len(text))]); prefix == "gray" || prefix == "grey" {
 		n.Space = raster.GRAY
 	}
@@ -179,7 +187,11 @@ func parseHex(text string) (Spec, bool) {
 }
 
 // parseFunction reads a color with the name of a color space and its components.
-func parseFunction(text string) (Spec, error) {
+//
+// Parameters:
+//   - text: the color.
+//   - allowed: the standards for names in the parentheses.
+func parseFunction(text string, allowed Standard) (Spec, error) {
 	name, arguments, _ := strings.Cut(text, "(")
 	scale, icc := 257.0, false
 	if device, found := strings.CutPrefix(strings.ToLower(name), "device-"); found {
@@ -219,7 +231,7 @@ func parseFunction(text string) (Spec, error) {
 		if arguments == "" || strings.EqualFold(arguments, text) {
 			return s, ErrUnknown
 		}
-		named, err := Parse(arguments)
+		named, err := ParseStandard(arguments, allowed)
 		named.Space = s.Space
 		return named, err
 	}
@@ -344,16 +356,28 @@ func parseComponents(text string) components {
 // Parameters:
 //   - precision: the number of digits in a number.
 func (s Spec) Name(precision int) string {
-	if s.Space == raster.SRGB {
-		near := func(a, b float32) bool { return math.Abs(float64(a)-float64(b)) < epsilon }
-		for _, n := range named() {
-			if n.Standards&SVG != 0 && near(n.Red, s.Red) && near(n.Green, s.Green) && near(n.Blue, s.Blue) &&
-				(near(n.Alpha, s.Alpha) || !s.HasAlpha && n.Alpha == raster.Max) {
-				return n.Name
-			}
-		}
+	if name := s.StandardName(SVG); name != "" {
+		return name
 	}
 	return s.Function(precision)
+}
+
+// StandardName returns the first name of the color in some standards, or an empty string. Only SRGB colors have names.
+//
+// Parameters:
+//   - allowed: the standards.
+func (s Spec) StandardName(allowed Standard) string {
+	if s.Space != raster.SRGB {
+		return ""
+	}
+	near := func(a, b float32) bool { return math.Abs(float64(a)-float64(b)) < epsilon }
+	for _, n := range named() {
+		if n.Standards&allowed != 0 && near(n.Red, s.Red) && near(n.Green, s.Green) && near(n.Blue, s.Blue) &&
+			(near(n.Alpha, s.Alpha) || !s.HasAlpha && n.Alpha == raster.Max) {
+			return n.Name
+		}
+	}
+	return ""
 }
 
 // Function returns the color as a function, such as "srgb(255,0,0)". The components are percentages if they do not fit in 8 bits.

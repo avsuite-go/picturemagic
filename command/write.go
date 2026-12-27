@@ -228,7 +228,7 @@ func (s *Session) encode(w io.Writer, images []*Picture, f *format.Format) error
 	if f.Name == infoName {
 		return s.writeInfo(w, images)
 	}
-	options := &format.EncodeOptions{Defines: s.Settings.Properties.Clone()}
+	options := &format.EncodeOptions{Defines: s.Settings.Properties.Clone(), Path: images[0].File}
 	setName(&options.Compression, "compress", s.Settings.Text("compress"))
 	setName(&options.Interlace, "interlace", s.Settings.Text("interlace"))
 	options.Quality = max(int(s.Settings.Number("quality", 0)), 0)

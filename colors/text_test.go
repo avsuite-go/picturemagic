@@ -92,3 +92,16 @@ func BenchmarkParse(b *testing.B) {
 		}
 	}
 }
+
+// TestStandards makes sure that a name has the color of the permitted standards.
+func TestStandards(t *testing.T) {
+	if _, err := ParseStandard("RebeccaPurple", XPM); err == nil {
+		t.Error("a name of a different standard has a color")
+	}
+	for text, want := range map[string]string{"#ff0000": "red", "#010203": ""} {
+		s, err := ParseStandard(text, XPM)
+		if name := s.StandardName(XPM); err != nil || name != want {
+			t.Errorf("%s: the name %q and the error %v", text, name, err)
+		}
+	}
+}

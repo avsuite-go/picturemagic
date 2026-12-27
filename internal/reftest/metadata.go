@@ -74,7 +74,7 @@ func (p Program) SameMetadata(t testing.TB, got *raster.Image, file []byte, form
 		background += fmt.Sprintf("%04X", raster.To16(b.Alpha))
 	}
 	compare("background", background, want.BackgroundColor)
-	compare("interlace", got.Interlace.String(), want.Interlace)
+	compare("interlace", max(got.Interlace, raster.InterlaceNone).String(), want.Interlace)
 	compare("compression", got.Compression.String(), want.Compression)
 	compare("iterations", strconv.Itoa(got.Animation.Iterations), strconv.Itoa(want.Iterations))
 	p.sameProperties(t, got, want.Properties)

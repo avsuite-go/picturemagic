@@ -27,27 +27,6 @@ import "github.com/avsuite-go/picturemagic/raster"
 //   - bits: the number of bits of a pixel.
 func Stride(width, bits int) int { return (width*bits + 31) / 32 * 4 }
 
-// Unpack reads the color numbers of a row.
-//
-// Parameters:
-//   - dst: receives one number for each pixel.
-//   - src: the bytes of the row.
-//   - bits: the number of bits of a color number: 1, 4 or 8.
-func Unpack(dst, src []byte, bits int) {
-	switch bits {
-	case 1:
-		for x := range dst {
-			dst[x] = src[x/8] >> (7 - x%8) & 1
-		}
-	case 4:
-		for x := range dst {
-			dst[x] = src[x/2] >> (4 - x%2*4) & 15
-		}
-	default:
-		copy(dst, src)
-	}
-}
-
 // Pack writes the color numbers of a row.
 //
 // Parameters:

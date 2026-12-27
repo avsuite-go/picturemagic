@@ -19,6 +19,7 @@ import (
 	"bytes"
 	"encoding/binary"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"math"
 	"os"
@@ -41,6 +42,34 @@ const Version = "7.1.2-39"
 type Program struct {
 	path        string
 	environment []string
+	files       bool     // The program reads a file, and not the standard input.
+	records     *records // The results of earlier runs, or nil if the program always operates.
+}
+
+// WithFiles returns the program with a different way to give it the input: a file, and not the standard input. The program does not
+// know the size of the standard input, and thus some of its readers refuse each image that comes from there.
+func (p Program) WithFiles() Program {
+	p.files = true
+	return p
+}
+
+// store writes the input to a file and returns its name and the arguments with this name. The first argument that ends with ":-"
+// becomes the name of the file.
+//
+// Parameters:
+//   - input: the input.
+//   - args: the arguments. They do not change.
+func store(input []byte, args []string) (name string, changed []string, err error) {
+	file, err := os.CreateTemp("", "picturemagic-*")
+	if err != nil {
+		return "", nil, err
+	}
+	name, changed = file.Name(), slices.Clone(args)
+	if i := slices.IndexFunc(args, func(s string) bool { return strings.HasSuffix(s, ":-") }); i >= 0 {
+		changed[i] = strings.TrimSuffix(args[i], "-") + name
+	}
+	_, err = file.Write(input)
+	return name, changed, errors.Join(err, file.Close())
 }
 
 // With returns the program with more environment variables, such as "NAME=VALUE".
@@ -57,10 +86,16 @@ func Find(t testing.TB) Program {
 		t.Skip(Variable + " is not set")
 	}
 	p := Program{path: path}
-	if version := string(p.Run(t, nil, "-version")); !strings.Contains(version, "ImageMagick "+Version+" Q16-HDRI") {
-		t.Fatalf("%s is not ImageMagick %s Q16-HDRI: %s", path, Version, version)
-	}
+	p.requireVersion(t)
 	return p
+}
+
+// requireVersion stops the test if the program does not have the correct version and the correct type of samples.
+func (p Program) requireVersion(t testing.TB) {
+	t.Helper()
+	if version := string(p.Run(t, nil, "-version")); !strings.Contains(version, "ImageMagick "+Version+" Q16-HDRI") {
+		t.Fatalf("%s is not ImageMagick %s Q16-HDRI: %s", p.path, Version, version)
+	}
 }
 
 // Try runs the program and returns its output and its error.
@@ -69,6 +104,18 @@ func Find(t testing.TB) Program {
 //   - input: the standard input.
 //   - args: the arguments.
 func (p Program) Try(input []byte, args ...string) ([]byte, error) {
+	if r := p.records; r != nil {
+		p.records = nil
+		return r.try(input, args, func() ([]byte, error) { return p.Try(input, args...) })
+	}
+	if p.files && len(input) > 0 {
+		name, changed, err := store(input, args)
+		defer os.Remove(name)
+		if err != nil {
+			return nil, err
+		}
+		input, args = nil, changed
+	}
 	return p.command(input, args).Output()
 }
 
