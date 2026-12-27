@@ -41,7 +41,7 @@ func operations() []operation {
 	type image = raster.Image
 	const half = 0.5 * raster.Max
 	var all []operation
-	for o := OpAbs; int(o) < len(operators); o++ {
+	for o := OpAbs; o <= OpXor; o++ { // The operators for noise need a seed. Refer to TestSelected.
 		for _, value := range []float64{0, 0.4, 1, 2.2, 3, 900.7, -2, -500, 40000} {
 			all = append(all, operation{
 				[]string{"-evaluate", o.String(), strconv.FormatFloat(value, 'g', -1, 64)},

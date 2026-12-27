@@ -58,10 +58,11 @@ var timing = regexp.MustCompile(`[0-9.]+u [0-9]+:[0-9.]+|[0-9]{4}-[0-9]{2}-[0-9]
 
 // sources are the files for the tests.
 var sources = map[string]string{
-	"red.ppm":   "P3 4 3 255" + strings.Repeat(" 255 0 0", 12),
-	"gray.pgm":  "P2 3 2 255 0 50 100 150 200 255",
-	"noise.ppm": "P3 4 4 255 200 13 77 9 44 180 91 91 5 250 251 3 0 0 0 128 7 66 31 99 240 17 230 60 88 12 190 140 140 140 5 80 20 222 33 111 70 160 210 255 255 255 45 3 9 180 200 100",
-	"pair.pam":  "P7\nWIDTH 2\nHEIGHT 1\nDEPTH 4\nMAXVAL 255\nTUPLTYPE RGB_ALPHA\nENDHDR\nabcdefghP7\nWIDTH 1\nHEIGHT 1\nDEPTH 3\nMAXVAL 255\nTUPLTYPE RGB\nENDHDR\nxyz",
+	"correct.cdl": "<a><ColorCorrection><SOPNode><Slope>1.1 0.9</Slope><Offset>0 0.1 -0.1</Offset></SOPNode><SATNode><Saturation>0.7</Saturation></SATNode></ColorCorrection></a>",
+	"red.ppm":     "P3 4 3 255" + strings.Repeat(" 255 0 0", 12),
+	"gray.pgm":    "P2 3 2 255 0 50 100 150 200 255",
+	"noise.ppm":   "P3 4 4 255 200 13 77 9 44 180 91 91 5 250 251 3 0 0 0 128 7 66 31 99 240 17 230 60 88 12 190 140 140 140 5 80 20 222 33 111 70 160 210 255 255 255 45 3 9 180 200 100",
+	"pair.pam":    "P7\nWIDTH 2\nHEIGHT 1\nDEPTH 4\nMAXVAL 255\nTUPLTYPE RGB_ALPHA\nENDHDR\nabcdefghP7\nWIDTH 1\nHEIGHT 1\nDEPTH 3\nMAXVAL 255\nTUPLTYPE RGB\nENDHDR\nxyz",
 }
 
 // lines are the command lines for the comparison. The names of the files that they write start with "out".
@@ -114,6 +115,15 @@ var lines = [][]string{
 	{"gray.pgm", "noise.ppm", "-interpolate", "catrom", "-virtual-pixel", "tile", "-clut", "out.ppm"}, {"noise.ppm", "-hald-clut", "out.ppm"},
 	{"noise.ppm", "gray.pgm", "-channel", "G", "-interpolate", "integer", "-clut", "out.ppm"}, {"noise.ppm", "pair.pam", "-clut", "out%d.ppm"},
 	{"gray.pgm", "red.ppm", "noise.ppm", "-interpolate", "nearest", "-hald-clut", "out.pam"}, {"noise.ppm", "gray.pgm", "+clut", "out.ppm"},
+	// Noise, automatic limits, gray images and color corrections.
+	{"noise.ppm", "-seed", "5", "+noise", "uniform", "out.ppm"}, {"noise.ppm", "-seed", "-5", "-attenuate", "0.4", "+noise", "Gauss", "out.ppm"},
+	{"noise.ppm", "-seed", "4294967301", "+noise", "poisson", "+noise", "random", "out.ppm"}, {"noise.ppm", "+noise", "zz", "out.ppm"},
+	{"noise.ppm", "-seed", "1e3", "-channel", "R", "-evaluate", "LaplacianNoise", "3", "out.ppm"},
+	{"noise.ppm", "-auto-threshold", "otsu", "-format", "%[auto-threshold:threshold]", "-write", "info:", "out.ppm"}, {"noise.ppm", "-auto-threshold", "zz", "out.ppm"},
+	{"noise.ppm", "-define", "auto-threshold:verbose=true", "-auto-threshold", "triangle", "out.ppm"}, {"noise.ppm", "-auto-threshold", "kapur,otsu", "out.ppm"},
+	{"noise.ppm", "-grayscale", "rec601luminance", "out.ppm"}, {"noise.ppm", "+grayscale", "mean", "out.pgm"}, {"noise.ppm", "-grayscale", "zz", "out.pgm"},
+	{"noise.ppm", "-cdl", "correct.cdl", "out.ppm"}, {"noise.ppm", "-colors", "5", "-cdl", "correct.cdl", "out.ppm"}, {"gray.pgm", "-cdl", "correct.cdl", "out.pgm"},
+	{"noise.ppm", "-cdl", "no.cdl", "out.ppm"}, {"noise.ppm", "-cdl", "red.ppm", "out.ppm"},
 	// The operations for the values of the pixels.
 	{"noise.ppm", "-evaluate", "add", "10%", "out.ppm"},
 	{"noise.ppm", "-evaluate", "sin", "3", "out.ppm"},

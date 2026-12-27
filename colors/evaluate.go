@@ -57,12 +57,19 @@ const (
 	OpThresholdBlack
 	OpThresholdWhite
 	OpXor
+	OpGaussianNoise // This and the next operators add noise. The number is the strength.
+	OpImpulseNoise
+	OpLaplacianNoise
+	OpMultiplicativeNoise
+	OpPoissonNoise
+	OpUniformNoise
 )
 
 // radians is the angle of a full radians.
 var radians = 2 * math.Pi
 
-// operators has the name and the calculation of each operator. In the calculation, p is the sample and v is the number.
+// operators has the name and the calculation of each operator. In the calculation, p is the sample and v is the number. An
+// operator without a calculation is in the table noises.
 var operators = [...]struct {
 	names     string
 	calculate func(p, v float64) float64
@@ -144,6 +151,15 @@ var operators = [...]struct {
 		return p
 	}},
 	OpXor: {"Xor", integers(func(p, v int64) int64 { return p ^ v })},
+
+	OpGaussianNoise: {"GaussianNoise", nil}, OpImpulseNoise: {"ImpulseNoise", nil}, OpLaplacianNoise: {"LaplacianNoise", nil},
+	OpMultiplicativeNoise: {"MultiplicativeNoise", nil}, OpPoissonNoise: {"PoissonNoise", nil}, OpUniformNoise: {"UniformNoise", nil},
+}
+
+// noises has the type of noise for the operators without a calculation.
+var noises = map[Operator]Noise{
+	OpGaussianNoise: GaussianNoise, OpImpulseNoise: ImpulseNoise, OpLaplacianNoise: LaplacianNoise,
+	OpMultiplicativeNoise: MultiplicativeNoise, OpPoissonNoise: PoissonNoise, OpUniformNoise: UniformNoise,
 }
 
 // add returns the sum of a sample and a number.
@@ -188,7 +204,8 @@ func ParseOperator(text string) (Operator, bool) {
 // EvaluateOptions has the settings of [Evaluate].
 type EvaluateOptions struct {
 	Channels raster.Selection
-	Clamp    bool // Limit the results to the range from 0 to [raster.Max].
+	Clamp    bool    // Limit the results to the range from 0 to [raster.Max].
+	Seed     *uint64 // Refer to [NoiseOptions].
 }
 
 // Evaluate does a calculation with each sample.
@@ -199,6 +216,13 @@ type EvaluateOptions struct {
 //   - value: the number for the calculation. Most operators use the range of the samples.
 //   - o: the settings.
 func Evaluate(m *raster.Image, operator Operator, value float64, o EvaluateOptions) (*raster.Image, error) {
+	if noise, known := noises[operator]; known {
+		result, err := AddNoise(m, noise, value, NoiseOptions{Channels: o.Channels, Seed: o.Seed})
+		if err == nil && o.Clamp {
+			change(result, o.Channels, clamp)
+		}
+		return result, err
+	}
 	calculate := operators[operator].calculate
 	return direct(m, o.Channels, func(p float64) float64 {
 		if p = calculate(p, value); o.Clamp {
