@@ -83,7 +83,9 @@ func Coalesce(images []*raster.Image) ([]*raster.Image, error) {
 		if i > 0 && becomesTransparent(results[i-1], result, visible(canvas, images[i-1])) {
 			result.Animation.Dispose = raster.DisposeBackground
 		}
-		if i > 0 {
+		if i == 0 {
+			result.Background.Alpha = 0
+		} else {
 			results[i-1].Animation.Dispose = result.Animation.Dispose
 		}
 		results[i] = result
