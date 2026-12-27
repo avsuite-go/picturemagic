@@ -221,10 +221,5 @@ func find[T any](p *pass, f *feed[T], y int, c cell, n int) []T {
 	return f.at(y + c.y)[first : first+p.in.Width()*n]
 }
 
-// sample changes a number to a sample. A number without a value becomes 0.
-func sample(v float64) float32 {
-	if v != v {
-		return 0
-	}
-	return float32(v)
-}
+// sample is the same as [raster.Sample].
+func sample(v float64) float32 { return raster.Sample(v) }

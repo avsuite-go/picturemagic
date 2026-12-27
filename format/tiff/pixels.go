@@ -60,6 +60,9 @@ func newLoader(p *page, defines *raster.Properties) (*loader, error) {
 	case photoLab:
 		l.space = raster.Lab
 	case photoYCbCr:
+		if p.toRGB {
+			break
+		}
 		var err error
 		if l.video, err = newVideo(p); err != nil {
 			return nil, err

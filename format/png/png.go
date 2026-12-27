@@ -14,7 +14,7 @@
 // Changed: ported to Go from coders/png.c in ImageMagick 7.1.2-39.
 
 // Package png reads and writes the format PNG, its variants, and the animations of
-// APNG and MNG.
+// APNG and MNG, and the format JNG.
 //
 // A file has a signature and then chunks. Each chunk has a size, a name with four letters, the data and a checksum. The chunk IHDR
 // is first, the chunks IDAT have the compressed pixels, and the chunk IEND is last. The names of the variants select what the
@@ -26,7 +26,8 @@
 //	PNG24, PNG48   red, green and blue with 8 or 16 bits
 //	PNG32, PNG64   red, green, blue and alpha with 8 or 16 bits
 //	APNG           an animation in a PNG file. Other programs show its first image.
-//	MNG            an animation of PNG images
+//	MNG            an animation of PNG images or JNG images
+//	JNG            a JPEG image, possibly with an alpha channel, in chunks
 package png
 
 import (
@@ -40,6 +41,9 @@ const signature = "\x89PNG\r\n\x1a\n"
 
 // animationSignature is at the start of each MNG file.
 const animationSignature = "\x8aMNG\r\n\x1a\n"
+
+// jngSignature is at the start of each JNG file.
+const jngSignature = "\x8bJNG\r\n\x1a\n"
 
 // smallest is the size of the smallest file that ImageMagick accepts.
 const smallest = 61
@@ -106,6 +110,11 @@ func init() {
 	}
 	format.Register(&format.Format{
 		Name: "APNG", Module: "VIDEO", Description: "Animated Portable Network Graphics", MIME: "image/apng", Decode: decodeFrames, Encode: encodeFrames,
+	})
+	format.Register(&format.Format{
+		Name: "JNG", Module: "PNG", Description: "JPEG Network Graphics", MIME: "image/x-jng", Single: true,
+		Decode: decodeJNG, Encode: encodeJNG,
+		Detect: func(start []byte) bool { return bytes.HasPrefix(start, []byte(jngSignature)) },
 	})
 	format.Register(&format.Format{
 		Name: "MNG", Module: "PNG", Description: "Multiple-image Network Graphics", MIME: "video/x-mng",

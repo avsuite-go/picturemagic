@@ -68,6 +68,11 @@ func init() {
 		return colors.Negate(p.Image, c.Plus(), p.Selection), nil
 	})
 	register("alpha", alpha)
+	register("perceptible", func(c *command.Call, p *command.Picture) (*raster.Image, error) {
+		limit, _ := number.Parse(c.Arg())
+		return colors.Perceptible(p.Image, limit, p.Selection), nil
+	})
+	register("segment", segment)
 	register("white-balance", whiteBalance)
 	command.Register("channel", command.Handler{Image: channel})
 }
@@ -371,4 +376,20 @@ func whiteBalance(c *command.Call, p *command.Picture) (*raster.Image, error) {
 	text, _ := c.Setting(p, "white-balance:vibrance")
 	v, flags := geometry.Parse(text)
 	return colors.WhiteBalance(p.Image, v.Rho*percent(flags, raster.Max))
+}
+
+// segment finds groups of similar colors. The argument is "SMALLESTxSMOOTH". With "-verbose", it also prints a list of the groups.
+func segment(c *command.Call, p *command.Picture) (*raster.Image, error) {
+	v, flags := geometry.Parse(c.Arg())
+	if !flags.Has(geometry.HasWidth) && !flags.Has(geometry.HasHeight) {
+		return nil, c.Invalid(c.Arg())
+	}
+	if !flags.Has(geometry.HasHeight) {
+		v.Sigma = 1
+	}
+	o := colors.SegmentOptions{Smallest: v.Rho, Smooth: v.Sigma}
+	if _, found := c.Setting(p, "verbose"); found {
+		o.Report = c.Stdout
+	}
+	return colors.Segment(p.Image, o)
 }
