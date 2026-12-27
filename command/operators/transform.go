@@ -108,20 +108,9 @@ func sized(change func(c *command.Call, p *command.Picture, width, height int) (
 	}
 }
 
-// named returns the constant for a setting. The value is 0 if the setting is not there or if its name is not known.
-//
-// Parameters:
-//   - p: the image that can have its own setting.
-//   - setting: the name of the setting, such as "filter:window".
-//   - list: the name of the list for [command.MatchName].
-//   - parse: the function that finds the constant for a name.
+// named returns the constant for a setting. For the parameters, refer to [command.Named].
 func named[T ~uint8](c *command.Call, p *command.Picture, setting, list string, parse func(string) (T, bool)) T {
-	text, _ := c.Setting(p, setting)
-	name, _ := command.MatchName(list, text)
-	if v, known := parse(name); known {
-		return v
-	}
-	return 0
+	return command.Named(c.Session, p, setting, list, parse)
 }
 
 // numeric returns a setting as a number, or nil if the setting is not there.
@@ -381,6 +370,12 @@ func roll(c *command.Call, p *command.Picture) (*raster.Image, error) {
 	return transform.Roll(p.Image, r.X, r.Y)
 }
 
+// fuzz returns the permitted distance between two colors from the option -fuzz.
+func fuzz(c *command.Call, p *command.Picture) float64 {
+	text, _ := c.Setting(p, "fuzz")
+	return command.ParseFuzz(text)
+}
+
 // trimEdges has the names of the sides for the setting "trim:edges".
 var trimEdges = map[string]transform.Edges{
 	"north": transform.North, "east": transform.East, "south": transform.South, "west": transform.West,
@@ -388,8 +383,7 @@ var trimEdges = map[string]transform.Edges{
 
 // trim removes the edges with the color of the corners.
 func trim(c *command.Call, p *command.Picture) (*raster.Image, error) {
-	fuzz, _ := c.Setting(p, "fuzz")
-	o := transform.TrimOptions{Fuzz: command.ParseFuzz(fuzz), Gravity: gravity(c, p)}
+	o := transform.TrimOptions{Fuzz: fuzz(c, p), Gravity: gravity(c, p)}
 	if text, found := c.Setting(p, "trim:minSize"); found {
 		var r geometry.Rect
 		geometry.Absolute(text, &r)

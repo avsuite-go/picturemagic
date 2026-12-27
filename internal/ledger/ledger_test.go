@@ -13,9 +13,12 @@ package ledger_test
 
 import (
 	"bytes"
+	"fmt"
 	"os"
+	"slices"
 	"strings"
 	"testing"
+	"testing/fstest"
 
 	_ "github.com/avsuite-go/picturemagic/command" // The format INFO.
 	"github.com/avsuite-go/picturemagic/format"
@@ -36,22 +39,44 @@ func TestFile(t *testing.T) {
 		} else {
 			seen[k] = true
 		}
-		switch e.State {
-		case ledger.Todo, ledger.Done:
-		case ledger.Partial, ledger.Excluded:
-			if e.Note == "" {
-				t.Errorf("%s %s: the state %q needs a note", e.Kind, e.Name, e.State)
-			}
-		default:
-			t.Errorf("%s %s: the state %q is not known", e.Kind, e.Name, e.State)
+		if (e.State == ledger.Partial || e.State == ledger.Excluded) && e.Note == "" {
+			t.Errorf("%s %s: the state %q needs a note", e.Kind, e.Name, e.State)
 		}
 	}
-	file, err := os.ReadFile("ledger.csv")
+	file, err := os.ReadFile("parts.csv")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !bytes.Equal(file, ledger.Write(entries)) {
-		t.Error("the order of the lines is not correct; run: go run ./internal/tools/ledger sort")
+		t.Error("the order of the lines in parts.csv is not correct")
+	}
+}
+
+// TestStates reads files with the same part in two files, and files with errors.
+func TestStates(t *testing.T) {
+	const columns = "kind,name,state,tolerance,note\n"
+	files := func(states ...string) fstest.MapFS {
+		result := fstest.MapFS{"parts.csv": {Data: []byte("kind,name,modes\nformat,A,rw\nformat,B,r\n")}}
+		for i, text := range states {
+			result[fmt.Sprintf("states/%d.csv", i)] = &fstest.MapFile{Data: []byte(columns + text)}
+		}
+		return result
+	}
+	entries, err := ledger.ReadFrom(files("format,A,done,,x\n", "format,A,partial,,y\n"))
+	want := []ledger.Entry{{Kind: "format", Name: "A", Modes: "rw", State: ledger.Done, Note: "x"}, {Kind: "format", Name: "B", Modes: "r", State: ledger.Todo}}
+	if err != nil || !slices.Equal(entries, want) {
+		t.Errorf("%v, %v", entries, err)
+	}
+	for _, text := range []string{"format,C,done,,\n", "format,A,zz,,\n", "format,A\n"} {
+		if _, err := ledger.ReadFrom(files(text)); err == nil {
+			t.Errorf("%q gives no error", text)
+		}
+	}
+	if _, err := ledger.ReadFrom(fstest.MapFS{"parts.csv": {Data: []byte("kind\n")}}); err == nil {
+		t.Error("an incorrect first line gives no error")
+	}
+	if got := ledger.Merge(want, nil); len(got) != 1 || got[0].Name != "A" {
+		t.Errorf("Merge gives %v", got)
 	}
 }
 

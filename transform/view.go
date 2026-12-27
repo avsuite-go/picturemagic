@@ -37,6 +37,12 @@ func NewView(m *raster.Image, virtual VirtualPixel) (*View, error) {
 // the color outside needs them.
 func (v *View) Image() *raster.Image { return v.s.m }
 
+// At returns the samples of a pixel. Do not change them.
+//
+// Parameters:
+//   - x, y: the position. It can be outside of the image.
+func (v *View) At(x, y int) []float32 { return v.s.at(x, y) }
+
 // Read copies a part of a row.
 //
 // Parameters:
