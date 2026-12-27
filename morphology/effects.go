@@ -126,7 +126,7 @@ func Unsharp(m *raster.Image, radius, sigma, gain, threshold float64, o Options)
 	type pair struct{ from, to int }
 	var pairs []pair
 	for to, channel := range result.Channels() {
-		if from := m.Offset(channel); from >= 0 && o.Channels.Has(channel) {
+		if from := m.Offset(channel); from >= 0 && m.Changes(o.Channels, channel) {
 			pairs = append(pairs, pair{from, to})
 		}
 	}
