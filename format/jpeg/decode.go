@@ -106,6 +106,14 @@ func decodeOne(data []byte, o *format.DecodeOptions) (*raster.Image, int, error)
 	if err != nil {
 		return nil, 0, corrupt(err)
 	}
+	if out.Components == 1 && out.Palette == nil { // ImageMagick uses a palette with all shades of gray.
+		palette := make([]uint16, raster.DepthMax(out.Precision)+1)
+		for i := range palette {
+			palette[i] = uint16(i)
+		}
+		gray := *out
+		out, gray.Palette = &gray, [][]uint16{palette}
+	}
 	m, err := newImage(out, o)
 	if err != nil {
 		return nil, 0, err

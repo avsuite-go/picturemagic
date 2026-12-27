@@ -14,6 +14,10 @@ package reftest
 import (
 	"bytes"
 	"cmp"
+	"errors"
+	"os"
+	"os/exec"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
@@ -81,4 +85,63 @@ func (p Program) SameWriter(t testing.TB, file []byte, from, to string, o format
 	}
 	t.Errorf("%s with %q: byte %d is different (%d bytes, the C program has %d)\n%.64x\nthe C program has\n%.64x",
 		to, args, at, got.Len(), len(want), got.Bytes()[at:], want[at:])
+}
+
+// SameReader compares the images, and the special properties of the format, with the C program. If the file has an error, both programs
+// must find it. The result is the images, or nil if there is an error.
+//
+// Parameters:
+//   - file: the file.
+//   - name: the name of the format.
+//   - settings: pairs of a setting and its value, for -define.
+func (p Program) SameReader(t testing.TB, file []byte, name string, settings ...string) []*raster.Image {
+	t.Helper()
+	o := &format.DecodeOptions{}
+	var args []string
+	for i := 0; i < len(settings); i += 2 {
+		o.Defines.Set(settings[i], settings[i+1])
+		args = append(args, "-define", settings[i]+"="+settings[i+1])
+	}
+	images, err := format.Find(name).Read(file, o)
+	prefix := strings.ToLower(name) + ":"
+	path := filepath.Join(t.TempDir(), "image") // Some readers do not get the size of the standard input.
+	if err := os.WriteFile(path, file, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	path = name + ":" + path
+	text, failure := p.Try(nil, append(args, path, "-format", "%C %["+prefix+"*]|", "info:")...)
+	if err != nil {
+		if failure == nil && len(text) > 0 {
+			t.Errorf("the error is %v, but the C program has no error", err)
+		}
+		return nil
+	}
+	if failure != nil {
+		var exit *exec.ExitError
+		// The port uses the first color for an incorrect color number, as the C program does, but it gives no message.
+		if !errors.As(failure, &exit) || !strings.Contains(string(exit.Stderr), "invalid colormap index") {
+			t.Errorf("the port has no error, but the C program has %v: %s", failure, exit.Stderr)
+		}
+		return nil
+	}
+	Same(t, images, p.ReadFile(t, path, args...), 0)
+	for i, want := range strings.Split(strings.TrimSuffix(string(text), "|"), "|") {
+		m := images[i]
+		if got := m.Compression.String() + " "; !strings.HasPrefix(want, got) {
+			t.Errorf("the image %d has the compression %q, but the C program has %q", i, got, want)
+		}
+		count := strings.Count(want, prefix)
+		for property, value := range m.Properties.All {
+			if !strings.HasPrefix(property, prefix) {
+				continue
+			}
+			if count--; !strings.Contains(want, property+"="+value+"\n") {
+				t.Errorf("the image %d has the property %q=%q, but the C program has %q", i, property, value, want)
+			}
+		}
+		if count != 0 {
+			t.Errorf("the image %d has %d properties less than the C program: %q", i, count, want)
+		}
+	}
+	return images
 }
