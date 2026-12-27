@@ -16,6 +16,7 @@ package rows
 import (
 	_ "simd/archsimd" // The compiler inlines the methods of the vectors only with this import.
 
+	"github.com/avsuite-go/picturemagic/internal/kernel"
 	"github.com/avsuite-go/picturemagic/internal/vec"
 )
 
@@ -30,8 +31,8 @@ type block = *[step]float64
 
 // init adds the versions with vectors.
 func init() {
-	Mix.Add("vector", mixVector, vec.Supported())
-	MixShares.Add("vector", mixSharesVector, vec.Supported())
+	Mix.Add(kernel.Vector, mixVector, vec.Supported())
+	MixShares.Add(kernel.Vector, mixSharesVector, vec.Supported())
 }
 
 // load reads a vector of a block.

@@ -83,9 +83,9 @@ Changes of size, for an image without alpha unless the table shows it:
 
 | Operation | Time |
 |---|---|
-| Resize to 800×450 | 7.4 ms |
-| Resize to 800×450, with an alpha channel | 13 ms |
-| Resize to 3840×2160 | 36 ms |
+| Resize to 800×450 | 4.3 ms |
+| Resize to 800×450, with an alpha channel | 8.2 ms |
+| Resize to 3840×2160 | 32 ms |
 | Scale to 800×450 | 3.1 ms |
 | Sample to 800×450 | 0.6 ms |
 | Thumbnail of 160×90 | 1.4 ms |

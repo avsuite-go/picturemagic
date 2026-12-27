@@ -65,6 +65,23 @@ var timing = regexp.MustCompile(`[0-9.]+u [0-9]+:[0-9.]+|[0-9]{4}-[0-9]{2}-[0-9]
 	`(Pixels per second|User time|Elapsed time|Version|pixelsPerSecond"?|userTime"?|elapsedTime"?): .*|` +
 	`version"?: "?(Image|Picture)Magic.*|skewness"?: (0|-?[0-9.]+e-[12][0-9]),?\n`)
 
+// hidden has the results of [hideTimes]. The tests are not parallel, thus no lock is necessary.
+var hidden = map[string]string{}
+
+// hideTimes replaces the parts of a text that agree with [timing]. The search is slow, and most files are the same for each command
+// line. Thus the function keeps its results.
+//
+// Parameters:
+//   - text: the output of a program or the contents of a file.
+func hideTimes(text string) string {
+	result, found := hidden[text]
+	if !found {
+		result = timing.ReplaceAllString(text, "TIME")
+		hidden[text] = result
+	}
+	return result
+}
+
 // sources are the files for the tests.
 var sources = map[string]string{
 	"correct.cdl": "<a><ColorCorrection><SOPNode><Slope>1.1 0.9</Slope><Offset>0 0.1 -0.1</Offset></SOPNode><SATNode><Saturation>0.7</Saturation></SATNode></ColorCorrection></a>",
@@ -324,11 +341,11 @@ func TestReference(t *testing.T) {
 		} else if err != nil {
 			t.Fatal(err)
 		}
-		want.Output, want.Files = timing.ReplaceAllString(string(output), "TIME"), files(t)
+		want.Output, want.Files = hideTimes(string(output)), files(t)
 
 		var stdout, stderr bytes.Buffer
 		got.Code = run(args, strings.NewReader(""), &stdout, &stderr)
-		got.Output, got.Files = timing.ReplaceAllString(stdout.String(), "TIME"), files(t)
+		got.Output, got.Files = hideTimes(stdout.String()), files(t)
 		if got.Code != want.Code || got.Output != want.Output {
 			t.Errorf("%q:\nthe result is %d, %q\nand not       %d, %q\nmessages: %s", args, got.Code, got.Output, want.Code, want.Output, &stderr)
 		}
@@ -336,7 +353,7 @@ func TestReference(t *testing.T) {
 			t.Errorf("%q: the number of files is %d, not %d", args, len(got.Files), len(want.Files))
 		}
 		for name, data := range want.Files {
-			if timing.ReplaceAllString(got.Files[name], "TIME") != timing.ReplaceAllString(data, "TIME") {
+			if hideTimes(got.Files[name]) != hideTimes(data) {
 				t.Errorf("%q: the file %s is %.200q\nand not %.200q", args, name, got.Files[name], data)
 			}
 		}
@@ -374,7 +391,7 @@ func inDirectory(t *testing.T, program func() (string, int)) result {
 	}
 	r := result{Files: map[string]string{}}
 	r.Output, r.Code = program()
-	r.Output = timing.ReplaceAllString(r.Output, "TIME")
+	r.Output = hideTimes(r.Output)
 	err := filepath.WalkDir(".", func(path string, e fs.DirEntry, err error) error {
 		if err != nil || !e.Type().IsRegular() {
 			return err
@@ -384,7 +401,7 @@ func inDirectory(t *testing.T, program func() (string, int)) result {
 			return err
 		}
 		data, err := os.ReadFile(path)
-		r.Files[path] = info.Mode().String() + timing.ReplaceAllString(string(data), "TIME")
+		r.Files[path] = info.Mode().String() + hideTimes(string(data))
 		return err
 	})
 	if err != nil {

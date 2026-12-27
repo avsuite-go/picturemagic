@@ -181,7 +181,7 @@ command,-gravity,partial,,Not all operations that use it are there
 command,-grayscale,done,,
 command,-green-primary,done,,
 command,-hald-clut,done,,
-command,-identify,partial,,Without clipping paths
+command,-identify,done,,
 command,-illuminant,done,,
 command,-insert,done,,
 command,-intensity,done,,
