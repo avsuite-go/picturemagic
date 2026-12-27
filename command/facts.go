@@ -25,6 +25,7 @@ import (
 	"github.com/avsuite-go/picturemagic/compare"
 	"github.com/avsuite-go/picturemagic/geometry"
 	"github.com/avsuite-go/picturemagic/internal/number"
+	"github.com/avsuite-go/picturemagic/metadata"
 	"github.com/avsuite-go/picturemagic/raster"
 	"github.com/avsuite-go/picturemagic/statistics"
 	"github.com/avsuite-go/picturemagic/transform"
@@ -114,6 +115,14 @@ func (f *facts) properties() raster.Properties {
 	p.Set("signature", statistics.Signature(f.Image, f.Selection))
 	return p
 }
+
+// clippingPath returns the first path of Photoshop as an SVG image. The second result is false if there is none.
+func (f *facts) clippingPath() (string, bool) {
+	return metadata.Property(f.Image, metadata.ClippingPath+firstPath)
+}
+
+// firstPath selects the first path of Photoshop.
+const firstPath = "#1"
 
 // namedColor is a color with its function in the image.
 type namedColor struct {

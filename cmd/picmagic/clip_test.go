@@ -16,16 +16,14 @@ package main
 import (
 	"encoding/binary"
 	"fmt"
-	"os"
 	"slices"
 	"strings"
-	"testing"
 
 	"github.com/avsuite-go/picturemagic/internal/reftest"
 )
 
 // clippedOperations are the operations that change the area of an image. The character ; is between two operations.
-const clippedOperations = `+repage;-extent 30x25-5-3;-gravity center -extent 9x12;-compose copy -extent 30x25-5-3;-trim;-trim +repage;-crop 9x9+3+3;-crop 9x9+3+3 +repage;
+const clippedOperations = `+repage;-extent 30x25-5-3;-extent 9x12+5+2;-compose copy -extent 30x25-5-3;-trim;-trim +repage;-crop 9x9+3+3;-crop 9x9+3+3 +repage;
 -resize 50%;-flip`
 
 // init adds the command lines for the paths of Photoshop to the comparison with the C program.
@@ -37,7 +35,7 @@ func init() {
 		if x, y := i%width, i/width; x < edge || y < edge || x >= width-edge || y >= height-2*edge {
 			pixels.WriteString("\xff\xff\xff")
 		} else {
-			fmt.Fprintf(&pixels, "%c%c%c", x*6, y*7, 40)
+			fmt.Fprintf(&pixels, "%c%c%c", x*6, y*y, 40+x)
 		}
 	}
 	sources["paths.miff"] = fmt.Sprintf("id=ImageMagick version=1.0\nclass=DirectClass colors=0\ncolumns=%d rows=%d depth=8\ncolorspace=sRGB\n"+
@@ -46,49 +44,18 @@ func init() {
 	for _, name := range names {
 		lines = append(lines, []string{"paths.miff", "-format", "%[8BIM:1999,2998:" + name + "]", "info:"})
 	}
-	for _, key := range []string{"1999,2998", "2001,2001", "1005,1005", "2999,2999", "2999,2999:#1", "3000,3001", "1999", "x,y"} {
+	for _, key := range []string{"1999,2998", "2001,2001", "1036,1036", "2999,2999", "2999,2999:#1", "3000,3001", "1999", "x,y"} {
 		lines = append(lines, []string{"paths.miff", "-format", "%[8bim:" + key + "]", "info:"})
 	}
 	for operation := range strings.SplitSeq(clippedOperations, ";") {
 		lines = append(lines, slices.Concat([]string{"paths.miff"}, strings.Fields(operation),
 			[]string{"-format", "%[8BIM:1999,2998:#1]%[8BIM:1999,2998:#2]", "info:"}))
-	}
-	lines = append(lines, []string{"paths.miff", "-clip-path", "#3", "out.pam"}, []string{"paths.miff", "+clip-path", "none", "out.pam"})
-}
-
-// TestClip compares the options -clip and -clip-path with a mask from the C program. The C program for the tests cannot read SVG
-// images. Thus the test gives it the path as a command of the option -draw.
-func TestClip(t *testing.T) {
-	program := reftest.Find(t)
-	t.Chdir(t.TempDir())
-	if err := os.WriteFile("paths.miff", []byte(sources["paths.miff"]), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	for _, operation := range strings.Split(clippedOperations, ";") {
-		area := append([]string{"paths.miff"}, append(strings.Fields(operation), "+repage")...)
 		for _, clip := range [][]string{{"-clip"}, {"-clip-path", "#2"}, {"-clip-path", "ärger"}, {"+clip-path", "#2"}} {
-			name := "#1"
-			if len(clip) > 1 {
-				name = clip[1]
-			}
-			svg := string(program.Run(t, nil, append(slices.Clone(area), "-format", "%[8BIM:1999,2998:"+name+"]", "info:")...))
-			_, path, _ := strings.Cut(svg, ` d="`)
-			path, _, _ = strings.Cut(path, `"`)
-			mask := slices.Concat(area, strings.Fields("+profile * -alpha off -fill white -colorize 100 -fill black -stroke black -strokewidth 0 -draw"),
-				[]string{"stroke-antialias 0 fill-rule evenodd path '" + path + "'"})
-			if clip[0] != "+clip-path" {
-				mask = append(mask, "-negate")
-			}
-			program.Run(t, nil, append(mask, "mask.miff")...)
-			program.Run(t, nil, slices.Concat(area, strings.Fields("-write-mask mask.miff -negate want.ppm"))...)
-			var stderr strings.Builder
-			if code := run(slices.Concat(area, clip, []string{"-negate", "got.ppm"}), strings.NewReader(""), &strings.Builder{}, &stderr); code != 0 {
-				t.Fatalf("%s %s: %s", operation, clip, &stderr)
-			}
-			got, _ := os.ReadFile("got.ppm")
-			if want, err := os.ReadFile("want.ppm"); err != nil || string(got) != string(want) {
-				t.Errorf("%s %s: the result is different from the mask of the C program", operation, clip)
-			}
+			lines = append(lines, slices.Concat([]string{"paths.miff"}, strings.Fields(operation), clip, []string{"-negate", "out.miff"}))
 		}
 	}
+	for _, output := range []string{"-verbose info:", "json:", "yaml:", "-trim +repage json:", "-set comment a -verbose info:"} {
+		lines = append(lines, append([]string{"paths.miff"}, strings.Fields(output)...))
+	}
+	lines = append(lines, []string{"paths.miff", "-clip-path", "#3", "out.pam"}, []string{"paths.miff", "+clip-path", "none", "out.pam"})
 }

@@ -58,7 +58,7 @@ func Paths() []byte {
 	curve := []Knot{{.5, -.1, .6, .1, .9, .1}, {1.1, .4, .9, .6, .9, .6}, {.5, .9, .3, .85, .2, .6}, {.1, .5, .1, .5, .3, .4}}
 	hole := []Knot{corner(.4, .3), corner(.7, .3), corner(.6, .6)}
 	var b []byte
-	for _, part := range [][]byte{Resource(1005, "", make([]byte, 16)), Resource(2000, "First path", Path(square)),
+	for _, part := range [][]byte{Resource(1036, "", []byte("small image\x00s")), Resource(2000, "First path", Path(square)),
 		Resource(2001, "\x8arger", Path(curve, hole)), Resource(2999, "", []byte("\x0aFirst path"))} {
 		b = append(b, part...)
 	}
