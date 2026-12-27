@@ -29,6 +29,7 @@ import (
 	_ "github.com/avsuite-go/picturemagic/format/jp2"
 	_ "github.com/avsuite-go/picturemagic/format/pnm"
 	"github.com/avsuite-go/picturemagic/internal/reftest"
+	"github.com/avsuite-go/picturemagic/internal/reftest/filetest"
 	"github.com/avsuite-go/picturemagic/raster"
 )
 
@@ -292,10 +293,10 @@ func TestEncodeReference(t *testing.T) {
 		t.Run(f.name, func(t *testing.T) {
 			t.Parallel()
 			for name, o := range options {
-				t.Run(name, func(t *testing.T) { magick.SameWriter(t, f.data, "PNM", "JP2", o) })
+				t.Run(name, func(t *testing.T) { filetest.SameWriter(t, magick, f.data, "PNM", "JP2", o) })
 			}
 			for _, to := range []string{"J2K", "J2C", "JPC", "JPM"} {
-				t.Run(to, func(t *testing.T) { magick.SameWriter(t, f.data, "PNM", to, format.EncodeOptions{}) })
+				t.Run(to, func(t *testing.T) { filetest.SameWriter(t, magick, f.data, "PNM", to, format.EncodeOptions{}) })
 			}
 		})
 	}
@@ -318,7 +319,7 @@ func TestCinemaReference(t *testing.T) {
 		} {
 			t.Run(fmt.Sprint(size, name), func(t *testing.T) {
 				t.Parallel()
-				magick.SameWriter(t, data, "PNM", "JP2", o)
+				filetest.SameWriter(t, magick, data, "PNM", "JP2", o)
 			})
 		}
 	}

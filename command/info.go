@@ -51,7 +51,7 @@ func init() {
 // lists has the lists that have more than names.
 var lists = map[string]func(*Session){
 	"format": output(listFormats), "color": output(listColors), "pagesize": output(listPapers), "command": output(listOptions),
-	"policy": listPolicy, "resource": listResources, "threshold": output(listPatterns),
+	"font": output(listFonts), "policy": listPolicy, "resource": listResources, "threshold": output(listPatterns),
 }
 
 // output changes a function that writes a list to a function for a session.

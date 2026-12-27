@@ -3,6 +3,7 @@ module github.com/avsuite-go/picturemagic
 go 1.27.5
 
 require (
+	github.com/avsuite-go/imagelibs/freetype v0.0.0-20261227041633-cf1242ef5de3
 	github.com/avsuite-go/imagelibs/jpeg v0.0.0-20261227013509-ff66ff82aa75
 	github.com/avsuite-go/imagelibs/jxl v0.0.0-20261227015956-f0540d853787
 	github.com/avsuite-go/imagelibs/lcms v0.0.0-20261227023414-9fe93026fb6d

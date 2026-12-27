@@ -25,6 +25,7 @@ import (
 	_ "github.com/avsuite-go/picturemagic/format/png"
 	_ "github.com/avsuite-go/picturemagic/format/pnm"
 	"github.com/avsuite-go/picturemagic/internal/reftest"
+	"github.com/avsuite-go/picturemagic/internal/reftest/filetest"
 	"github.com/avsuite-go/picturemagic/raster"
 )
 
@@ -198,10 +199,10 @@ func TestEncodeReference(t *testing.T) {
 			// The compression prevents PNG images.
 			for _, to := range []string{"ICO", "CUR", "ICON", "ICN"} {
 				if f.name != "three images" || to == "ICO" {
-					magick.SameWriter(t, f.data, from, to, settings(raster.CompressionNone))
+					filetest.SameWriter(t, magick, f.data, from, to, settings(raster.CompressionNone))
 				}
 			}
-			magick.SameWriter(t, f.data, from, "ICO", settings(raster.CompressionNone, "icon:auto-resize", "48, 16"))
+			filetest.SameWriter(t, magick, f.data, from, "ICO", settings(raster.CompressionNone, "icon:auto-resize", "48, 16"))
 		})
 	}
 }

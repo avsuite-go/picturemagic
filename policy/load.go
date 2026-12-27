@@ -43,16 +43,18 @@ const maxDepth = 100
 // $HOME/.config. The files of the user can only make the rules stricter.
 //
 // An error in a file is an error of the function, because the file can have rules that deny an operation.
-func Load() (*Policy, error) {
-	system := filepath.SplitList(os.Getenv("MAGICK_CONFIGURE_PATH"))
+func Load() (*Policy, error) { return LoadFrom(Directories()) }
+
+// Directories returns the directories for the configuration of the computer and of the user. Refer to [Load].
+func Directories() (system, user []string) {
+	system = filepath.SplitList(os.Getenv("MAGICK_CONFIGURE_PATH"))
 	system = append(system, "/etc/ImageMagick-7", "/usr/local/etc/ImageMagick-7")
-	var user []string
 	for _, place := range []string{os.Getenv("XDG_CONFIG_HOME"), join(os.Getenv("HOME"), ".config")} {
 		if place != "" {
 			user = append(user, filepath.Join(place, "ImageMagick"))
 		}
 	}
-	return LoadFrom(system, user)
+	return system, user
 }
 
 // join adds a name to a directory. An empty directory stays empty.

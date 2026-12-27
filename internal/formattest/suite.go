@@ -24,6 +24,7 @@ import (
 
 	"github.com/avsuite-go/picturemagic/format"
 	"github.com/avsuite-go/picturemagic/internal/reftest"
+	"github.com/avsuite-go/picturemagic/internal/reftest/filetest"
 	"github.com/avsuite-go/picturemagic/raster"
 )
 
@@ -109,7 +110,7 @@ func (s *Suite) Encode(t *testing.T) {
 					continue // The command line writes such images to different files.
 				}
 				for _, o := range s.options() {
-					magick.SameWriter(t, f.Data, f.Format, to, o)
+					filetest.SameWriter(t, magick, f.Data, f.Format, to, o)
 				}
 			}
 		})

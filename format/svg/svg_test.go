@@ -21,10 +21,12 @@ import (
 	"testing"
 
 	"github.com/avsuite-go/picturemagic/draw"
+	"github.com/avsuite-go/picturemagic/fonts"
 	"github.com/avsuite-go/picturemagic/format"
 	"github.com/avsuite-go/picturemagic/format/mvg"
 	_ "github.com/avsuite-go/picturemagic/format/png"
 	"github.com/avsuite-go/picturemagic/internal/reftest"
+	"github.com/avsuite-go/picturemagic/internal/testfonts"
 	"github.com/avsuite-go/picturemagic/raster"
 )
 
@@ -86,21 +88,22 @@ func TestConvert(t *testing.T) {
 
 // TestPixels compares the images with the C program, which reads the drawings.
 func TestPixels(t *testing.T) {
-	magick := reftest.Find(t)
+	directory, catalog := testfonts.Directory(t), &fonts.Catalog{}
+	if err := catalog.LoadFile(filepath.Join(directory, fonts.File)); err != nil {
+		t.Fatal(err)
+	}
+	magick := reftest.Find(t).With("MAGICK_CONFIGURE_PATH=" + directory)
 	for name, data := range samples(t) {
 		drawing, err := os.ReadFile(name + ".mvg")
 		if err != nil {
 			t.Fatal(err)
 		}
-		if bytes.Contains(drawing, []byte("\ntext ")) { // The package draw has no fonts.
-			continue
-		}
 		t.Run(name, func(t *testing.T) {
-			m, err := read(string(data), "SVG")
+			images, err := format.Find("SVG").Read(data, &format.DecodeOptions{Typesetter: &fonts.Typesetter{Catalog: catalog}})
 			if err != nil {
 				t.Fatal(err)
 			}
-			reftest.Same(t, []*raster.Image{m}, magick.Read(t, drawing, "MVG"), 1e-6)
+			reftest.Same(t, images, magick.Read(t, drawing, "MVG"), 1e-6)
 		})
 	}
 }

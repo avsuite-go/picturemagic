@@ -268,20 +268,3 @@ func (a Affine) columns(y, left, right, width, height float64) (from, to float64
 	}
 	return from, to
 }
-
-// drawText puts a text on the canvas.
-//
-// Parameters:
-//   - at: the position.
-//   - text: the text.
-//   - g: the settings.
-func (c *canvas) drawText(at Point, text string, g *state) error {
-	if g.Typesetter == nil {
-		return ErrText
-	}
-	m, err := g.Typesetter.Draw(c.Image, text, at, g.settings())
-	if err == nil {
-		c.set(m)
-	}
-	return err
-}

@@ -16,13 +16,14 @@ PictureMagic reads, changes and writes pictures. It is a port of [ImageMagick](h
 - **Convert** pictures between common formats, such as JPEG, PNG, GIF, TIFF and BMP.
 - **Change** the size and the shape, and correct the colors.
 - **Improve** pictures: blur, sharpen, and combine several pictures.
+- **Draw** shapes and write text on pictures.
 - **Examine** pictures, and show their properties.
 
 The command line follows the rules of the `magick` command.
 
 ## Status
 
-You can use the project now, but it is not complete. Some formats are not ready, and it cannot draw shapes or text yet. The command `picmagic -list format` shows the formats that you can use.
+You can use the project now, but it is not complete. Some formats and operations are not ready. The command `picmagic -list format` shows the formats that you can use.
 
 The tests compare the results with those of ImageMagick 7.1.2-39.
 
@@ -36,11 +37,12 @@ GOEXPERIMENT=simd go install github.com/avsuite-go/picturemagic/cmd/picmagic@lat
 
 The setting `GOEXPERIMENT=simd` makes the program faster. In PowerShell, use `$env:GOEXPERIMENT = "simd"` before `go install`.
 
-Make a picture smaller, turn it, and show information about it:
+Make a picture smaller, turn it, write a text on it, and show information about a picture:
 
 ```
 picmagic photo.png -resize 50% small.jpg
 picmagic photo.png -rotate 90 turned.png
+picmagic photo.png -gravity south -pointsize 40 -annotate 0 "Summer" named.png
 picmagic identify small.jpg
 ```
 

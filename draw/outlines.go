@@ -224,20 +224,5 @@ func text(i *interpreter) error {
 	if i.Typesetter == nil {
 		return ErrText
 	}
-	// A second text at the same position starts after the first one.
-	at := points[0]
-	if at.near(i.textAt) {
-		at.X += i.cursor
-	} else {
-		i.cursor = 0
-	}
-	i.textAt = points[0]
-	width, err := i.Typesetter.Width(words, i.settings())
-	if err != nil {
-		return err
-	}
-	if i.cursor += width; !i.svg {
-		i.cursor = 0
-	}
-	return i.draw(func() error { return i.drawText(i.Affine.Apply(at), words, i.state) })
+	return i.draw(func() error { return i.annotate(words, i.Affine.Apply(points[0]), i.settings()) })
 }

@@ -28,6 +28,7 @@ import (
 	_ "github.com/avsuite-go/picturemagic/format/jpeg"
 	_ "github.com/avsuite-go/picturemagic/format/pnm"
 	"github.com/avsuite-go/picturemagic/internal/reftest"
+	"github.com/avsuite-go/picturemagic/internal/reftest/filetest"
 	"github.com/avsuite-go/picturemagic/raster"
 )
 
@@ -342,9 +343,9 @@ func TestEncodeReference(t *testing.T) {
 		t.Run(f.name, func(t *testing.T) {
 			t.Parallel()
 			for name, o := range options {
-				t.Run(name, func(t *testing.T) { magick.SameWriter(t, f.data, f.format, "JPEG", o) })
+				t.Run(name, func(t *testing.T) { filetest.SameWriter(t, magick, f.data, f.format, "JPEG", o) })
 			}
-			magick.SameWriter(t, f.data, f.format, "PJPEG", format.EncodeOptions{})
+			filetest.SameWriter(t, magick, f.data, f.format, "PJPEG", format.EncodeOptions{})
 		})
 	}
 }
@@ -353,7 +354,7 @@ func TestEncodeReference(t *testing.T) {
 func TestTypeReference(t *testing.T) {
 	magick := reftest.Find(t)
 	for _, name := range []string{"TrueColor", "Grayscale"} {
-		magick.SameWriter(t, pnm("P5 45 34 255\n", 45*34), "PNM", "JPEG", encodeOptions(0, "type", name))
+		filetest.SameWriter(t, magick, pnm("P5 45 34 255\n", 45*34), "PNM", "JPEG", encodeOptions(0, "type", name))
 	}
 }
 

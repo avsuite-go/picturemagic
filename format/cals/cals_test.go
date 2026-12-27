@@ -21,6 +21,7 @@ import (
 	_ "github.com/avsuite-go/picturemagic/format/cals" // The format to test.
 	_ "github.com/avsuite-go/picturemagic/format/miff" // The source of the test for the writer.
 	"github.com/avsuite-go/picturemagic/internal/reftest"
+	"github.com/avsuite-go/picturemagic/internal/reftest/filetest"
 	"github.com/avsuite-go/picturemagic/raster"
 )
 
@@ -89,7 +90,7 @@ func TestEncode(t *testing.T) {
 				if i > 6 {
 					o.Defines.Set("density", fmt.Sprint(1250.5*float64(i)))
 				}
-				program.SameWriter(t, file.Bytes(), "MIFF", "CALS", o)
+				filetest.SameWriter(t, program, file.Bytes(), "MIFF", "CALS", o)
 			})
 		}
 	}
@@ -121,7 +122,7 @@ func TestDecode(t *testing.T) {
 	program := reftest.Find(t)
 	for name, data := range files(t) {
 		t.Run(name, func(t *testing.T) {
-			if program.SameReader(t, data, "CALS") == nil {
+			if filetest.SameReader(t, program, data, "CALS") == nil {
 				t.Error("there is no image")
 			}
 		})
@@ -141,7 +142,7 @@ func TestDamaged(t *testing.T) {
 			for range i % 4 {
 				bad[r.IntN(min(len(bad), headerSize))] = byte(r.Uint32())
 			}
-			t.Run(fmt.Sprint(name, " ", i), func(t *testing.T) { program.SameReader(t, bad, "CALS") })
+			t.Run(fmt.Sprint(name, " ", i), func(t *testing.T) { filetest.SameReader(t, program, bad, "CALS") })
 		}
 	}
 }

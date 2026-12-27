@@ -59,7 +59,10 @@ have a difference in the last bit.
 - A shape has a smaller limit for its number of points. ImageMagick permits 2²⁶ points.
 - The command `image` gives an error if the caller does not set `Settings.Read`. Thus a drawing cannot read files without permission.
 - The name of an image can start only with the formats `data:`, `inline:` and `mpr:`. This is the same as in ImageMagick.
-- The command `text` needs `Settings.Typesetter`. This package has no fonts.
+- The command `text` and the function `Annotate` need `Settings.Typesetter`. This package has no fonts. The package
+  [fonts](../fonts/DETAILS.md) has a typesetter.
+- If a drawing has a clip and a text with a decoration or an outline, the clip stays until the end of the text. ImageMagick removes it after
+  the first line.
 - After an error, the image has the results of the commands before the error. This is the same as in ImageMagick.
 
 The port keeps these results of ImageMagick, which can be a surprise:

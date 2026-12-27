@@ -44,13 +44,10 @@ func init() {
 			i.matrix = Rotation(angle)
 			return err
 		},
-		"scale": func(i *interpreter) error { return i.amounts(&i.matrix.SX, &i.matrix.SY) },
-		"skewx": func(i *interpreter) error { return i.skew(&i.matrix.RY) },
-		"skewy": func(i *interpreter) error { return i.skew(&i.matrix.RX) },
-		"translate": func(i *interpreter) error {
-			i.cursor = 0
-			return i.amounts(&i.matrix.TX, &i.matrix.TY)
-		},
+		"scale":     func(i *interpreter) error { return i.amounts(&i.matrix.SX, &i.matrix.SY) },
+		"skewx":     func(i *interpreter) error { return i.skew(&i.matrix.RY) },
+		"skewy":     func(i *interpreter) error { return i.skew(&i.matrix.RX) },
+		"translate": func(i *interpreter) error { return i.amounts(&i.matrix.TX, &i.matrix.TY) },
 
 		"fill":           func(i *interpreter) error { return i.setInk(&i.fill) },
 		"stroke":         func(i *interpreter) error { return i.setInk(&i.stroke) },
@@ -350,8 +347,9 @@ func letterSpacing(i *interpreter) error {
 	if i.Typesetter == nil {
 		return ErrText
 	}
-	width, err := i.Typesetter.Width(" ", i.settings())
-	i.Text.Kerning = width * v
+	s := i.settings()
+	size, err := i.Typesetter.Measure(" ", &s)
+	i.Text.Kerning = size.Width * v
 	return err
 }
 

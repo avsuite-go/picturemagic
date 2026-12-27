@@ -33,11 +33,12 @@ import (
 
 // These are the errors of the commands.
 var (
-	ErrSyntax = errors.New("the drawing command is not correct")
-	ErrNested = errors.New("the drawing commands have too many levels")
-	ErrLimit  = errors.New("the drawing is too large")
-	ErrDenied = errors.New("the drawing must not read a file")
-	ErrText   = errors.New("the drawing has a text, but there is no typesetter")
+	ErrSyntax  = errors.New("the drawing command is not correct")
+	ErrNested  = errors.New("the drawing commands have too many levels")
+	ErrLimit   = errors.New("the drawing is too large")
+	ErrDenied  = errors.New("the drawing must not read a file")
+	ErrLetters = errors.New("the text has too many letters")
+	ErrText    = errors.New("the drawing has a text, but there is no typesetter")
 )
 
 // epsilon is the smallest length that is not 0. unit is the inverse of the full intensity.
@@ -215,13 +216,9 @@ type TextSettings struct {
 	Kerning, LineSpace, WordSpace float64
 	Undercolor                    raster.Color // The color behind the text.
 	Density, Encoding             string
-	Jagged                        bool // The edges have no pixels with a mixture of colors.
-}
-
-// Typesetter draws texts. The package has no typesetter, so that it does not depend on the package for fonts.
-type Typesetter interface {
-	// Width returns the length of a text in pixels.
-	Width(text string, s Settings) (float64, error)
-	// Draw puts a text on an image. It returns the new image, and can also change the original.
-	Draw(m *raster.Image, text string, at Point, s Settings) (*raster.Image, error)
+	Jagged                        bool   // The edges have no pixels with a mixture of colors.
+	Hidden                        bool   // Draw only the decorations, and not the letters.
+	WordBreak                     string // The value "breakword" lets a line end between all letters.
+	MaxLetters                    int    // The largest number of letters of a text. The value 0 selects the usual limit.
+	Unhinted                      bool   // The hints in the font have no effect.
 }
