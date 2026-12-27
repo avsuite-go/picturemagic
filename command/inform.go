@@ -50,7 +50,9 @@ type report struct {
 func (s *Session) inform(w io.Writer, p *Picture, scenes int) error {
 	r := &report{Session: s, Picture: p, scenes: scenes}
 	r.file()
-	r.samples()
+	if err := r.samples(); err != nil {
+		return err
+	}
 	r.palette()
 	r.settings()
 	r.tables()
@@ -117,7 +119,7 @@ func (r *report) file() {
 }
 
 // samples writes the types of the samples and their statistics.
-func (r *report) samples() {
+func (r *report) samples() error {
 	r.line(1, "Colorspace", "%v", r.Space)
 	kind := statistics.Type(r.Image)
 	r.line(1, "Type", "%v", kind)
@@ -150,15 +152,19 @@ func (r *report) samples() {
 		r.line(1, "Image statistics", "")
 		r.values("Overall", s.Overall)
 	}
+	if err := r.shapes(channels); err != nil {
+		return err
+	}
 	if r.Space == raster.CMYK {
 		r.line(1, "Total ink density", "%s%%", r.long(100*statistics.Ink(r.Image)/raster.Max))
 	}
+	return nil
 }
 
 // namedValues has the statistics of a channel and its name.
 type namedValues struct {
 	name string
-	statistics.Values
+	statistics.Channel
 }
 
 // named gives names to the channels. As in ImageMagick, a color space without special names shows alpha two times.
@@ -175,12 +181,12 @@ func (r *report) named(channels []statistics.Channel) []namedValues {
 	var result []namedValues
 	for _, c := range channels {
 		if names == nil {
-			result = append(result, namedValues{fmt.Sprint("Channel ", r.Offset(c.Channel)), c.Values})
+			result = append(result, namedValues{fmt.Sprint("Channel ", r.Offset(c.Channel)), c})
 		}
 		if c.Channel == raster.Alpha {
-			result = append(result, namedValues{"Alpha", c.Values})
+			result = append(result, namedValues{"Alpha", c})
 		} else if names != nil {
-			result = append(result, namedValues{names[c.Channel], c.Values})
+			result = append(result, namedValues{names[c.Channel], c})
 		}
 	}
 	return result

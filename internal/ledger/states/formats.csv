@@ -25,7 +25,7 @@ format,ICN,done,,
 format,ICO,done,,
 format,ICODIB,done,,
 format,ICON,done,,
-format,INFO,partial,,"Without moments, features, locations and clipping paths"
+format,INFO,partial,,"Without locations and clipping paths"
 format,JPE,partial,,No gain maps of Ultra HDR
 format,JPEG,partial,,No gain maps of Ultra HDR
 format,JPG,partial,,No gain maps of Ultra HDR
