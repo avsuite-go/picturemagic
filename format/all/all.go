@@ -26,4 +26,5 @@ import (
 	_ "github.com/avsuite-go/picturemagic/format/pnm"    // PBM, PGM, PPM, PNM, PAM, PFM, PHM.
 	_ "github.com/avsuite-go/picturemagic/format/raw"    // RGB, GRAY, CMYK, BGR, YCBCR, YUV, UYVY, BAYER, MONO, MAP and their variants.
 	_ "github.com/avsuite-go/picturemagic/format/tiff"   // TIFF, TIF, TIFF64, PTIF, GROUP4.
+	_ "github.com/avsuite-go/picturemagic/format/webp"   // WEBP.
 )
