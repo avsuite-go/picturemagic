@@ -18,6 +18,10 @@
 | `internal/reftest` | Compares the port with the C program. |
 | `internal/ledger` | The list of all parts of ImageMagick, and which parts the port has. |
 
+A package with special behavior or benchmarks has its own `DETAILS.md`: [colors](colors/DETAILS.md),
+[transform](transform/DETAILS.md) and [format/pnm](format/pnm/DETAILS.md). Write details that are only about one package there. Then
+changes to different packages do not change the same file.
+
 ## Samples
 
 A sample is a `float32`. The value 0 is no intensity and 65535 is full intensity. Values outside of this range are permitted. This is
@@ -36,41 +40,6 @@ no longer correct, such as the page after a crop.
 
 `Image.Direct` removes the palette and adds an alpha channel or color channels. Use it for an operation that makes new colors.
 `Image.NewFilled` makes an image with one color. `raster.Matcher` has the rule of ImageMagick for colors that are almost equal.
-
-## Color spaces
-
-`colors.Convert` changes an image to a different color space, and `colors.ConvertColor` changes one color. Both go through sRGB, as
-ImageMagick does. A color space is a `model` with two functions, `encode` and `decode`. Models come from smaller parts, such as a
-`matrix`, CIE XYZ (`absolute`) or the range 0 to 1 (`unit`). To add a color space, add its functions or data and one line in
-`newModel`.
-
-Some behavior of ImageMagick is not usual, and the port does the same:
-
-- OHTA, YCC, Rec601YCbCr, Rec709YCbCr and Log round the samples to 16 bits. The other color spaces do not.
-- An image in CMYK does not use linear light, but one color, such as a background, does.
-- PGM, PFM and PHM files from CMYK contain the samples of the inks. PPM files contain sRGB.
-- `colors.Stretch` and `colors.Threshold` also change the alpha channel.
-- The Floyd-Steinberg method of `colors.SetDepth` gives differences only to the next pixel in the row.
-
-The mathematical functions of C and Go do not round in the same way. For HSI, Lab, Luv, LCH, Jzazbz, Oklab, Oklch and Log, the tests
-permit a difference of 1 part in 1,000,000. For all other color spaces, the results are identical.
-
-## Color reduction
-
-`colors.Reduce` makes an image with a palette, `colors.ReduceAll` makes one palette for several images, and `colors.Remap` uses the
-colors of a different image. The method is the one of ImageMagick: an octree, which has 16 children for each node if there is an
-alpha channel. The results are identical to those of the C program for all dither methods.
-
-The result has the channel `raster.Index` with the number of the color, and also the colors themselves. Thus the operations that do
-not know palettes work without a change.
-
-## Resize
-
-`transform.Resize` calculates the weights for each column and each row one time, and then goes through the image two times. The
-order of the two steps and the order of the additions are the same as in ImageMagick, because they have an effect on the rounding.
-The rows are independent, so all processors work at the same time. The result does not depend on the number of processors.
-
-Do not merge or sort the weights of `transform.Scale`. Their order and small remainders come from the method of ImageMagick.
 
 ## Add a format
 
@@ -135,55 +104,3 @@ WebAssembly. CI keeps the compiled Go packages and the C program between runs.
   names of the C files.
 - Do not copy code from the FFmpeg port of this organization. Its licence, the LGPL, is not compatible with these rules.
 - Libraries that ImageMagick uses, such as libwebp, are in the repository `imagelibs`, with their own licences.
-
-## Measured speed
-
-Benchmarks of `format/pnm` with a color image of 1920×1080 pixels, on a shared server with four processors:
-
-| Samples | Read | Write |
-|---|---|---|
-| 8 bits | 6.3 ms | 18 ms |
-| 16 bits | 18 ms | 23 ms |
-| 10 bits | 26 ms | 26 ms |
-
-Benchmarks of `colors` with the same image size:
-
-| Color space | From sRGB | To sRGB |
-|---|---|---|
-| Gray | 5 ms | 7 ms |
-| RGB | 29 ms | 31 ms |
-| CMYK | 15 ms | 8 ms |
-| HSL | 18 ms | 25 ms |
-| YCbCr | 8 ms | 9 ms |
-| Lab | 93 ms | 38 ms |
-
-A reduction to 256 colors, with the time of the C program for a similar image:
-
-| Dither method | Port | C program |
-|---|---|---|
-| Riemersma | 290 ms | 290 ms |
-| Floyd-Steinberg | 220 ms | 260 ms |
-| None | 180 ms | 360 ms |
-
-Benchmarks of `transform` with a color image with alpha of 1920×1080 pixels, on the same type of server:
-
-| Operation | Time |
-|---|---|
-| Crop to 1000×1000 | 1.8 ms |
-| Flip | 4.5 ms |
-| Flop, turn by 90 degrees, trim | 9 to 10 ms |
-| Splice | 17 ms |
-| Extent, with an alpha channel | 32 ms |
-
-Benchmarks of the resize operations with a color image of 1920×1080 pixels without alpha:
-
-| Operation | Time |
-|---|---|
-| Resize to 800×450 | 7.4 ms |
-| Resize to 800×450, with an alpha channel | 13 ms |
-| Resize to 3840×2160 | 36 ms |
-| Scale to 800×450 | 3.1 ms |
-| Sample to 800×450 | 0.6 ms |
-| Thumbnail of 160×90 | 1.4 ms |
-
-Run them with `go test -run '^$' -bench . ./format/pnm ./colors ./transform`.
