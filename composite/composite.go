@@ -74,7 +74,7 @@ func Apply(canvas, source *raster.Image, method Method, o Options) (*raster.Imag
 		return nil, err
 	}
 	if result == canvas {
-		result = canvas.Clone()
+		result = canvas.Clone().SetMasks(canvas.ReadMask, canvas.WriteMask)
 	}
 	result.Type = canvas.Type
 	return Draw(result, source, method, o)
@@ -82,6 +82,18 @@ func Apply(canvas, source *raster.Image, method Method, o Options) (*raster.Imag
 
 // Draw is the same as [Apply], but it can write the result to the memory of the canvas. Do not use the canvas after the call.
 func Draw(canvas, source *raster.Image, method Method, o Options) (*raster.Image, error) {
+	if canvas.WriteMask == nil {
+		return drawAny(canvas, source, method, o)
+	}
+	result, err := drawAny(canvas.Clone(), source, method, o)
+	if err != nil {
+		return nil, err
+	}
+	return result.Protect(canvas, o.Channels)
+}
+
+// drawAny does the work of [Draw] for a canvas without a write mask.
+func drawAny(canvas, source *raster.Image, method Method, o Options) (*raster.Image, error) {
 	kind := canvas.Type
 	canvas, err := canvas.Direct(false, false)
 	if err == nil && (method == CopyAlpha || method == ChangeMask) {
@@ -403,7 +415,11 @@ func overwrite(canvas, source *raster.Image, method Method, o *Options) {
 	parallel.Rows(bottom-top, func(row, end int) {
 		p := pair{}
 		for y := top + row; y < top+end; y++ {
+			pixel := (y-l.y)*source.Width() - 1 // The number of the pixel in the source. The source is fully on the canvas.
 			for dst, src := l.row(y); len(dst) >= n; dst, src = dst[n:], src[size:] {
+				if pixel++; !source.Readable(pixel) {
+					continue
+				}
 				if method == Intensity {
 					l.load(&p, dst, src)
 					dst[alpha] = sample(p.si)

@@ -154,16 +154,31 @@ type canvas struct {
 // Parameters:
 //   - m: the image. It does not change.
 func newCanvas(m *raster.Image) (*canvas, error) {
-	direct, err := m.Direct(true, false)
+	c := &canvas{definitions: map[string]definition{}}
+	return c, c.load(m, true)
+}
+
+// load gives the canvas a copy of an image and its write mask.
+//
+// Parameters:
+//   - m: the image. It does not change.
+//   - alpha: the canvas must have an alpha channel.
+func (c *canvas) load(m *raster.Image, alpha bool) (err error) {
+	direct := m
+	if alpha && !m.Has(raster.Alpha) {
+		direct, err = m.Blended()
+	} else {
+		direct, err = m.Direct(false, false)
+	}
 	if err != nil {
-		return nil, err
+		return err
 	}
 	if direct == m {
-		direct = m.Clone()
+		direct = m.Clone().SetMasks(m.ReadMask, m.WriteMask)
 	}
-	c := &canvas{definitions: map[string]definition{}}
 	c.set(direct)
-	return c, nil
+	c.clip, c.masked = m.WriteMask, m.WriteMask != nil
+	return nil
 }
 
 // newLayer makes an empty canvas with an alpha channel.
@@ -188,9 +203,9 @@ func (c *canvas) colored() error {
 	if !c.Space.IsGray() {
 		return nil
 	}
-	m, err := colors.Relabel(c.Image, raster.SRGB, raster.Alpha)
+	m, err := colors.Relabel(c.Image, raster.SRGB, c.Channels()[1:]...)
 	if err == nil {
-		c.set(m)
+		c.set(m.SetMasks(c.ReadMask, c.WriteMask))
 	}
 	return err
 }
@@ -239,6 +254,7 @@ func (c *canvas) setClip(clip []float32) {
 	c.clip, c.masked = clip, clip != nil
 	if clip == nil {
 		c.mask = nil
+		c.Image = c.Image.SetMasks(c.ReadMask, nil) // In the C program, this is the same mask.
 	}
 }
 
@@ -271,13 +287,19 @@ func (c *canvas) change(y, from, to int, f func(row []float32)) {
 				continue
 			}
 			p, q := row[i*c.n:][:c.n], fresh[i*c.n:][:c.n]
-			source, below := unit*(unit*mask*float64(p[a])), unit*float64(q[a])
+			opacity, below := float64(raster.Max), 1.0
+			if a >= 0 {
+				opacity, below = float64(p[a]), unit*float64(q[a])
+			}
+			source := unit * (unit * mask * opacity)
 			for j := range q {
 				if j != a {
 					q[j] = sample(float64(source*float64(p[j])) + float64(below*float64(q[j])*(1-source)))
 				}
 			}
-			q[a] = p[a]
+			if a >= 0 {
+				q[a] = p[a]
+			}
 		}
 	}
 	if c.mask != nil {

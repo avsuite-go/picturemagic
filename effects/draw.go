@@ -37,11 +37,8 @@ func (o Options) around() morphology.Options {
 
 // lines increases the contrast of the edges in an image to the full range, and makes them dark.
 func lines(m *raster.Image, o Options) (*raster.Image, error) {
-	m, err := colors.Normalize(m, o.Channels)
-	if err != nil {
-		return nil, err
-	}
-	return colors.Negate(m, false, o.Channels), nil
+	return m.Steps(o.Channels, func(m *raster.Image) (*raster.Image, error) { return colors.Normalize(m, o.Channels) },
+		func(m *raster.Image) (*raster.Image, error) { return colors.Negate(m, false, o.Channels), nil })
 }
 
 // Charcoal makes a drawing from the edges in the image. The result is gray and has no alpha channel.
@@ -52,21 +49,26 @@ func lines(m *raster.Image, o Options) (*raster.Image, error) {
 //   - sigma: the standard deviation of the blur.
 //   - o: the settings.
 func Charcoal(m *raster.Image, radius, sigma float64, o Options) (*raster.Image, error) {
-	edges, err := morphology.Edge(m, radius, o.around())
-	if err != nil {
-		return nil, err
-	}
-	if edges, err = colors.Relabel(edges, edges.Space); err != nil { // This removes the alpha channel.
-		return nil, err
-	}
-	blurred, err := morphology.Blur(colors.Clamp(edges, o.Channels), radius, sigma, o.around())
-	if err != nil {
-		return nil, err
-	}
-	if blurred, err = lines(blurred, o); err != nil {
-		return nil, err
-	}
-	return colors.Grayscale(blurred, m.Intensity)
+	return m.Steps(o.Channels,
+		func(m *raster.Image) (*raster.Image, error) {
+			edges, err := morphology.Edge(m, radius, o.around())
+			if err != nil {
+				return nil, err
+			}
+			edges, err = edges.Protect(m, o.Channels)
+			if err != nil {
+				return nil, err
+			}
+			opaque, err := colors.Relabel(edges, edges.Space) // This removes the alpha channel.
+			if err != nil {
+				return nil, err
+			}
+			return opaque.SetMasks(m.ReadMask, m.WriteMask), nil
+		},
+		func(m *raster.Image) (*raster.Image, error) { return colors.Clamp(m, o.Channels), nil },
+		func(m *raster.Image) (*raster.Image, error) { return morphology.Blur(m, radius, sigma, o.around()) },
+		func(m *raster.Image) (*raster.Image, error) { return lines(m, o) },
+		func(m *raster.Image) (*raster.Image, error) { return colors.Grayscale(m, m.Intensity) })
 }
 
 // Sketch makes a drawing with short parallel lines.

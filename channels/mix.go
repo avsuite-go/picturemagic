@@ -18,6 +18,7 @@ package channels
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/avsuite-go/picturemagic/colors"
@@ -37,13 +38,21 @@ var names = map[string]raster.Channel{
 	"g": raster.Green, "green": raster.Green, "m": raster.Green, "magenta": raster.Green, "cb": raster.Green,
 	"b": raster.Blue, "blue": raster.Blue, "y": raster.Blue, "yellow": raster.Blue, "cr": raster.Blue,
 	"k": raster.Black, "bk": raster.Black, "black": raster.Black, "a": raster.Alpha, "alpha": raster.Alpha, "o": raster.Alpha,
-	"index": raster.Index, ";": raster.Red, "|": raster.Red,
+	"index": raster.Index, "readmask": raster.MaskRead, "writemask": raster.MaskWrite, "compositemask": compositeMask,
+	"meta": metaChannel, "meta0": metaChannel,
+	";": raster.Red, "|": raster.Red,
 }
 
-// parseChannel returns the channel with a name or a number. The names of masks and of more channels give [ErrUnknown].
+// compositeMask is the number of a mask that no option uses. An expression can write to it, but this has no effect.
+const compositeMask raster.Channel = 9
+
+// metaChannel is the number of the first channel for other data. The port does not have such channels.
+const metaChannel raster.Channel = 10
+
+// parseChannel returns the channel with a name or a number. The hyphens in a name have no effect.
 func parseChannel(text string) (raster.Channel, error) {
-	c, known := names[strings.ToLower(text)]
-	if v, size := number.Parse(text); !known && size > 0 && v > -1 && v < float64(raster.Index)+1 {
+	c, known := names[strings.ReplaceAll(strings.ToLower(text), "-", "")]
+	if v, size := number.Parse(text); !known && size > 0 && v > -1 && v < 64 {
 		c, known = raster.Channel(v), true
 	}
 	if !known {
@@ -70,7 +79,8 @@ type mixer struct {
 	result *raster.Image
 	next   raster.Channel // The channel of the result for the next channel without a target.
 	last   operation
-	count  int // The number of changed channels in the result.
+	count  int  // The number of changed channels in the result.
+	masked bool // The write mask of the source has an effect.
 }
 
 // Mix makes images from the channels of other images. The parts of the expression have a comma between them:
@@ -80,6 +90,9 @@ type mixer struct {
 //   - "red=>blue" copies the channel to a different channel.
 //   - "red<=>blue" exchanges the channels.
 //
+// The channels "read-mask" and "write-mask" are the masks. As in ImageMagick, a new write mask has an effect only if the source has a
+// mask. The functions here use the images from [raster.Image.Join].
+//
 // The character "|" selects the next image as the source, and ";" starts the next result. A result with only one copied channel is gray.
 //
 // Parameters:
@@ -88,6 +101,13 @@ type mixer struct {
 func Mix(images []*raster.Image, expression string) ([]*raster.Image, error) {
 	if len(images) == 0 {
 		return nil, ErrNoImages
+	}
+	images = slices.Clone(images)
+	for i, m := range images {
+		var err error
+		if images[i], err = m.JoinMasks(); err != nil {
+			return nil, err
+		}
 	}
 	x := mixer{text: expression, source: images[0]}
 	if err := x.start(); err != nil {
@@ -133,24 +153,26 @@ loop:
 
 // start makes the next result, which is a copy of the source.
 func (x *mixer) start() (err error) {
-	x.next, x.count = raster.Red, 0
-	if x.source.Has(raster.Alpha) {
-		x.result, err = colors.Relabel(x.source, x.source.Space, raster.Alpha)
-	} else {
-		x.result, err = colors.Relabel(x.source, x.source.Space)
-	}
+	x.next, x.count, x.masked = raster.Red, 0, x.source.Has(raster.MaskRead) || x.source.Has(raster.MaskWrite)
+	x.result, err = colors.Relabel(x.source, x.source.Space, others(x.source)...)
 	return err
 }
 
-// finish changes the result to a gray image if it has only one copied channel.
+// others returns the channels that are not colors, but without the numbers of a palette.
+func others(m *raster.Image) []raster.Channel {
+	more := slices.Clone(m.Channels()[len(m.Space.Channels()):])
+	return slices.DeleteFunc(more, func(c raster.Channel) bool { return c == raster.Index })
+}
+
+// finish completes the result. It becomes a gray image if it has only one copied channel.
 func (x *mixer) finish() (err error) {
-	if x.last != extract || x.count != 1 {
-		return nil
+	if x.last == extract && x.count == 1 {
+		if x.result, err = colors.Relabel(x.result, raster.GRAY, others(x.result)...); err != nil {
+			return err
+		}
 	}
-	if x.result.Has(raster.Alpha) {
-		x.result, err = colors.Relabel(x.result, raster.GRAY, raster.Alpha)
-	} else {
-		x.result, err = colors.Relabel(x.result, raster.GRAY)
+	if x.result, err = x.result.SeparateMasks(); err == nil && !x.masked {
+		x.result = x.result.SetMasks(x.result.ReadMask, nil)
 	}
 	return err
 }
@@ -189,17 +211,15 @@ func (x *mixer) part() error {
 			v *= (raster.Max + 1) / 100.0
 		}
 		if x.next = from; offset(x.result, from) >= 0 {
-			fill(x.result, x.source.Width(), x.source.Height(), offset(x.result, from), float32(v))
+			x.protected(func() { fill(x.result, x.source.Width(), x.source.Height(), offset(x.result, from), float32(v)) })
 		}
 	default:
 		to, err := parseChannel(x.token)
 		if err != nil {
 			return err
 		}
-		if to == raster.Alpha {
-			if x.result, err = x.result.Direct(true, false); err != nil {
-				return err
-			}
+		if err := x.add(to); err != nil {
+			return err
 		}
 		x.copy(to, from)
 		if x.next = to; x.last == exchange {
@@ -217,8 +237,43 @@ func (x *mixer) part() error {
 //   - to, from: the channels.
 func (x *mixer) copy(to, from raster.Channel) {
 	if target, source := offset(x.result, to), offset(x.source, from); target >= 0 && source >= 0 {
-		copyChannel(x.result, target, x.source, source)
+		x.protected(func() { copyChannel(x.result, target, x.source, source) })
 	}
+}
+
+// protected changes the result, but not where its write mask protects the pixels.
+//
+// Parameters:
+//   - change: the function that changes the samples.
+func (x *mixer) protected(change func()) {
+	if !x.masked || !x.result.Has(raster.MaskWrite) {
+		change()
+		return
+	}
+	before, mask := x.result.Clone(), x.result.Plane(raster.MaskWrite)
+	change()
+	x.result.Restore(before, mask, 0)
+}
+
+// add gives the result a channel for a copy, if this channel is alpha or a mask. The others stay as they are.
+//
+// Parameters:
+//   - c: the channel.
+func (x *mixer) add(c raster.Channel) (err error) {
+	switch c {
+	case raster.Alpha:
+		x.result, err = x.result.Direct(true, false)
+	case raster.MaskRead, raster.MaskWrite:
+		if !x.result.Has(c) {
+			x.result, err = x.result.Arrange(x.result.Space, append(others(x.result), c)...)
+		}
+	case raster.Red, raster.Green, raster.Blue, raster.Black, raster.Index, compositeMask:
+	case metaChannel:
+		return fmt.Errorf("the channel '%s' for other data: %w", x.token, errors.ErrUnsupported)
+	default:
+		return fmt.Errorf("%w '%s'", ErrMissing, x.token)
+	}
+	return err
 }
 
 // offset returns the position of a channel in a pixel, or -1 if the image does not have the channel. In a gray image, red, green and
@@ -232,7 +287,7 @@ func offset(m *raster.Image, c raster.Channel) int {
 		return green
 	case c == raster.Blue:
 		return blue
-	case c > raster.Index:
+	case c > raster.MaskWrite:
 		return -1
 	}
 	return m.Offset(c)

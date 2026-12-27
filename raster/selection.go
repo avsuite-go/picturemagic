@@ -84,7 +84,7 @@ func (s Selection) All() bool { return s == 0 }
 func (s Selection) Synced() bool { return s == 0 || s&Synced != 0 }
 
 // Has tells if an operation changes a channel. The result is always false for [Index].
-func (s Selection) Has(c Channel) bool { return c != Index && (s == 0 || s&(1<<c) != 0) }
+func (s Selection) Has(c Channel) bool { return c < Index && (s == 0 || s&(1<<c) != 0) }
 
 // Changes tells if an operation changes a channel of the image. The mode [AlphaCopy] protects the alpha channel.
 //
@@ -119,9 +119,10 @@ func (m *Image) Offsets(s Selection) []int {
 	return offsets
 }
 
-// Clone returns a separate copy of the image.
+// Clone returns a separate copy of the image, without its masks.
 func (m *Image) Clone() *Image {
 	c := *m
 	c.Pix, c.Palette, c.Metadata = slices.Clone(m.Pix), slices.Clone(m.Palette), m.Metadata.Clone()
+	c.ReadMask, c.WriteMask = nil, nil
 	return &c
 }

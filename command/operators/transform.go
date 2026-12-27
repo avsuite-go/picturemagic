@@ -66,17 +66,16 @@ func init() {
 		"transverse":  simple(transform.Transverse),
 
 		"chop":     chop,
-		"distort":  distort,
-		"extent":   extent,
 		"resample": resample,
 		"roll":     roll,
 		"rotate":   rotate,
 		"shave":    shave,
-		"shear":    shear,
-		"splice":   splice,
 		"trim":     trim,
 	} {
 		command.Register(name, command.Handler{Image: command.Single(keep(run))})
+	}
+	for name, run := range map[string]operation{"distort": distort, "extent": extent, "shear": shear, "splice": splice} {
+		command.Register(name, command.Handler{Image: command.Fresh(keep(run))})
 	}
 	command.Register("crop", command.Handler{Image: crop})
 }
@@ -371,7 +370,16 @@ func roll(c *command.Call, p *command.Picture) (*raster.Image, error) {
 		r.X = int(float64(r.X) * float64(p.Width()) / 100)
 		r.Y = int(float64(r.Y) * float64(p.Height()) / 100)
 	}
-	return transform.Roll(p.Image, r.X, r.Y)
+	rolled, err := transform.Roll(p.Image, r.X, r.Y)
+	if err != nil {
+		return nil, err
+	}
+	// The mask at its position before the operation protects the pixels. The new image then has the moved mask.
+	result, err := rolled.SetMasks(nil, nil).Protect(p.Image, p.Selection)
+	if err != nil {
+		return nil, err
+	}
+	return result.SetMasks(rolled.ReadMask, rolled.WriteMask), nil
 }
 
 // fuzz returns the permitted distance between two colors from the option -fuzz.
