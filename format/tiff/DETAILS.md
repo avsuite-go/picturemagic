@@ -8,6 +8,7 @@ smaller copies of the image. GROUP4 has only the compressed data of a facsimile,
 | Part | Function |
 |---|---|
 | `internal/ifd` | Reads and writes the directories and the tags. |
+| `internal/lerc` | The compression LERC. |
 | `internal/codec` | The compressions and the predictors. A table connects the number of a method to its functions. |
 | `page.go` | Changes a directory to a checked description of the image. |
 | `decode.go`, `pixels.go`, `ycbcr.go` | Read the strips or the tiles, and change the bytes to samples. |
@@ -20,12 +21,32 @@ The reader and the writer do the work for the blocks (strips or tiles) in parall
 
 | Method | Read | Write |
 |---|---|---|
-| None, PackBits, LZW, Deflate, LZMA, Zstandard | Yes | Yes |
+| None, PackBits, LZW, Deflate, LZMA, Zstandard, JPEG, WebP, LERC | Yes | Yes |
 | Group 3 and Group 4 facsimile | Yes | Yes |
-| RLE facsimile (two methods), old LZW, NeXT, ThunderScan, PixarLog, SGILog, SGILog24 | Yes | No |
-| JPEG, LERC, JBIG, WebP | No | No |
+| RLE facsimile (two methods), old LZW, NeXT, ThunderScan, PixarLog, SGILog, SGILog24, JBIG | Yes | No |
+| Old JPEG (method 6) | No | No |
 
-Deflate, LZMA and Zstandard use the Go modules `klauspost/compress` and `ulikunitz/xz`.
+Deflate, LZMA and Zstandard use the Go modules `klauspost/compress` and `ulikunitz/xz`. JPEG and WebP use the modules of
+`avsuite-go/imagelibs`.
+
+JPEG has 8 bits for each sample, and the reader also accepts 12 bits. The setting `tiff:jpeg-tables-mode` selects the tables that
+are only one time in the file: 1 for quantization, 2 for Huffman, 3 for the two (default), and 0 for none. WebP has three or four
+samples of 8 bits. From a quality of 100, WebP has no loss.
+
+LERC is in the package `internal/lerc`, a port of the C++ library of Esri. The samples can have 8, 16, 32 or 64 bits. The writer has
+no loss, and its files are identical to those of the C++ library. The reader accepts the versions 2 to 6, and also Deflate or
+Zstandard around the data. It does not read these data, which libtiff does not write:
+
+- Version 1.
+- Floating-point numbers with Huffman codes, from version 6.
+
+If the alpha channel has only the values 0 and 255, LERC stores it as a mask. Then the file does not have the colors of the
+transparent pixels.
+
+The reader of JBIG comes from the recommendations ITU-T T.82, T.81 and T.88. It contains no code of other programs. It reads images
+with one resolution and one plane, which are the only ones that libtiff writes. It does not read data where the adaptive pixel is in
+a previous row. As in libtiff, the bits of the data are in the opposite order if the tag for the order of the bits has its default
+value. There is no writer, because the C program also cannot write JBIG data in a TIFF file.
 
 ## Parts that are missing
 
@@ -49,6 +70,9 @@ Reader:
 - For SGILog without color, the port gives a gray image. The C program puts the logarithm into the red channel.
 - For PixarLog with one or two samples in a pixel, the C program does not add the differences correctly.
 - For RLE facsimiles with an alignment of 16 bits, the C program loses its position after some rows.
+- For JPEG in tiles, the C program multiplies the colors by the alpha channel, and it changes CMYK to RGB. The port gives the
+  samples of the file.
+- The C program reads JPEG data with 12 bits only if its library has this function.
 - For YCbCr, the port also reads blocks of 1×4 and 2×4 pixels. For tiles with blocks of 4×4 pixels, the C program reads incorrect
   data at the right side of the image.
 - The setting `tiff:ignore-tags` applies to all tags. In the C program, it has no effect on the tags that libtiff knows.
@@ -58,6 +82,8 @@ Writer:
 
 - For tiles with samples that do not use full bytes, the C program writes damaged rows.
 - For floating-point samples with the high byte first, the C program writes damaged data with LZW, Deflate and Zstandard.
+- For floating-point samples with the high byte first, LERC in the C program loses some samples. The port gives an error if this
+  occurs.
 - For a depth of 64 bits, the port writes integers with 32 bits. The C program cannot read its own files.
 - With the setting `quantum:format=floating-point`, the port writes the colors of a palette image, and not the indexes.
 - The compressed bytes can be different, because other libraries make them. The data for GROUP4 are identical.
@@ -75,7 +101,7 @@ sizes of the files are almost equal.
 ## Measured speed
 
 The times are for an image of 1920×1080 pixels on a shared server with four processors. The image has three colors with 8 bits. For
-Group 4, it is black and white.
+Group 4 and JBIG, it is black and white.
 
 | Compression | Read | Write |
 |---|---|---|
@@ -85,10 +111,14 @@ Group 4, it is black and white.
 | Deflate | 10 ms | 64 ms |
 | Zstandard | 9 ms | 52 ms |
 | Group 4 | 8 ms | 28 ms |
+| JPEG | 15 ms | 17 ms |
+| WebP, with loss | 7 ms | 92 ms |
+| LERC | 18 ms | 48 ms |
+| JBIG | 20 ms | – |
 
 Run the benchmarks with `go test -run '^$' -bench . ./format/tiff/...`.
 
 ## Test files
 
 The tests make most files with `internal/ifd`. The directory `testdata` has small synthetic files that libtiff made, for the
-compressions that the port does not write.
+compressions and the subsampling that the port does not write.

@@ -1,21 +1,55 @@
 # PictureMagic
 
-PictureMagic reads, changes and writes images. It is a port of [ImageMagick](https://imagemagick.org) to the Go language. You
-do not need a C compiler or other libraries.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/avsuite-go/brand/main/picturemagic/logo-dark.svg">
+  <img src="https://raw.githubusercontent.com/avsuite-go/brand/main/picturemagic/logo-light.svg" alt="PictureMagic logo" width="420">
+</picture>
 
-It reads and writes common image formats. It can resize, crop, rotate and distort images, change their colors, reduce the number of
-colors, and show information. The command line follows the rules of `magick`.
+<img src="https://raw.githubusercontent.com/avsuite-go/brand/main/picturemagic/gopher.svg" alt="The PictureMagic gopher, with a top hat, a picture and a magic wand" width="150" align="right">
 
-**The project is not complete.** More formats and options come regularly. `picmagic -list format` shows the formats that you can use.
+PictureMagic reads, changes and writes pictures. It is a port of [ImageMagick](https://imagemagick.org) 7 to the Go language: one program that needs no C compiler and no separate libraries.
 
-```sh
-go install ./cmd/picmagic
-picmagic photo.png -colors 16 small.png
+**This is not the official ImageMagick project.** ImageMagick Studio LLC does not make or endorse it.
+
+## What it can do
+
+- **Convert** pictures between common formats, such as JPEG, PNG, GIF, TIFF and BMP.
+- **Change** the size and the shape, and correct the colors.
+- **Improve** pictures: blur, sharpen, and combine several pictures.
+- **Examine** pictures, and show their properties.
+
+The command line follows the rules of the `magick` command.
+
+## Status
+
+You can use the project now, but it is not complete. Some formats are not ready, and it cannot draw shapes or text yet. The command `picmagic -list format` shows the formats that you can use.
+
+The tests compare the results with those of ImageMagick 7.1.2-39.
+
+## Try it
+
+Install [Go](https://go.dev/dl) 1.27 or later, and then install the command:
+
+```
+go install github.com/avsuite-go/picturemagic/cmd/picmagic@latest
 ```
 
-- The results are the same as those of ImageMagick 7.1.2-39. The tests compare them.
-- Go programs can use it as a library.
-- [DETAILS.md](DETAILS.md) has the technical information, and tells how to help.
+Make a picture smaller, turn it, and show information about it:
 
-PictureMagic is not the official ImageMagick project. It uses the [ImageMagick License](LICENSE). [NOTICE](NOTICE) has the names of
-the owners of the original code.
+```
+picmagic photo.png -resize 50% small.jpg
+picmagic photo.png -rotate 90 turned.png
+picmagic identify small.jpg
+```
+
+Go programs can also use PictureMagic as a library.
+
+## Licence
+
+The licence is the [ImageMagick License](LICENSE), which permits use in commercial products. [NOTICE](NOTICE) has the names of the owners of the original code.
+
+The [brand repository](https://github.com/avsuite-go/brand) has the logo. The gopher is based on the Go gopher by [Renee French](https://reneefrench.blogspot.com/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
+## More information
+
+[DETAILS.md](DETAILS.md) has the technical information for developers.

@@ -30,6 +30,7 @@ import (
 func init() {
 	register("clahe", localContrast)
 	register("kmeans", cluster)
+	register("lat", localThreshold)
 }
 
 // localContrast increases the contrast in each part of an image. The argument is "WIDTHxHEIGHT+GROUPS+LIMIT".
@@ -51,9 +52,7 @@ func localContrast(c *command.Call, p *command.Picture) (*raster.Image, error) {
 // cluster decreases the number of colors. The argument is "COLORSxITERATIONS+TOLERANCE".
 func cluster(c *command.Call, p *command.Picture) (*raster.Image, error) {
 	v, flags := geometry.Parse(c.Arg())
-	const largest = 1 << 53
-	valid := func(v float64) bool { return v >= 0 && v < largest }
-	if !flags.Has(geometry.HasWidth) && !flags.Has(geometry.HasHeight) || !valid(v.Rho) || !valid(v.Sigma) {
+	if !flags.Has(geometry.HasWidth) && !flags.Has(geometry.HasHeight) || !isSize(v.Rho) || !isSize(v.Sigma) {
 		return nil, c.Invalid(c.Arg())
 	}
 	o := colors.ClusterOptions{Colors: int(v.Rho), Iterations: 300, Tolerance: 0.0001}
@@ -75,4 +74,19 @@ func cluster(c *command.Call, p *command.Picture) (*raster.Image, error) {
 		}
 	}
 	return colors.Cluster(p.Image, o)
+}
+
+// localThreshold makes the image black and white. The argument is "WIDTHxHEIGHT+OFFSET", and "%" is only for the offset.
+func localThreshold(c *command.Call, p *command.Picture) (*raster.Image, error) {
+	v, flags := geometry.Parse(c.Arg())
+	if !flags.Has(geometry.HasWidth) && !flags.Has(geometry.HasHeight) || !isSize(v.Rho) || !isSize(v.Sigma) {
+		return nil, c.Invalid(c.Arg())
+	}
+	if !flags.Has(geometry.HasHeight) {
+		v.Sigma = 1
+	}
+	return adaptive.Threshold(p.Image, adaptive.ThresholdOptions{
+		Width: int(v.Rho), Height: int(v.Sigma), Offset: v.Xi * percent(flags, raster.Max), Channels: p.Selection,
+		Virtual: named(c, p, "virtual-pixel", "virtualpixel", transform.ParseVirtualPixel),
+	})
 }

@@ -359,14 +359,14 @@ func Describe(kernels []*Kernel, precision int) string {
 	return b.String()
 }
 
-// optimalWidth returns the width of a kernel for a normal distribution. The values outside of this width have no effect on a sample
+// OptimalWidth returns the width of a kernel for a normal distribution. The values outside of this width have no effect on a sample
 // with 16 bits.
 //
 // Parameters:
 //   - radius: the number of values on each side of the center, or 0 if the function must calculate it.
 //   - sigma: the standard deviation.
 //   - square: the kernel is a square and not a line.
-func optimalWidth(radius, sigma float64, square bool) int {
+func OptimalWidth(radius, sigma float64, square bool) int {
 	if radius > epsilon {
 		return 2*int(min(math.Ceil(radius), (maxSide-1)/2)) + 1
 	}
@@ -375,10 +375,10 @@ func optimalWidth(radius, sigma float64, square bool) int {
 		return 3
 	}
 	alpha := number.Reciprocal(2 * sigma * sigma)
-	sum := 1 + float64(2*exp(-alpha))
+	sum := 1 + float64(2*number.Exp(-alpha))
 	for width := 5; ; width += 2 {
 		j := float64((width - 1) / 2)
-		term := exp(-(j * j) * alpha)
+		term := number.Exp(-(j * j) * alpha)
 		sum += float64(2 * term)
 		value := term / sum
 		if square {
@@ -391,31 +391,4 @@ func optimalWidth(radius, sigma float64, square bool) int {
 			return maxSide
 		}
 	}
-}
-
-// exp returns the power of e, correct to the last bit in almost all cases. The function of the package math can have an error in the last
-// bit, and the weights would then be different from those of the C program.
-func exp(x float64) float64 {
-	if !(x > -700 && x < 700) {
-		return math.Exp(x)
-	}
-	// The rest is x-n·ln(2), as the sum of two numbers. The first part of ln(2) has zeros at the end, thus the product is exact.
-	const ln2High, ln2Low = 6.93147180369123816490e-01, 1.90821492927058770002e-10
-	n := math.Round(x / math.Ln2)
-	high := x - float64(n*ln2High)
-	low := float64(-n * ln2Low)
-	sum := high + low
-	low -= sum - high
-	high = sum
-	// Calculate the polynomial 1+r(1+r/2(1+r/3(…))) with sums of two numbers.
-	a, b := 1.0, 0.0
-	for i := 24.0; i > 0; i-- {
-		product := a * high
-		rest := math.FMA(a, high, -product) + float64(a*low) + float64(b*high)
-		quotient := product / i
-		rest = (math.FMA(-quotient, i, product) + rest) / i
-		a = 1 + quotient
-		b = quotient - (a - 1) + rest
-	}
-	return math.Ldexp(a+b, int(n))
 }

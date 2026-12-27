@@ -412,10 +412,5 @@ func storeRow(target []float32, sums, gammas []float64, m *raster.Image) {
 	}
 }
 
-// sample rounds a number to the type of a sample. NaN gives 0.
-func sample(v float64) float32 {
-	if v != v {
-		return 0
-	}
-	return float32(v)
-}
+// sample is the same as [raster.Sample].
+func sample(v float64) float32 { return raster.Sample(v) }

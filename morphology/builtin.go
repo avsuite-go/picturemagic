@@ -21,6 +21,7 @@ import (
 	"strings"
 
 	"github.com/avsuite-go/picturemagic/geometry"
+	"github.com/avsuite-go/picturemagic/internal/number"
 	"github.com/avsuite-go/picturemagic/raster"
 )
 
@@ -180,7 +181,7 @@ func normal(sigma float64) func(u, v int) float64 {
 		}
 	}
 	a, b := 1/(2*sigma*sigma), 1/(2*math.Pi*sigma*sigma)
-	return func(u, v int) float64 { return exp(-float64(u*u+v*v)*a) * b }
+	return func(u, v int) float64 { return number.Exp(-float64(u*u+v*v)*a) * b }
 }
 
 // gaussian makes the kernel "Gaussian", or "DoG", which is the difference of two Gaussian kernels.
@@ -215,7 +216,7 @@ func gaussian(name string, v geometry.Values, _ geometry.Flags) (*Kernel, error)
 func newGaussian(name string, radius, sigma float64) (*Kernel, error) {
 	size := 2*toInt(radius) + 1
 	if radius < 1 {
-		size = optimalWidth(radius, sigma, true)
+		size = OptimalWidth(radius, sigma, true)
 	}
 	return newKernel(name, size, size)
 }
@@ -231,7 +232,7 @@ func laplaceGaussian(name string, v geometry.Values, _ geometry.Flags) (*Kernel,
 		a, b := 1/(2*sigma*sigma), 1/(math.Pi*sigma*sigma*sigma*sigma)
 		k.fill(func(u, v int) float64 {
 			r := float64(u*u+v*v) * a
-			return (1 - r) * exp(-r) * b
+			return (1 - r) * number.Exp(-r) * b
 		})
 	} else {
 		*k.origin() = 1
@@ -252,7 +253,7 @@ const rootTwoPi = 2.50662827463100024161235523934010416269302368164062
 func blurLine(name string, v geometry.Values, _ geometry.Flags) (*Kernel, error) {
 	sigma, width := math.Abs(v.Sigma), 2*toInt(v.Rho)+1
 	if !(v.Rho >= 1) {
-		width = optimalWidth(v.Rho, sigma, false)
+		width = OptimalWidth(v.Rho, sigma, false)
 	}
 	k, err := newKernel(name, width, 1)
 	if err != nil {
@@ -263,7 +264,7 @@ func blurLine(name string, v geometry.Values, _ geometry.Flags) (*Kernel, error)
 		a, b := 1/(2*sigma*sigma), 1/(rootTwoPi*sigma)
 		end := (width*rank - 1) / 2
 		for u := -end; u <= end; u++ {
-			k.Values[(u+end)/rank] += float64(exp(-float64(u*u)*a) * b)
+			k.Values[(u+end)/rank] += float64(number.Exp(-float64(u*u)*a) * b)
 		}
 	} else {
 		*k.origin() = 1
@@ -278,7 +279,7 @@ func blurLine(name string, v geometry.Values, _ geometry.Flags) (*Kernel, error)
 func comet(name string, v geometry.Values, _ geometry.Flags) (*Kernel, error) {
 	sigma, width := math.Abs(v.Sigma), toInt(v.Rho)
 	if v.Rho < 1 {
-		width = (optimalWidth(v.Rho, sigma, false)-1)/2 + 1
+		width = (OptimalWidth(v.Rho, sigma, false)-1)/2 + 1
 	}
 	k, err := newKernel(name, width, 1)
 	if err != nil {
@@ -289,7 +290,7 @@ func comet(name string, v geometry.Values, _ geometry.Flags) (*Kernel, error) {
 		sigma *= rank
 		a := 1 / (2 * sigma * sigma)
 		for u := range width * rank {
-			k.Values[u/rank] += exp(-float64(u*u) * a)
+			k.Values[u/rank] += number.Exp(-float64(u*u) * a)
 		}
 	} else {
 		k.Values[0] = 1

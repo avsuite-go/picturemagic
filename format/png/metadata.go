@@ -22,7 +22,6 @@ import (
 	"encoding/binary"
 	"encoding/hex"
 	"fmt"
-	"io"
 	"math"
 	"slices"
 	"strings"
@@ -36,18 +35,10 @@ const shortText = 128
 
 // encoder writes the chunks before the pixels.
 type encoder struct {
-	w io.Writer
+	chunkWriter
 	m *raster.Image
 	*settings
 	*plan
-	err error // The first error.
-}
-
-// chunk writes a chunk, if there was no error before.
-func (e *encoder) chunk(name string, parts ...[]byte) {
-	if e.err == nil {
-		e.err = writeChunk(e.w, name, parts...)
-	}
 }
 
 // metadata writes all chunks before the pixels.

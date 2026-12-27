@@ -194,6 +194,22 @@ func (s *Sampler) At(x, y float64) (color Values, ok bool) {
 	return color, true
 }
 
+// Read writes the samples of the color at a position. The samples have the same sequence as in [View.Image]. The function returns false
+// if the position is too far from the image.
+//
+// Parameters:
+//   - p: the destination.
+//   - x, y: the position. The middle of the first pixel is at (0,0).
+func (s *Sampler) Read(p []float32, x, y float64) bool {
+	if !s.i.at(x, y, s.pixel) {
+		return false
+	}
+	for i, v := range s.pixel {
+		p[i] = sample(v)
+	}
+	return true
+}
+
 // interpolator calculates the colors between the pixels of a [source]. Each goroutine must have its own interpolator.
 type interpolator struct {
 	*source
