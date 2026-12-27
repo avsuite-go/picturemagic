@@ -48,7 +48,7 @@ func init() {
 		return len(start) >= len(signature) && string(start[:len(signature)]) == signature
 	}
 	format.Register(
-		&format.Format{Name: "PSB", Description: "Adobe Large Document Format", Module: "PSD", Detect: detect, ByName: true,
+		&format.Format{Name: "PSB", Description: "Adobe Large Document Format", Module: "PSD", ByName: true,
 			Decode: decode, Encode: encode},
 		&format.Format{Name: "PSD", Description: "Adobe Photoshop bitmap", Detect: detect, Decode: decode, Encode: encode},
 	)
