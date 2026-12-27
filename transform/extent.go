@@ -30,24 +30,34 @@ func Extent(m *raster.Image, width, height, x, y int, background raster.Color) (
 	}
 	result.Page = scalePage(m, width, height)
 	hasAlpha := m.Has(raster.Alpha)
-	if m, err = m.Direct(result.Has(raster.Alpha), result.Has(raster.Green)); err != nil {
+	if m, err = direct(m, result.Has(raster.Alpha), result.Has(raster.Green)); err != nil {
 		return nil, err
 	}
-	x, y = limit(x), limit(y)
+	draw(result, m, limit(x), limit(y), hasAlpha)
+	return result, nil
+}
+
+// draw puts an image in front of a different image with the same channels.
+//
+// Parameters:
+//   - result: the image that changes.
+//   - m: the image at the front.
+//   - x, y: the position of the result in the image at the front.
+//   - mix: mix the pixels with the alpha channel. If it is false, the pixels replace the pixels of the result.
+func draw(result, m *raster.Image, x, y int, mix bool) {
 	n := len(m.Channels())
-	left, right := max(x, 0), min(limit(width)+x, m.Width()) // The columns of the image that are in the result.
+	left, right := max(x, 0), min(result.Width()+x, m.Width()) // The columns of the image that are in the result.
 	if left >= right {
-		return result, nil
+		return
 	}
-	for row := max(y, 0); row < min(limit(height)+y, m.Height()); row++ {
+	for row := max(y, 0); row < min(result.Height()+y, m.Height()); row++ {
 		target, source := result.Row(row - y)[(left-x)*n:], m.Row(row)[left*n:right*n]
-		if hasAlpha {
+		if mix {
 			over(target, source, n)
 		} else {
 			copy(target, source)
 		}
 	}
-	return result, nil
 }
 
 // over puts pixels in front of other pixels. The last channel is alpha.
@@ -96,7 +106,7 @@ func Splice(m *raster.Image, width, height, x, y int, background raster.Color) (
 		return nil, err
 	}
 	result.Page = scalePage(m, result.Width(), result.Height())
-	if m, err = m.Direct(result.Has(raster.Alpha), result.Has(raster.Green)); err != nil {
+	if m, err = direct(m, result.Has(raster.Alpha), result.Has(raster.Green)); err != nil {
 		return nil, err
 	}
 	n := len(m.Channels())

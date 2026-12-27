@@ -8,6 +8,35 @@ The rows are independent, so all processors work at the same time. The result do
 
 Do not merge or sort the weights of `transform.Scale`. Their order and small remainders come from the method of ImageMagick.
 
+## Distort
+
+`transform.Distort` goes through the pixels of the result. For each pixel, a `mapping` calculates the position in the source. To add
+a method:
+
+1. Make a type with the methods of `mapping`. If the method can also find the size of the result, add the method of `fitter`.
+2. Add a constant, its name, and the function that makes the mapping from the arguments.
+3. Add arguments to `distortArguments` in `distort_test.go`.
+
+The color comes from one of two parts:
+
+- `ellipse` calculates a mean with weights. It uses the pixels in an ellipse around the position. This is the usual procedure.
+- `interpolator` uses only the nearest pixels. It operates for the filter `Point`, and if the ellipse contains no pixel.
+
+`source` supplies the pixels that are outside of the image. It has one case for each virtual pixel method.
+
+The number of bits has an effect on the result:
+
+- `equations.go` calculates with 64 bits of precision, because the C program uses the type `long double`.
+- `sinCos` gives the nearest possible sine and cosine. The functions of the package `math` can have an error in the last bit. Such an
+  error can select a different weight.
+
+`transform.Shear` and a rotation of a CMYK image do not convert the background. The C program also uses its components directly.
+
+These results cannot be the same as those of the C program:
+
+- The virtual pixel method `Random`, because the pixels are random.
+- A CMYK area with a background that has a gray name, such as `gray50`. Refer to `conform`.
+
 ## Measured speed
 
 The times are for a color image of 1920×1080 pixels, on a shared server with four processors.
@@ -32,5 +61,20 @@ Other operations, for an image with an alpha channel:
 | Flop, turn by 90 degrees, trim | 9 to 10 ms |
 | Splice | 17 ms |
 | Extent, with an alpha channel | 32 ms |
+
+Operations that calculate the position of each pixel, for an image without alpha:
+
+| Operation | Time |
+|---|---|
+| Rotate by 20 degrees | 67 ms |
+| Distort by 20 degrees, filter `Point` | 33 ms |
+| Shear by 20 and 10 degrees | 190 ms |
+| Distort to half the size | 170 ms |
+| Distort, `Perspective` | 92 ms |
+| Distort, `Polar` | 160 ms |
+| Distort, `Barrel` | 140 ms |
+| Interpolative resize to 800×450 | 5 ms |
+
+Most of the time of a distortion is for the mean in `ellipse.at`. The time increases with the area of the ellipse.
 
 Run the benchmarks with `go test -run '^$' -bench . ./transform`.

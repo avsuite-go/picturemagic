@@ -21,9 +21,9 @@ package transform
 
 import (
 	"errors"
-	"fmt"
 	"math"
 
+	"github.com/avsuite-go/picturemagic/colors"
 	"github.com/avsuite-go/picturemagic/raster"
 )
 
@@ -82,17 +82,56 @@ func scalePage(m *raster.Image, width, height int) raster.Page {
 	return page
 }
 
-// newFilled makes an image with one color.
+// newFilled makes an image with one color. A gray image becomes a color image if the color is not gray.
 //
 // Parameters:
 //   - m: the image that gives the channels and the metadata.
 //   - width, height: the size in pixels.
-//   - color: the color, in the color space [raster.SRGB].
+//   - color: the color. Refer to [conform].
 func newFilled(m *raster.Image, width, height int, color raster.Color) (*raster.Image, error) {
-	if !m.Space.IsSRGBCompatible() {
-		return nil, fmt.Errorf("a color for an area in %v: %w", m.Space, raster.ErrConversion)
+	if !m.Has(raster.Green) && !color.IsGray() && m.Space != raster.GRAY {
+		// The other metadata and the size come from the arguments, thus one pixel is sufficient.
+		small, err := m.NewLike(1, 1)
+		if err != nil {
+			return nil, err
+		}
+		if m, err = direct(small, false, true); err != nil {
+			return nil, err
+		}
 	}
-	return m.NewFilled(width, height, color)
+	return m.NewFilled(width, height, conform(color, m.Space))
+}
+
+// conform adapts a color from the user to the color space of an image. As in ImageMagick, only CMYK has a conversion. For all other
+// spaces, the components of the color are the samples.
+//
+// ImageMagick has a different result for a color with a gray name, such as gray50, because it does not decode the gamma of such a
+// color. A [raster.Color] does not contain the name, thus the result here is the same as for #7f7f7f.
+//
+// Parameters:
+//   - color: the color.
+//   - space: the color space of the image.
+func conform(color raster.Color, space raster.Colorspace) raster.Color {
+	if space == raster.CMYK {
+		return colors.ConvertColor(color, raster.SRGB, space, colors.Options{})
+	}
+	return color
+}
+
+// direct is the same as [raster.Image.Direct], but it can also change an image with linear gray samples to a color image. As in
+// ImageMagick, the samples of the gray image do not change, although their meaning is different in the new color space.
+//
+// Parameters:
+//   - alpha: the result must have an alpha channel.
+//   - color: the result must have three or more color channels.
+func direct(m *raster.Image, alpha, color bool) (*raster.Image, error) {
+	if !color || m.Has(raster.Green) || m.Space == raster.GRAY {
+		return m.Direct(alpha, color)
+	}
+	if alpha || m.Has(raster.Alpha) {
+		return m.Arrange(raster.SRGB, raster.Alpha)
+	}
+	return m.Arrange(raster.SRGB)
 }
 
 // transparentPixel returns an image with one transparent pixel. It is the result for an area without pixels.
