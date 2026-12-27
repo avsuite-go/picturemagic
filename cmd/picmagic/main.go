@@ -85,7 +85,7 @@ func run(args []string, stdin io.Reader, stdout io.Writer) error {
 func list(w io.Writer) error {
 	for _, f := range format.All() {
 		mode := []byte("--")
-		if f.Decode != nil {
+		if f.Decode != nil || f.Generate != nil {
 			mode[0] = 'r'
 		}
 		if f.Encode != nil {

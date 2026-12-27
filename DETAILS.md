@@ -7,6 +7,7 @@
 | `raster` | The image type, color spaces, and the change between integers and samples. |
 | `format` | The list of the formats, detection, limits, and the functions `Decode` and `Encode`. |
 | `format/pnm` | PBM, PGM, PPM, PNM, PAM, PFM and PHM. |
+| `format/canvas` | XC, CANVAS and NULL, which make images with one color. |
 | `format/all` | Registers all formats. |
 | `geometry` | Reads the geometry arguments, such as `50%x20+3-4!`, and applies the gravity. |
 | `colors` | The names of the colors, and the text form of colors, such as `rgb(255,0,0)`. |
@@ -42,10 +43,11 @@ no longer correct, such as the page after a crop.
 3. Use `raster.Layout` for samples with full bytes.
 4. Return an error that wraps `format.ErrCorrupt` for damaged files. Return `format.ErrUnsupported` for a part that is missing. Do
    not write a result that is different from the result of ImageMagick.
-5. Import the package in `format/all`.
-6. Add a comparison with the C program, a test with damaged files, a fuzz test and a benchmark. `format/pnm/pnm_test.go` is an
+5. Set `Format.Single` if a file can have only one image. For a format without files, such as `xc:red`, write `Format.Generate`.
+6. Import the package in `format/all`.
+7. Add a comparison with the C program, a test with damaged files, a fuzz test and a benchmark. `format/pnm/pnm_test.go` is an
    example.
-7. Change the state in `internal/ledger/ledger.csv`.
+8. Change the state in `internal/ledger/ledger.csv`.
 
 ## Add an operation
 

@@ -148,7 +148,7 @@ func isSpace(c int) bool { return c == ' ' || '\t' <= c && c <= '\r' }
 // header reads the start of an image after the letter P.
 func (p *parser) header() (*header, error) {
 	c := p.next()
-	if c < 0 || strings.IndexByte(variants, byte(c)) < 0 {
+	if c < 0 || strings.IndexByte("1234567fFhH", byte(c)) < 0 {
 		return nil, invalid("variant")
 	}
 	h := &header{variant: byte(c), limit: 1, scale: 1}
