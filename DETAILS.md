@@ -17,6 +17,7 @@
 | `format/all` | Registers all formats. |
 | `geometry` | Reads the geometry arguments, such as `50%x20+3-4!`, and applies the gravity. |
 | `colors` | Changes between color spaces, the reduction of colors, types, depth and contrast, the names of the colors, and the text form of colors, such as `rgb(255,0,0)`. |
+| `statistics` | The mean, median, entropy and other values of the samples, the list of the colors, the signature, and the most simple type and depth. |
 | `lookup` | The replacement of colors with colors from a table, which is a second image. |
 | `layers` | Operations for the images of an animation, such as `Coalesce`. |
 | `command` | The options, their order rules, the settings, the names of files, and the percent escapes. |
