@@ -399,7 +399,7 @@ const rules = `<?xml version="1.0"?>
 const policyLines = `-list policy;a.pgm b.pgm;a.pgm b.ppm;a.pgm b.pnm;a.pgm b.pbm;a.pbm b.pgm;a.ppm b.pgm;a.pgm secret/b.pgm;secret/a.pgm b.pgm;
 fixed/a.pgm b.pgm;a.pgm fixed/b.pgm;link/a.pgm b.pgm;a.pgm link/b.pgm;fixed/../secret/a.pgm b.pgm;a.pgm pgm:-;pgm:- b.pgm;a.pgm b%d.pgm;canvas:red b.pgm;
 xc:red b.pgm;a.pgm null:;a.pgm -format %[mean] info:b.txt;a.pgm -resize 101x1! b.pgm;a.pgm -resize 100x1! b.pgm;a.pgm -limit width 1KP -resize 101x1! b.pgm;
-a.pgm -limit width 2 -resize 3x1! b.pgm;mogrify -flip a.pgm;mogrify -flip fixed/a.pgm;identify secret/a.pgm;-limit throttle 3 -limit file 3 -limit time 2hours -list resource null:`
+a.pgm -limit width 2 -resize 3x1! b.pgm;mogrify -flip a.pgm;mogrify -flip fixed/a.pgm;identify secret/a.pgm;-limit throttle 3 -limit file 3 -limit thread 1 -limit time 2hours -list resource null:`
 
 // limitLines are the command lines for the limits without a policy file. The character ; is between two command lines.
 const limitLines = `-limit width 8KP -limit height 1KB -limit area 32MP -limit list-length 1000 -limit memory 512MiB -limit map 1e9 -limit file 77 -limit thread 1 -limit time 2hours -list resource null:;
