@@ -64,15 +64,14 @@ func (s Space) Decode(c [3]float64) [3]float64 {
 	return [3]float64{p.x, p.y, p.z}
 }
 
-// Of returns the brightness of a color.
+// Intensity returns the function that calculates the brightness of a color from its samples of red, green and blue.
 //
 // Parameters:
-//   - red, green, blue: the samples of the color.
+//   - method: the calculation.
 //   - space: the color space of the samples.
-func (i Intensity) Of(red, green, blue float64, space raster.Colorspace) float64 {
-	v := i.of(pixel{x: red, y: green, z: blue}, space)
-	if i == MeanSquare { // ImageMagick has a different range for this method if the result is not a gray image.
-		v /= raster.Max
+func Intensity(method raster.Intensity, space raster.Colorspace) func(red, green, blue float64) float64 {
+	light := transfer(method, space == raster.SRGB, space == raster.RGB)
+	return func(red, green, blue float64) float64 {
+		return brightness(method, pixel{x: red, y: green, z: blue}.each(light))
 	}
-	return v
 }

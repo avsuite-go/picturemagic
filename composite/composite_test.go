@@ -20,7 +20,6 @@ import (
 	"strconv"
 	"testing"
 
-	"github.com/avsuite-go/picturemagic/colors"
 	"github.com/avsuite-go/picturemagic/internal/reftest"
 	"github.com/avsuite-go/picturemagic/raster"
 	"github.com/avsuite-go/picturemagic/transform"
@@ -79,7 +78,7 @@ func arguments(method Method, o Options) []string {
 	if o.Space != raster.SRGB {
 		define("compose:colorspace", o.Space.String())
 	}
-	if o.Intensity != colors.IntensityUnknown {
+	if o.Intensity != raster.IntensityUnknown {
 		args = append(args, "-intensity", o.Intensity.String())
 	}
 	if o.Virtual != transform.VirtualUnknown {
@@ -191,9 +190,9 @@ func TestOptions(t *testing.T) {
 		Luminize:    {{Space: raster.LCHuv}, {Space: raster.HSI}},
 		Saturate:    {{Space: raster.HSV}, {Space: raster.YCbCr}},
 
-		Bumpmap:          {{Intensity: colors.Rec601Luma}},
-		CopyAlpha:        {{Intensity: colors.Average}, {Intensity: colors.RootMeanSquare, Channels: some}},
-		LightenIntensity: {{Intensity: colors.MeanSquare}, {Intensity: colors.Brightness}},
+		Bumpmap:          {{Intensity: raster.Rec601Luma}},
+		CopyAlpha:        {{Intensity: raster.Average}, {Intensity: raster.RootMeanSquare, Channels: some}},
+		LightenIntensity: {{Intensity: raster.MeanSquare}, {Intensity: raster.Brightness}},
 
 		Copy:      {{X: 8, Y: -4}, {X: 100}, {Channels: some}, {Channels: some, Area: CanvasArea}, {NoClamp: true, X: -2}},
 		Intensity: {{X: 8, Y: -4}, {Channels: some}},
