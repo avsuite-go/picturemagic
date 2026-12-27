@@ -120,7 +120,7 @@ func Relabel(m *raster.Image, space raster.Colorspace, more ...raster.Channel) (
 		return nil, err
 	}
 	if result.Type = m.Type; space != m.Space {
-		setLight(result)
+		SetLight(result)
 		if space == raster.CMYK {
 			result.Type = m.Type
 		}
@@ -130,13 +130,17 @@ func Relabel(m *raster.Image, space raster.Colorspace, more ...raster.Channel) (
 
 // setMetadata sets the metadata after a conversion to a new color space.
 func setMetadata(m *raster.Image) {
-	m.Profiles.Delete("icc")
-	m.Profiles.Delete("icm")
-	setLight(m)
+	m.RemoveProfile("icc")
+	m.RemoveProfile("icm")
+	SetLight(m)
 }
 
-// setLight sets the gamma and the intent for a new color space. The type changes only for gray and for CMYK.
-func setLight(m *raster.Image) {
+// SetLight sets the gamma and the intent for a new color space. The type changes only for gray and for CMYK. The
+// function changes the image.
+//
+// Parameters:
+//   - m: the image, which already has the new color space.
+func SetLight(m *raster.Image) {
 	m.Gamma, m.Chromaticities, m.Intent = 1/2.2, nil, raster.Perceptual
 	switch m.Space {
 	case raster.GRAY:

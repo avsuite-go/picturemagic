@@ -219,7 +219,7 @@ func (c *Call) addProfile(p *Picture, text string) error {
 	if err != nil {
 		return fmt.Errorf("unable to open file '%s': %w", n.path, reason(err))
 	}
-	p.Profiles.Set(strings.ToLower(name), data)
+	p.SetProfile(name, data)
 	return nil
 }
 
