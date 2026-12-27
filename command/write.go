@@ -211,7 +211,7 @@ func (s *Session) encode(w io.Writer, images []*Picture, f *format.Format) error
 	options.Quality = max(int(s.Settings.Number("quality", 0)), 0)
 	list := make([]*raster.Image, len(images))
 	for i, p := range images {
-		list[i] = p.Image
+		list[i] = p.withLayer(&s.Settings.Properties)
 		for name, value := range p.Artifacts.All {
 			options.Defines.Set(name, value)
 		}
