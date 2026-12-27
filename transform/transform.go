@@ -82,13 +82,13 @@ func ScalePage(m *raster.Image, width, height int) raster.Page {
 	return page
 }
 
-// newFilled makes an image with one color. A gray image becomes a color image if the color is not gray.
+// NewFilled makes an image with one color. A gray image becomes a color image if the color is not gray.
 //
 // Parameters:
 //   - m: the image that gives the channels and the metadata.
 //   - width, height: the size in pixels.
 //   - color: the color. Refer to [Conform].
-func newFilled(m *raster.Image, width, height int, color raster.Color) (*raster.Image, error) {
+func NewFilled(m *raster.Image, width, height int, color raster.Color) (*raster.Image, error) {
 	if !m.Has(raster.Green) && !color.IsGray() && m.Space != raster.GRAY {
 		// The other metadata and the size come from the arguments, thus one pixel is sufficient.
 		small, err := m.NewLike(1, 1)
@@ -142,7 +142,7 @@ func direct(m *raster.Image, alpha, color bool) (*raster.Image, error) {
 func TransparentPixel(m *raster.Image, width, height int) (*raster.Image, error) {
 	color := m.Background
 	color.Alpha = 0
-	result, err := newFilled(m, 1, 1, color)
+	result, err := NewFilled(m, 1, 1, color)
 	if err == nil {
 		result.Page, result.AlphaMode = raster.Page{Width: width, Height: height, X: -1, Y: -1}, raster.AlphaBlend
 	}

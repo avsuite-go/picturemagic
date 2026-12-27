@@ -159,8 +159,11 @@ func (w *writer) header(number, count int) {
 	if m.Resolution.X != 0 || m.Resolution.Y != 0 {
 		line("resolution=%.6gx%.6g", m.Resolution.X, m.Resolution.Y)
 	}
-	p := m.Page
-	line("page=%dx%d%+d%+d", cmp.Or(p.Width, m.Width()), cmp.Or(p.Height, m.Height()), p.X, p.Y)
+	if p := m.Page; p.Width != 0 || p.Height != 0 {
+		line("page=%dx%d%+d%+d", p.Width, p.Height, p.X, p.Y)
+	} else if p.X != 0 || p.Y != 0 {
+		line("page=%+d%+d", p.X, p.Y)
+	}
 	w.animation(line, number, count)
 	if m.Intent != raster.IntentUnknown {
 		line("rendering-intent=%v", m.Intent)
