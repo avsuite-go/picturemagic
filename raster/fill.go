@@ -71,19 +71,19 @@ func (m *Image) Direct(alpha, color bool) (*Image, error) {
 
 // NewFilled makes an image with the color space and the metadata of another image, and with one color in all pixels.
 //
-// The result has an alpha channel if the other image has one, or if the color is not opaque. The result of a gray image has three
+// The result has an alpha channel if the other image has one, or if the color is not opaque. The result of a [GRAY] image has three
 // color channels if the color is not gray. The result has no palette.
 //
 // Parameters:
 //   - width, height: the size in pixels.
-//   - color: the color, in the color space [SRGB].
+//   - color: the color, in the color space of the image. The function does no conversion.
 func (m *Image) NewFilled(width, height int, color Color) (*Image, error) {
 	space := m.Space
-	if space == GRAY && !color.IsGray() {
+	if len(space.Channels()) == 1 && !color.IsGray() {
+		if space != GRAY {
+			return nil, fmt.Errorf("from %v to %v: %w", space, SRGB, ErrConversion)
+		}
 		space = SRGB
-	}
-	if !space.IsSRGBCompatible() {
-		return nil, fmt.Errorf("from %v to %v: %w", SRGB, space, ErrConversion)
 	}
 	var more []Channel
 	if m.Has(Alpha) || color.Alpha != Max {
@@ -94,7 +94,7 @@ func (m *Image) NewFilled(width, height int, color Color) (*Image, error) {
 		return nil, err
 	}
 	result.Depth, result.Metadata = m.Depth, m.Metadata.Clone()
-	values := [channelCount]float32{Red: color.Red, Green: color.Green, Blue: color.Blue, Alpha: color.Alpha}
+	values := [channelCount]float32{Red: color.Red, Green: color.Green, Blue: color.Blue, Black: color.Black, Alpha: color.Alpha}
 	for i, channel := range result.channels {
 		result.Pix[i] = values[channel]
 	}

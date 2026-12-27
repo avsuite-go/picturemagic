@@ -114,7 +114,10 @@ func TestNewFilled(t *testing.T) {
 			t.Errorf("%v gives %v", c.color, got.Pix)
 		}
 	}
-	if _, err := image(t, CMYK, nil, 0, 0, 0, 0).NewFilled(1, 1, White); !errors.Is(err, ErrConversion) {
+	if got, err := image(t, CMYK, nil, 0, 0, 0, 0).NewFilled(1, 1, Color{1, 2, 3, 4, Max}); err != nil || !slices.Equal(got.Pix, []float32{1, 2, 3, 4}) {
+		t.Errorf("CMYK gives %v and %v", got, err)
+	}
+	if _, err := image(t, LinearGRAY, nil, 0).NewFilled(1, 1, Color{Red: 1, Alpha: Max}); !errors.Is(err, ErrConversion) {
 		t.Errorf("the error is %v", err)
 	}
 }
