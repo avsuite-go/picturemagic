@@ -163,7 +163,9 @@ func cornerBox(m *raster.Image, options TrimOptions) geometry.Rect {
 			box.X = 0
 		}
 	}
-	corner := func(x, y int) raster.Matcher { return raster.NewMatcher(m, m.ColorAt(x, y), options.Fuzz) }
+	corner := func(x, y int) raster.Matcher {
+		return raster.NewMatcher(m, m.ColorAt(x, y), options.Fuzz, options.Fuzz)
+	}
 	topLeft, topRight := corner(0, 0), corner(width-1, 0)
 	bottomLeft, bottomRight := corner(0, height-1), corner(width-1, height-1)
 
@@ -205,7 +207,7 @@ func trimByCount(m *raster.Image, options TrimOptions) (geometry.Rect, error) {
 		if options.Background.Color != nil {
 			color = *options.Background.Color
 		}
-		matcher, n, count := raster.NewMatcher(m, color, options.Fuzz), len(m.Channels()), 0
+		matcher, n, count := raster.NewMatcher(m, color, options.Fuzz, options.Fuzz), len(m.Channels()), 0
 		for y := area.Y; y < area.Y+area.Height; y++ {
 			for p := m.Row(y)[area.X*n : (area.X+area.Width)*n]; len(p) > 0; p = p[n:] {
 				if !matcher.Match(p) {

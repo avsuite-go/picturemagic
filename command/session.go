@@ -97,6 +97,7 @@ type Session struct {
 	settings []Settings   // The settings outside of the open braces and parentheses.
 	registry raster.Properties
 	start    time.Time
+	failure  error // The problem in an expression in a percent escape. The program stops after the option.
 }
 
 // NewSession returns a session without images.
@@ -113,6 +114,14 @@ func (s *Session) Warn(err error) {
 	if err != nil && !s.quiet {
 		s.show(err)
 	}
+}
+
+// fail keeps a problem that stops the program after the current option. If there is a problem before this one, fail shows that one.
+func (s *Session) fail(err error) {
+	if s.failure != nil {
+		s.show(s.failure)
+	}
+	s.failure = err
 }
 
 // show writes a message to the user.

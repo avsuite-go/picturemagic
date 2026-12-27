@@ -71,7 +71,16 @@ func (s *Session) Do(name string, args ...string) error {
 	}
 	s.sync()
 	h := o.handler()
-	return s.steps(o, h, args[:o.Args])
+	if err := s.steps(o, h, args[:o.Args]); err != nil {
+		if s.failure != nil {
+			s.show(s.failure)
+		}
+		s.failure = nil
+		return err
+	}
+	err := s.failure
+	s.failure = nil
+	return err
 }
 
 // steps calls the functions of an option: first the setting, then the operation without images, then the operations for images.
@@ -145,7 +154,8 @@ func (s *Session) steps(o *Option, h Handler, args []string) error {
 //   - operation: the operation.
 func (s *Session) each(call func(*Picture) (*Call, error), operation func(*Call, *Picture) ([]*Picture, error)) error {
 	var result []*Picture
-	for _, p := range s.Images {
+	s.Images = slices.Clone(s.Images)
+	for i, p := range s.Images {
 		c, err := call(p)
 		if err != nil {
 			return err
@@ -155,6 +165,9 @@ func (s *Session) each(call func(*Picture) (*Call, error), operation func(*Call,
 			return err
 		}
 		result = append(result, images...)
+		if len(images) == 1 {
+			s.Images[i] = images[0] // An expression for the next image can use the new image.
+		}
 	}
 	s.Images = result
 	return nil

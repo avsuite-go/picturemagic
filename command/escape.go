@@ -151,8 +151,15 @@ func (s *Session) named(p *Picture, name string) (string, bool) {
 	for prefix, table := range map[string]*raster.Properties{"option:": &s.Settings.Properties, "artifact:": &artifacts,
 		"property:": &properties} {
 		if key, found := cutPrefix(name, prefix); found {
-			return lookUp(table, key)
+			value, known := lookUp(table, key)
+			if !known && prefix == "artifact:" {
+				return s.Settings.Get(key) // The settings are the usual values of the artifacts.
+			}
+			return value, known
 		}
+	}
+	if v, found := s.calculate(p, name); found {
+		return v, true
 	}
 	if v, found := properties.Get(name); found {
 		return v, true

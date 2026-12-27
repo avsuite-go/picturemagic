@@ -12,19 +12,6 @@
 // Package all registers all formats of PictureMagic. Import it for its effect:
 //
 //	import _ "github.com/avsuite-go/picturemagic/format/all"
+//
+// Each format has its own file, thus pull requests with different formats do not change the same file.
 package all
-
-import (
-	_ "github.com/avsuite-go/picturemagic/format/bmp"    // BMP, BMP2, BMP3, DIB, ICODIB.
-	_ "github.com/avsuite-go/picturemagic/format/canvas" // XC, CANVAS, NULL.
-	_ "github.com/avsuite-go/picturemagic/format/gif"    // GIF, GIF87.
-	_ "github.com/avsuite-go/picturemagic/format/ico"    // CUR, ICN, ICO, ICON.
-	_ "github.com/avsuite-go/picturemagic/format/jp2"    // J2C, J2K, JP2, JPC, JPM, JPT.
-	_ "github.com/avsuite-go/picturemagic/format/jpeg"   // JPE, JPEG, JPG, JPS, MPO, PJPEG.
-	_ "github.com/avsuite-go/picturemagic/format/miff"   // MIFF.
-	_ "github.com/avsuite-go/picturemagic/format/png"    // PNG, PNG00, PNG8, PNG24, PNG32, PNG48, PNG64.
-	_ "github.com/avsuite-go/picturemagic/format/pnm"    // PBM, PGM, PPM, PNM, PAM, PFM, PHM.
-	_ "github.com/avsuite-go/picturemagic/format/raw"    // RGB, GRAY, CMYK, BGR, YCBCR, YUV, UYVY, BAYER, MONO, MAP and their variants.
-	_ "github.com/avsuite-go/picturemagic/format/tiff"   // TIFF, TIF, TIFF64, PTIF, GROUP4.
-	_ "github.com/avsuite-go/picturemagic/format/webp"   // WEBP.
-)
