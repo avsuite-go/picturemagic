@@ -109,6 +109,11 @@ var lines = [][]string{
 	{"noise.ppm", "-monochrome", "out.pbm"}, {"noise.ppm", "-type", "grayscale", "out.ppm"}, {"noise.ppm", "-depth", "3", "out.ppm"}, {"noise.ppm", "+depth", "out.ppm"},
 	{"noise.ppm", "-normalize", "out.ppm"}, {"noise.ppm", "-contrast-stretch", "5%x10%", "out.ppm"}, {"noise.ppm", "-contrast-stretch", "2", "out.ppm"},
 	{"noise.ppm", "-threshold", "40%", "out.ppm"}, {"noise.ppm", "+threshold", "out.ppm"}, {"noise.ppm", "-remap", "red.ppm", "out.ppm"}, {"noise.ppm", "red.ppm", "+remap", "out.pam"},
+	// The color tables.
+	{"noise.ppm", "gray.pgm", "-clut", "out.ppm"}, {"noise.ppm", "red.ppm", "gray.pgm", "-clut", "out.ppm"}, {"noise.ppm", "-clut", "out.ppm"},
+	{"gray.pgm", "noise.ppm", "-interpolate", "catrom", "-virtual-pixel", "tile", "-clut", "out.ppm"}, {"noise.ppm", "-hald-clut", "out.ppm"},
+	{"noise.ppm", "gray.pgm", "-channel", "G", "-interpolate", "integer", "-clut", "out.ppm"}, {"noise.ppm", "pair.pam", "-clut", "out%d.ppm"},
+	{"gray.pgm", "red.ppm", "noise.ppm", "-interpolate", "nearest", "-hald-clut", "out.pam"}, {"noise.ppm", "gray.pgm", "+clut", "out.ppm"},
 	// The operations for the values of the pixels.
 	{"noise.ppm", "-evaluate", "add", "10%", "out.ppm"},
 	{"noise.ppm", "-evaluate", "sin", "3", "out.ppm"},

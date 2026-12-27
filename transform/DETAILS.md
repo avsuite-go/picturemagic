@@ -24,6 +24,8 @@ The color comes from one of two parts:
 
 `source` supplies the pixels that are outside of the image. It has one case for each virtual pixel method.
 
+Other packages use `Sampler` to get the color at any position with the same methods.
+
 The number of bits has an effect on the result:
 
 - `equations.go` calculates with 64 bits of precision, because the C program uses the type `long double`.
