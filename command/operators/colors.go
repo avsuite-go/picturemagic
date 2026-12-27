@@ -19,6 +19,7 @@ package operators
 
 import (
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/avsuite-go/picturemagic/colors"
@@ -86,12 +87,15 @@ func dither(c *command.Call) colors.Dither {
 	return colors.NoDither
 }
 
+// lastColors is the name of the setting with the argument of the last option -colors. As in ImageMagick, other options also use it.
+const lastColors = "picturemagic:colors"
+
 // reduction returns the settings for operations that decrease the number of colors.
 //
 // Parameters:
 //   - p: the image that can have its own settings.
 func reduction(c *command.Call, p *command.Picture) colors.ReduceOptions {
-	o := colors.ReduceOptions{Dither: dither(c), TreeDepth: int(c.Settings.Number("treedepth", 0)), Convert: conversion(c)}
+	o := colors.ReduceOptions{Colors: int(c.Settings.Number(lastColors, 256)), Dither: dither(c), TreeDepth: int(c.Settings.Number("treedepth", 0)), Convert: conversion(c)}
 	if text, found := c.Setting(p, "dither:diffusion-amount"); found {
 		o.Diffusion = command.ParseInterval(text, 1)
 	}
@@ -109,6 +113,7 @@ func reduce(c *command.Call, p *command.Picture) (*raster.Image, error) {
 	if o.Colors = command.ParseInteger(c.Arg()); o.Colors <= 0 {
 		return nil, c.Invalid(c.Arg())
 	}
+	c.Settings.Set(lastColors, strconv.Itoa(o.Colors))
 	return colors.Reduce(p.Image, o)
 }
 
@@ -131,9 +136,7 @@ func remapAll(c *command.Call, images []*command.Picture) ([]*command.Picture, e
 	for i, p := range images {
 		list[i] = p.Image
 	}
-	o := reduction(c, images[0])
-	o.Colors = 256
-	list, err := colors.ReduceAll(list, o)
+	list, err := colors.ReduceAll(list, reduction(c, images[0]))
 	if err != nil {
 		return nil, err
 	}

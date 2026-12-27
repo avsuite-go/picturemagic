@@ -90,7 +90,8 @@ func (e *encoder) gray() bool {
 	case '1', '2', '4', '5', 'f', 'h':
 		return true
 	case '7':
-		return !e.m.Has(raster.Green)
+		// As in ImageMagick, an image with a palette and alpha has three color channels in the file.
+		return !e.m.Has(raster.Green) && !(e.m.Has(raster.Index) && e.m.Has(raster.Alpha))
 	default:
 		return false
 	}
@@ -180,7 +181,7 @@ func (e *encoder) selection() []raster.Channel {
 	switch {
 	case e.gray():
 		channels = raster.GRAY.Channels()
-	case e.variant == '7':
+	case e.variant == '7' && e.m.Space == raster.CMYK:
 		channels = e.m.Space.Channels()
 	}
 	if e.variant == '7' && e.m.Has(raster.Alpha) {

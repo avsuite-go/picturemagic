@@ -258,7 +258,7 @@ kernel,Sobel,done,,
 kernel,Square,done,,
 kernel,ThinSe,done,,
 kernel,Unity,done,,
-layers,Coalesce,done,,
+layers,Coalesce,done,,The option -channel has no effect
 layers,Composite,done,,
 layers,Flatten,done,,
 layers,Merge,done,,

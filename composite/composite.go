@@ -82,9 +82,11 @@ func Apply(canvas, source *raster.Image, method Method, o Options) (*raster.Imag
 
 // Draw is the same as [Apply], but it can write the result to the memory of the canvas. Do not use the canvas after the call.
 func Draw(canvas, source *raster.Image, method Method, o Options) (*raster.Image, error) {
-	needsAlpha := method == CopyAlpha || method == ChangeMask
 	kind := canvas.Type
-	canvas, err := canvas.Direct(needsAlpha, false)
+	canvas, err := canvas.Direct(false, false)
+	if err == nil && (method == CopyAlpha || method == ChangeMask) {
+		canvas, err = canvas.Blended()
+	}
 	if err != nil {
 		return nil, err
 	}
