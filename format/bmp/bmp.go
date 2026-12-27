@@ -40,13 +40,13 @@ func init() {
 		"BMP2": "Microsoft Windows bitmap image (V2)",
 		"BMP3": "Microsoft Windows bitmap image (V3)",
 	} {
-		format.Register(&format.Format{Name: name, Description: description, MIME: "image/bmp", Single: true,
+		format.Register(&format.Format{Name: name, Module: "BMP", Description: description, MIME: "image/bmp", Single: true,
 			Detect: isBMP, Decode: decode, Encode: encode})
 	}
 	const packed = "Microsoft Windows 3.X Packed Device-Independent Bitmap"
 	format.Register(
 		&format.Format{Name: "DIB", Description: packed, Single: true, Detect: isDIB, Decode: decodeDIB, Encode: encodeDIB},
-		&format.Format{Name: "ICODIB", Description: packed, Single: true, Decode: decodeIconDIB},
+		&format.Format{Name: "ICODIB", Module: "DIB", Description: packed, Single: true, Decode: decodeIconDIB},
 	)
 }
 

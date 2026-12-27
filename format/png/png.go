@@ -95,7 +95,7 @@ func init() {
 		{Name: "PNG64", Description: "opaque or transparent 64-bit RGBA"},
 		{Name: "PNG8", Description: "8-bit indexed with optional binary transparency"},
 	} {
-		f.MIME, f.Single, f.Decode, f.Encode = "image/png", true, decode, encode
+		f.Module, f.MIME, f.Single, f.Decode, f.Encode = "PNG", "image/png", true, decode, encode
 		format.Register(&f)
 	}
 }

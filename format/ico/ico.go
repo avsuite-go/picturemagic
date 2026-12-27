@@ -35,7 +35,8 @@ const (
 // init registers the names. All names have the same reader and writer.
 func init() {
 	for _, name := range []string{"CUR", "ICN", "ICO", "ICON"} {
-		format.Register(&format.Format{Name: name, Description: "Microsoft icon", Single: name != "ICO", Decode: decode, Encode: encode})
+		format.Register(&format.Format{Name: name, Module: "ICON", Description: "Microsoft icon", Single: name != "ICO",
+			Decode: decode, Encode: encode})
 	}
 }
 

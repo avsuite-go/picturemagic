@@ -25,6 +25,7 @@ import (
 	"time"
 
 	"github.com/avsuite-go/picturemagic/format"
+	"github.com/avsuite-go/picturemagic/policy"
 	"github.com/avsuite-go/picturemagic/raster"
 )
 
@@ -133,6 +134,9 @@ func numbered(images []*Picture) []*Picture {
 //   - f: the format.
 //   - path: the name of the file.
 func (s *Session) writeFile(images []*Picture, f *format.Format, path string) (err error) {
+	if err := s.checkWrite(f, path); err != nil {
+		return err
+	}
 	for _, p := range images {
 		p.File = path
 	}
@@ -155,6 +159,22 @@ func (s *Session) writeFile(images []*Picture, f *format.Format, path string) (e
 		fmt.Fprintln(s.Stdout, s.describe(images[0], 0, len(images)))
 	}
 	return nil
+}
+
+// checkWrite returns an error if the security rules do not permit to write a file.
+//
+// Parameters:
+//   - f: the format.
+//   - path: the name of the file.
+func (s *Session) checkWrite(f *format.Format, path string) error {
+	err := s.Policy.CheckFormat(policy.Write, f.Name, f.Group())
+	if err != nil || f.Name == "NULL" {
+		return err
+	}
+	if path == "" {
+		path = "-"
+	}
+	return s.Policy.CheckPath(policy.Write, path)
 }
 
 // createFile writes a file. It removes the file if there is an error.

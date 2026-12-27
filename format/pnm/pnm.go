@@ -48,7 +48,7 @@ func init() {
 		{format.Format{Name: "PNM", Description: "Portable anymap", MIME: "image/x-portable-pixmap"}, ""},
 		{format.Format{Name: "PPM", Description: "Portable pixmap format (color)", MIME: "image/x-portable-pixmap"}, "36"},
 	} {
-		v.Decode, v.Encode = decode, encode
+		v.Module, v.Decode, v.Encode = "PNM", decode, encode
 		v.Detect = func(start []byte) bool {
 			return len(start) >= 2 && start[0] == 'P' && strings.IndexByte(v.variants, start[1]) >= 0
 		}

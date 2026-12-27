@@ -17,10 +17,10 @@ package command
 
 import (
 	"fmt"
-	"os"
 	"slices"
 	"strings"
 
+	"github.com/avsuite-go/picturemagic/internal/glob"
 	"github.com/avsuite-go/picturemagic/raster"
 )
 
@@ -36,7 +36,7 @@ func (s *Session) Expand(p *Picture, text string) (string, error) {
 	}
 	text = strings.TrimLeft(text, " \t\r\n\v\f")
 	if name, found := strings.CutPrefix(text, "@"); found && exists(name) {
-		data, err := os.ReadFile(name)
+		data, err := s.readList(name)
 		return string(data), err
 	}
 	var b strings.Builder
@@ -180,7 +180,7 @@ func lookUp(table *raster.Properties, name string) (string, bool) {
 	}
 	var lines []string
 	for key, value := range table.All {
-		if match(key, name, true) {
+		if glob.Fold(key, name) {
 			lines = append(lines, key+"="+value+"\n")
 		}
 	}
