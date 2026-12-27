@@ -67,6 +67,7 @@ var timing = regexp.MustCompile(`[0-9.]+u [0-9]+:[0-9.]+|[0-9]{4}-[0-9]{2}-[0-9]
 // sources are the files for the tests.
 var sources = map[string]string{
 	"correct.cdl": "<a><ColorCorrection><SOPNode><Slope>1.1 0.9</Slope><Offset>0 0.1 -0.1</Offset></SOPNode><SATNode><Saturation>0.7</Saturation></SATNode></ColorCorrection></a>",
+	"kernel.txt":  "3x1: 1 2 1;\n1x3: 1,2,1\n",
 	"red.ppm":     "P3 4 3 255" + strings.Repeat(" 255 0 0", 12),
 	"gray.pgm":    "P2 3 2 255 0 50 100 150 200 255",
 	"noise.ppm":   "P3 4 4 255 200 13 77 9 44 180 91 91 5 250 251 3 0 0 0 128 7 66 31 99 240 17 230 60 88 12 190 140 140 140 5 80 20 222 33 111 70 160 210 255 255 255 45 3 9 180 200 100",
@@ -252,7 +253,7 @@ func TestReference(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	for _, args := range append(lines, transformLines()...) {
+	for _, args := range slices.Concat(lines, transformLines(), neighborLines()) {
 		var want, got result
 		output, err := program.Try(nil, args...)
 		if e, failed := err.(*exec.ExitError); failed {

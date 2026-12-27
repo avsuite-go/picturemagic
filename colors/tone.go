@@ -313,7 +313,7 @@ func Sepia(m *raster.Image, limit float64, channels raster.Selection) (*raster.I
 	}
 	m.Type = raster.TypeUnknown
 	r, g, b := m.ColorOffsets()
-	brightness := intensity(m)
+	brightness := Meter(m)
 	tone := func(light, from float64) float32 {
 		if light > from {
 			return raster.Max

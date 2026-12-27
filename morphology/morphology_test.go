@@ -17,7 +17,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/avsuite-go/picturemagic/colors"
 	"github.com/avsuite-go/picturemagic/internal/reftest"
 	"github.com/avsuite-go/picturemagic/raster"
 	"github.com/avsuite-go/picturemagic/transform"
@@ -120,8 +119,8 @@ func TestSettings(t *testing.T) {
 		"-virtual-pixel Transparent -morphology Convolve Gaussian:0x1":    {Virtual: transform.VirtualTransparent},
 		"-virtual-pixel Mirror -morphology Distance Chebyshev":            {Virtual: transform.VirtualMirror},
 		"-virtual-pixel Black -morphology Edge Disk:3":                    {Virtual: transform.VirtualBlack},
-		"-intensity Brightness -morphology ErodeIntensity Disk:2":         {Intensity: colors.Brightness},
-		"-intensity Rec601Luma -morphology DilateIntensity Disk:2":        {Intensity: colors.Rec601Luma},
+		"-intensity Brightness -morphology ErodeIntensity Disk:2":         {},
+		"-intensity Rec601Luma -morphology DilateIntensity Disk:2":        {},
 		"-define convolve:bias=1000 -morphology Correlate Sobel":          {Bias: 1000},
 		"-define convolve:scale=0.7,2! -morphology Convolve Gaussian:0x1": {Scale: &Scale{0.7, NormalizeSum, 2}},
 		"-define convolve:scale=3^ -morphology Convolve Sobel":            {Scale: &Scale{3, NormalizeEach, 0}},
@@ -134,7 +133,81 @@ func TestSettings(t *testing.T) {
 		}
 		c := calculation{args, func(m *raster.Image, o Options) (*raster.Image, error) { return Apply(m, method, 1, kernels, o) }}
 		for kind, m := range reftest.Kinds(t, 23, 17) {
+			if words[0] == "-intensity" {
+				m.Intensity, _ = raster.ParseIntensity(words[1])
+			}
 			t.Run(kind+"/"+args, func(t *testing.T) { c.apply(t, reference, m, "", o, 0) })
+		}
+	}
+}
+
+// TestErrors examines calls that are not correct.
+func TestErrors(t *testing.T) {
+	m := reftest.Noise(t, 3, 2, raster.SRGB)
+	kernels, err := ParseKernels("Square")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, f := range map[string]func() (*raster.Image, error){
+		"no kernel":      func() (*raster.Image, error) { return Apply(m, Dilate, 1, nil, Options{}) },
+		"no method":      func() (*raster.Image, error) { return Apply(m, MethodUnknown, 1, kernels, Options{}) },
+		"unknown method": func() (*raster.Image, error) { return Apply(m, 200, 1, kernels, Options{}) },
+	} {
+		if got, err := f(); err == nil {
+			t.Errorf("%s: the result is %v", name, got)
+		}
+	}
+	if got, err := Apply(m, Dilate, 0, kernels, Options{}); err != nil || got != m {
+		t.Errorf("no iterations: the result is %v, %v", got, err)
+	}
+}
+
+// FuzzKernels reads kernels with errors, and uses the correct ones.
+func FuzzKernels(f *testing.F) {
+	for text := range strings.SplitSeq(kernelTexts, "|") {
+		f.Add(text, uint8(Convolve))
+	}
+	m := reftest.Noise(f, 5, 4, raster.SRGB, raster.Alpha)
+	f.Fuzz(func(t *testing.T, text string, method uint8) {
+		kernels, err := ParseKernels(text)
+		if err != nil {
+			return
+		}
+		size := 0
+		for _, k := range kernels {
+			size += len(k.Values)
+		}
+		if size > 10000 {
+			return // The calculation is correct, but it takes a long time.
+		}
+		if _, err = Apply(m, 1+Method(method)%Voronoi, 2, kernels, Options{}); err != nil {
+			t.Error(err)
+		}
+	})
+}
+
+// BenchmarkMethods measures the time for a large image.
+func BenchmarkMethods(b *testing.B) {
+	for _, kind := range []string{"color", "color alpha"} {
+		m := reftest.Kinds(b, 1920, 1080)[kind]
+		for _, c := range []struct {
+			method Method
+			kernel string
+		}{
+			{Convolve, "Blur:0x2"}, {Convolve, "Gaussian:0x2"}, {Convolve, "Laplacian:0"}, {Dilate, "Square:1"}, {Erode, "Disk:7"}, {Erode, "Disk:30"},
+			{DilateIntensity, "Disk:3"}, {HitAndMiss, "Edges"}, {Distance, "Euclidean"}, {IterativeDistance, "Euclidean"},
+		} {
+			kernels, err := ParseKernels(c.kernel)
+			if err != nil {
+				b.Fatal(err)
+			}
+			b.Run(kind+"/"+c.method.String()+" "+c.kernel, func(b *testing.B) {
+				for b.Loop() {
+					if _, err := Apply(m, c.method, 1, kernels, Options{}); err != nil {
+						b.Fatal(err)
+					}
+				}
+			})
 		}
 	}
 }

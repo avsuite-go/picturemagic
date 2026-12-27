@@ -16,6 +16,7 @@
 package morphology
 
 import (
+	"github.com/avsuite-go/picturemagic/composite"
 	"github.com/avsuite-go/picturemagic/raster"
 	"github.com/avsuite-go/picturemagic/transform"
 )
@@ -48,9 +49,7 @@ func all(float64) bool { return true }
 func lowerSum(out, from []float64, v float64) {
 	from = from[:len(out)]
 	for i, s := range from {
-		if s += v; s < out[i] {
-			out[i] = s
-		}
+		out[i] = min(out[i], s+v)
 	}
 }
 
@@ -60,9 +59,9 @@ func lowerSum(out, from []float64, v float64) {
 // Parameters:
 //   - m: the image. It does not change.
 //   - k: the kernel. Its values are the distances from the pixel in the center to the others.
-//   - opaque: remove the alpha channel.
+//   - keepAlpha: the result has the alpha channel of the image.
 //   - o: the settings.
-func measureDistance(m *raster.Image, k *Kernel, opaque bool, o *Options) (*raster.Image, error) {
+func measureDistance(m *raster.Image, k *Kernel, keepAlpha bool, o *Options) (*raster.Image, error) {
 	view, err := transform.NewView(m, o.Virtual)
 	if err != nil {
 		return nil, err
@@ -90,8 +89,8 @@ func measureDistance(m *raster.Image, k *Kernel, opaque bool, o *Options) (*rast
 	for y := out.Height() - 1; y >= 0; y-- {
 		s.row(y, below, -1)
 	}
-	if opaque && out.Has(raster.Alpha) {
-		return withoutAlpha(out)
+	if keepAlpha { // If the image has no alpha channel, its brightness becomes the alpha channel.
+		return composite.Draw(out, m, composite.CopyAlpha, composite.Options{Area: composite.SourceArea, Channels: o.Channels})
 	}
 	return out, nil
 }
@@ -136,18 +135,4 @@ func (s *sweep) row(y int, cells []cell, step int) {
 			out[x*s.n+i] = sample(v)
 		}
 	}
-}
-
-// withoutAlpha returns an image without the alpha channel.
-func withoutAlpha(m *raster.Image) (*raster.Image, error) {
-	result, err := raster.New(m.Width(), m.Height(), m.Space)
-	if err != nil {
-		return nil, err
-	}
-	result.Type, result.Depth, result.Metadata = m.Type, m.Depth, m.Metadata.Clone()
-	colors, n := len(result.Channels()), len(m.Channels())
-	for i := range result.Pix {
-		result.Pix[i] = m.Pix[i/colors*n+i%colors]
-	}
-	return result, nil
 }

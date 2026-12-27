@@ -20,7 +20,6 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/avsuite-go/picturemagic/colors"
 	"github.com/avsuite-go/picturemagic/command"
 	"github.com/avsuite-go/picturemagic/composite"
 	"github.com/avsuite-go/picturemagic/geometry"
@@ -74,7 +73,7 @@ func init() {
 
 // convolve calculates the sum of the pixels around each pixel, with a weight for each of them. The sum of the weights becomes 1.
 func convolve(c *command.Call, p *command.Picture) (*raster.Image, error) {
-	kernels, err := morphology.ParseKernels(c.Arg())
+	kernels, err := parseKernels(c, c.Arg())
 	if err != nil {
 		return nil, c.Invalid(c.Arg())
 	}
@@ -91,26 +90,42 @@ func applyMorphology(c *command.Call, p *command.Picture) (*raster.Image, error)
 	}
 	name, _ := command.MatchName("morphology", text[:end])
 	method, known := morphology.ParseMethod(name)
+	if name == "Undefined" { // The name is correct, but there is no calculation.
+		c.Warn(fmt.Errorf("invalid option '%s'", c.Arg()))
+		return p.Image, nil
+	}
 	if !known {
 		return nil, fmt.Errorf("unrecognized function '%s' '%s'", c.Option.Name, c.Arg())
 	}
 	iterations := 1
-	if count := strings.TrimLeft(text[end:], ":, \t"); count != "" {
+	separator := strings.TrimLeft(text[end:], " \t")
+	if count := strings.TrimLeft(separator, ":, \t"); count != "" && separator != count {
 		iterations = command.ParseInteger(count)
 	}
-	kernels, err := morphology.ParseKernels(c.Args[1])
+	kernels, err := parseKernels(c, c.Args[1])
 	if err != nil {
 		return nil, fmt.Errorf("unable to parse kernel '%s' '%s': %w", c.Option.Name, c.Args[1], err)
 	}
 	return morphology.Apply(p.Image, method, iterations, kernels, morphologyOptions(c, p))
 }
 
+// parseKernels reads the argument for the kernels. If it starts with the character "@", the rest of it is the name of a file.
+func parseKernels(c *command.Call, text string) ([]*morphology.Kernel, error) {
+	if name, found := strings.CutPrefix(text, "@"); found {
+		data, err := c.ReadList(name)
+		if err != nil {
+			return nil, err
+		}
+		text = string(data)
+	}
+	return morphology.ParseKernels(text)
+}
+
 // morphologyOptions returns the settings for an image. A value that is not correct causes a warning and has no effect.
 func morphologyOptions(c *command.Call, p *command.Picture) morphology.Options {
 	o := morphology.Options{
-		Channels:  p.Selection,
-		Virtual:   named(c, p, "virtual-pixel", "virtualpixel", transform.ParseVirtualPixel),
-		Intensity: named(c, p, "intensity", "pixelintensity", colors.ParseIntensity),
+		Channels: p.Selection,
+		Virtual:  named(c, p, "virtual-pixel", "virtualpixel", transform.ParseVirtualPixel),
 	}
 	if text, found := numericSetting(c, p, "convolve:bias"); found {
 		o.Bias = command.ParseInterval(text, raster.Max+1)

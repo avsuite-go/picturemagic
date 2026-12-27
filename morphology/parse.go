@@ -18,7 +18,6 @@ package morphology
 import (
 	"fmt"
 	"math"
-	"os"
 	"strings"
 
 	"github.com/avsuite-go/picturemagic/geometry"
@@ -57,16 +56,7 @@ func token(text string) (first, rest string) {
 //     that turn by 45 degrees, turn by 90 degrees, or are mirrored.
 //   - The size, the position of the origin and the values, such as "3x3+1+1: 0,1,0 1,-,1 0,1,0". The values "-" and "nan" are not a part
 //     of the kernel. Without a size, the kernel is a square.
-//
-// If the text starts with the character "@", the rest of it is the name of a file with the kernels.
 func ParseKernels(text string) ([]*Kernel, error) {
-	if name, found := strings.CutPrefix(text, "@"); found {
-		data, err := os.ReadFile(name)
-		if err != nil {
-			return nil, err
-		}
-		text = string(data)
-	}
 	var kernels []*Kernel
 	for part := range strings.SplitSeq(text, ";") {
 		first, _ := token(part)

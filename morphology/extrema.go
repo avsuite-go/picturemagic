@@ -19,6 +19,7 @@ import (
 	"math"
 	"math/bits"
 
+	"github.com/avsuite-go/picturemagic/colors"
 	"github.com/avsuite-go/picturemagic/raster"
 )
 
@@ -52,51 +53,59 @@ func (p *pass) spans(cells []cell) (list []span, levels int) {
 // erode finds the smallest sample in the area. The area always includes the pixel itself.
 func erode(p *pass) func() worker {
 	cells := p.cells(false, func(v float64) bool { return v >= 0.5 })
-	return p.smallest(cells, 1, func(least, center float32) float32 { return min(least, center) })
+	return p.smallest(cells, 0, func(least int32, center float32) float32 { return min(fromKey(least), center) })
 }
 
-// dilate finds the largest sample in the area. It is the smallest one with the opposite sign.
+// dilate finds the largest sample in the area. It is the smallest one in the opposite order.
 func dilate(p *pass) func() worker {
 	cells := p.cells(true, func(v float64) bool { return v > 0.5 })
-	return p.smallest(cells, -1, func(least, _ float32) float32 {
-		if math.IsInf(float64(least), 1) { // The kernel does not select a pixel.
+	return p.smallest(cells, -1, func(least int32, _ float32) float32 {
+		if least == math.MaxInt32 { // The kernel does not select a pixel.
 			return 0
 		}
-		return -least
+		return fromKey(^least)
 	})
 }
+
+// toKey changes a sample to an integer. The integers have the same order as the samples, and the processor compares them faster.
+func toKey(v float32) int32 {
+	bits := int32(math.Float32bits(v))
+	return bits ^ bits>>31&math.MaxInt32 // The bits of a negative number are in the opposite order.
+}
+
+// fromKey changes the result of [toKey] to the sample.
+func fromKey(key int32) float32 { return math.Float32frombits(uint32(key ^ key>>31&math.MaxInt32)) }
 
 // smallest finds the smallest sample in an area.
 //
 // Parameters:
 //   - cells: the values of the kernel that select the area.
-//   - sign: the function multiplies the samples with this number before it compares them.
-//   - finish: the function that calculates the result from the smallest number and from the sample of the pixel itself.
-func (p *pass) smallest(cells []cell, sign float32, finish func(least, center float32) float32) func() worker {
+//   - reverse: the bits that change in each key. The value 0 keeps the order of the samples, and -1 reverses it.
+//   - finish: the function that calculates the result from the smallest key and from the sample of the pixel itself.
+func (p *pass) smallest(cells []cell, reverse int32, finish func(least int32, center float32) float32) func() worker {
 	list, levels := p.spans(cells)
 	return func() worker {
-		// The table has the smallest samples of the groups that start at each pixel. Row n of it has groups with a length of 1<<n.
-		table := make([][]float32, levels)
+		row := make([]float32, p.width*p.n)
+		// The table has the smallest keys of the groups that start at each pixel. Row n of it has groups with a length of 1<<n.
+		table := make([][]int32, levels)
 		for i := range table {
-			table[i] = make([]float32, p.width*p.n)
+			table[i] = make([]int32, p.width*p.n)
 		}
-		var least [][]float32 // The smallest samples for some rows of the result.
+		var least [][]int32 // The smallest keys for some rows of the result.
 		return func(from, to int) {
 			for len(least) < to-from {
-				least = append(least, make([]float32, p.in.Width()*p.n))
+				least = append(least, make([]int32, p.in.Width()*p.n))
 			}
 			for _, row := range least[:to-from] {
 				for i := range row {
-					row[i] = float32(math.Inf(1))
+					row[i] = math.MaxInt32
 				}
 			}
 			// Each row of the image goes to all rows of the result that need it. Thus the function calculates its table only once.
 			for v := range to - from + p.kernel.Height - 1 {
-				p.view.Read(table[0], p.left, from+p.above+v)
-				if sign < 0 {
-					for i, s := range table[0] {
-						table[0][i] = -s
-					}
+				p.view.Read(row, p.left, from+p.above+v)
+				for i, s := range row {
+					table[0][i] = toKey(s) ^ reverse
 				}
 				for level := 1; level < levels; level++ {
 					half := table[level-1]
@@ -122,7 +131,7 @@ func (p *pass) smallest(cells []cell, sign float32, finish func(least, center fl
 }
 
 // merge calculates out = min(a, b).
-func merge(out, a, b []float32) {
+func merge(out, a, b []int32) {
 	a, b = a[:len(out)], b[:len(out)]
 	for i, v := range a {
 		out[i] = min(v, b[i])
@@ -130,7 +139,7 @@ func merge(out, a, b []float32) {
 }
 
 // lower calculates out = min(out, a, b).
-func lower(out, a, b []float32) {
+func lower[T int32 | float32](out, a, b []T) {
 	a, b = a[:len(out)], b[:len(out)]
 	for i, v := range out {
 		out[i] = min(v, a[i], b[i])
@@ -197,7 +206,7 @@ func brightest(p *pass) func() worker { return p.choose(true, -1) }
 //   - sign: the function multiplies the brightness with this number, and selects the pixel with the smallest result.
 func (p *pass) choose(turned bool, sign float64) func() worker {
 	cells := p.cells(turned, func(v float64) bool { return v >= 0.5 })
-	light := p.o.Intensity.Meter(p.in)
+	light := colors.Meter(p.in)
 	return func() worker {
 		rows := p.samples()
 		brightness := newFeed(p.kernel.Height, p.width, func(row []float64, y int) {

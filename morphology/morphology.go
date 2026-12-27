@@ -13,12 +13,12 @@
 
 // Changed: ported to Go from MagickCore/morphology.c and MagickCore/option.c in ImageMagick 7.1.2-39.
 
+// Package morphology has the operations that calculate each pixel from the pixels around it, such as blur, sharpen, dilate and erode.
 package morphology
 
 import (
 	"strings"
 
-	"github.com/avsuite-go/picturemagic/colors"
 	"github.com/avsuite-go/picturemagic/composite"
 	"github.com/avsuite-go/picturemagic/raster"
 	"github.com/avsuite-go/picturemagic/transform"
@@ -51,7 +51,7 @@ const (
 	Thicken                  // The image with the pixels of HitAndMiss.
 	Distance                 // The distance to the nearest black pixel, from two passes over the image.
 	IterativeDistance        // The same, in steps. Each iteration adds one step.
-	Voronoi                  // The same as Distance, but the result has no alpha channel.
+	Voronoi                  // The same as Distance, but the alpha channel does not change.
 )
 
 // methods has the names that ImageMagick uses.
@@ -84,9 +84,8 @@ func ParseMethod(text string) (Method, bool) {
 
 // Options has the settings for [Apply] and for the effects. The zero value is usual.
 type Options struct {
-	Channels  raster.Selection       // The channels that change.
-	Virtual   transform.VirtualPixel // The pixels outside of the image.
-	Intensity colors.Intensity       // The brightness for DilateIntensity and the methods that are similar.
+	Channels raster.Selection       // The channels that change.
+	Virtual  transform.VirtualPixel // The pixels outside of the image.
 
 	Bias  float64 // Correlate and Convolve add this number to each sample.
 	Scale *Scale  // The change of the kernels for Correlate and Convolve.
