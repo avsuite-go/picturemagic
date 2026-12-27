@@ -1,6 +1,6 @@
 kind,name,state,tolerance,note
 format,GROUP4,done,,
-format,PTIF,partial,,Without old JPEG compression and without the layers of Photoshop
-format,TIF,partial,,Without old JPEG compression and without the layers of Photoshop
-format,TIFF,partial,,Without old JPEG compression and without the layers of Photoshop
-format,TIFF64,partial,,Without old JPEG compression and without the layers of Photoshop
+format,PTIF,partial,,Without old JPEG compression
+format,TIF,partial,,Without old JPEG compression
+format,TIFF,partial,,Without old JPEG compression
+format,TIFF64,partial,,Without old JPEG compression

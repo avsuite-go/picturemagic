@@ -68,6 +68,9 @@ func decode(s *format.Source, o *format.DecodeOptions) ([]*raster.Image, error) 
 	if len(images) == 0 {
 		return nil, corrupt("the list of the directories")
 	}
+	if len(images) == 1 {
+		images = append(images, readLayers(images[0], o)...)
+	}
 	return images, nil
 }
 
