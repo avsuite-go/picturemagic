@@ -9,6 +9,7 @@
 | `format/pnm` | PBM, PGM, PPM, PNM, PAM, PFM and PHM. |
 | `format/all` | Registers all formats. |
 | `geometry` | Reads the geometry arguments, such as `50%x20+3-4!`, and applies the gravity. |
+| `colors` | The names of the colors, and the text form of colors, such as `rgb(255,0,0)`. |
 | `cmd/picmagic` | The command-line program. |
 | `internal/number` | Reads numbers with the rules of the C library. |
 | `internal/reftest` | Compares the port with the C program. |
