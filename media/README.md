@@ -1,6 +1,6 @@
 # PictureMagic with more formats
 
-This directory has a second version of the PictureMagic program. It also reads the pictures of current telephones and websites, and it writes HEIC photographs.
+This directory has a second version of the PictureMagic program. It also reads the pictures of current telephones and websites, and it writes HEIC and AVIF files.
 
 ## What it can do
 
@@ -10,7 +10,7 @@ This directory has a second version of the PictureMagic program. It also reads t
 
 It also reads animations and transparent pictures in these formats.
 
-It writes HEIC and HEIF. It cannot write AVIF and AVCI yet.
+It writes HEIC, HEIF and AVIF. It cannot write AVCI.
 
 ## Try it
 
@@ -32,15 +32,21 @@ Make a small HEIC file from a JPEG photograph:
 picmagic photo.jpg -quality 60 photo.heic
 ```
 
+Make a small AVIF file for a website:
+
+```
+picmagic photo.jpg -quality 60 photo.avif
+```
+
 ## Why this is separate
 
 These formats use the decoders of [ffmpeg-go](https://github.com/avsuite-go/ffmpeg), which have the LGPL licence. The standard PictureMagic program does not contain them, thus its more permissive licence stays the same.
 
 ## Licence
 
-The files use three licences: the [ImageMagick License](../LICENSE), the [LGPL](internal/heif/LICENSE) for the directory `internal/heif`, and the [BSD licence](internal/kvazaar/LICENSE) for the directory `internal/kvazaar`. If you give this program to other people, obey the LGPL.
+The files use three types of licences: the [ImageMagick License](../LICENSE), the [LGPL](internal/heif/LICENSE) for the directory `internal/heif`, and BSD licences for the encoders in [internal/kvazaar](internal/kvazaar/LICENSE) and [internal/rav1e](internal/rav1e/LICENSE). If you give this program to other people, obey the LGPL.
 
-Patents can apply to HEVC, which HEIC files use. The rules are different in each country.
+Patents can apply to HEVC, which HEIC files use. The rules are different in each country. AVIF has a [free patent licence](internal/rav1e/PATENTS).
 
 ## More information
 

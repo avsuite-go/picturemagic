@@ -36,55 +36,139 @@ const (
 	keepLight          = "heic:preserve-clli"
 	chromaDownsampling = "heic:chroma-downsampling"
 	chromaFormat       = "heic:chroma"
+	speedSetting       = "heic:speed"
 )
 
 // These are the qualities with a special function.
 const (
 	usualQuality = 50
-	bestQuality  = 100 // The encoder keeps all values.
+	bestQuality  = 100 // The encoder keeps as much as possible.
 )
 
-// encode writes images. The first one is the primary image. It is the function [format.Format.Encode].
-func encode(w io.Writer, images []*raster.Image, o *format.EncodeOptions) error {
-	quality := o.Quality
-	if quality == 0 {
-		quality = usualQuality
-	}
-	encoder := heif.HEVC{Quality: quality, Lossless: quality >= bestQuality}
-	if encoder.Lossless {
-		encoder.Quality = usualQuality // The encoder does not use this value, but the file contains it.
-	}
-	method, err := downsampling(&o.Defines)
-	if err != nil {
-		return err
-	}
-	var file heif.Writer
-	for _, m := range images {
-		var info heif.Info
-		if info.Color, err = colorMeaning(m, &o.Defines); err != nil {
-			return err
-		}
-		if info.Light, err = light(m, &o.Defines); err != nil {
-			return err
-		}
-		info.Turns = turns(m.Orientation)
-		info.ICC, _ = m.Profiles.Get("icc")
-		info.EXIF, _ = m.Profiles.Get("exif")
-		info.XMP, _ = m.Profiles.Get("xmp")
+// plan tells how the writer changes images before the coding.
+type plan struct {
+	encoder  heif.Encoder
+	deep     bool // The encoder can write samples with more than 8 bits.
+	gray     bool // The encoder can write a picture without colors.
+	lossless bool // The encoder keeps all values.
+	sampling heif.Sampling
+	method   heif.Downsampling
+	rgb      rgbUse
+}
 
-		picture, kind, err := newPicture(m, info.Color)
+// rgbUse tells what the writer does if the meaning of the colors selects RGB components.
+type rgbUse uint8
+
+// These are the values of [rgbUse].
+const (
+	rgbAllowed   rgbUse = iota
+	rgbNoEncoder        // The encoder cannot write them.
+	rgbNoSamples        // The user selects fewer samples for the color differences.
+)
+
+// newHEVCPlan returns the plan for the formats HEIC and HEIF.
+//
+// Parameters:
+//   - quality: the quality from 1 to 100.
+//   - defines: the special settings.
+func newHEVCPlan(quality int, defines *raster.Properties) (*plan, error) {
+	if chroma, found := defines.Get(chromaFormat); found && chroma != "420" {
+		return nil, fmt.Errorf("%w: the HEVC encoder can only write the chroma format 420", format.ErrUnsupported)
+	}
+	e := heif.HEVC{Quality: quality, Lossless: quality >= bestQuality}
+	if e.Lossless {
+		e.Quality = usualQuality // The encoder does not use this value, but the file contains it.
+	}
+	return &plan{encoder: e, gray: true, lossless: e.Lossless, sampling: heif.Sampling420, rgb: rgbNoEncoder}, nil
+}
+
+// newAV1Plan returns the plan for the format AVIF.
+//
+// Parameters:
+//   - quality: the quality from 1 to 100.
+//   - defines: the special settings.
+func newAV1Plan(quality int, defines *raster.Properties) (*plan, error) {
+	const usualSpeed, highestSpeed = 8, 10
+	speed := usualSpeed
+	if text, found := defines.Get(speedSetting); found {
+		var err error
+		if speed, err = strconv.Atoi(text); err != nil || speed < 0 || speed > highestSpeed {
+			return nil, fmt.Errorf("%w: %s=%s is not a number from 0 to %d", format.ErrUnsupported, speedSetting, text, highestSpeed)
+		}
+	}
+	p := &plan{encoder: heif.AV1{Quality: min(quality, bestQuality), Speed: speed}, deep: true, sampling: heif.Sampling420}
+	switch chroma, found := defines.Get(chromaFormat); {
+	case !found:
+	case chroma == "420":
+		p.rgb = rgbNoSamples
+	case chroma == "422":
+		p.sampling, p.rgb = heif.Sampling422, rgbNoSamples
+	case chroma == "444":
+		p.sampling = heif.Sampling444
+	default:
+		return nil, fmt.Errorf("%w: the chroma format %s", format.ErrUnsupported, chroma)
+	}
+	return p, nil
+}
+
+// encodeWith returns a function [format.Format.Encode]. It writes images. The first one is the primary image.
+//
+// Parameters:
+//   - newPlan: the function that makes the plan.
+func encodeWith(newPlan func(int, *raster.Properties) (*plan, error)) func(io.Writer, []*raster.Image, *format.EncodeOptions) error {
+	return func(w io.Writer, images []*raster.Image, o *format.EncodeOptions) error {
+		quality := o.Quality
+		if quality == 0 {
+			quality = usualQuality
+		}
+		p, err := newPlan(quality, &o.Defines)
 		if err != nil {
 			return err
 		}
-		way := method
-		if kind == heif.YCbCr && !encoder.Lossless {
-			way = heif.Nearest // The components need no conversion, and then the C program ignores the method.
-		}
-		if err := file.Add(picture.Subsampled(way), encoder, info); err != nil {
+		if p.method, err = downsampling(&o.Defines); err != nil {
 			return err
 		}
+		var file heif.Writer
+		for _, m := range images {
+			if err := p.add(&file, m, &o.Defines); err != nil {
+				return err
+			}
+		}
+		return file.Write(w)
 	}
-	return file.Write(w)
+}
+
+// add adds an image to a file.
+//
+// Parameters:
+//   - to: the file.
+//   - m: the image.
+//   - defines: the special settings.
+func (p *plan) add(to *heif.Writer, m *raster.Image, defines *raster.Properties) (err error) {
+	var info heif.Info
+	if info.Color, err = colorMeaning(m, defines, p.rgb); err != nil {
+		return err
+	}
+	if info.Light, err = light(m, defines); err != nil {
+		return err
+	}
+	info.Turns = turns(m.Orientation)
+	info.ICC, _ = m.Profiles.Get("icc")
+	info.EXIF, _ = m.Profiles.Get("exif")
+	info.XMP, _ = m.Profiles.Get("xmp")
+
+	picture, kind, err := newPicture(m, info.Color, p.deep)
+	if err != nil {
+		return err
+	}
+	if !p.gray {
+		picture = picture.WithColors()
+	}
+	method := p.method
+	if kind == heif.YCbCr && !p.lossless {
+		method = heif.Nearest // The components need no conversion, and then the C program ignores the method.
+	}
+	return to.Add(picture.Converted(p.sampling, method), p.encoder, info)
 }
 
 // downsampling returns the method for the color differences.
@@ -92,9 +176,6 @@ func encode(w io.Writer, images []*raster.Image, o *format.EncodeOptions) error 
 // Parameters:
 //   - defines: the settings.
 func downsampling(defines *raster.Properties) (heif.Downsampling, error) {
-	if chroma, found := defines.Get(chromaFormat); found && chroma != "420" {
-		return 0, fmt.Errorf("%w: the HEVC encoder can only write the chroma format 420", format.ErrUnsupported)
-	}
 	method, _ := defines.Get(chromaDownsampling)
 	switch strings.ToLower(method) {
 	case "average":
@@ -130,7 +211,8 @@ func setting(m *raster.Image, defines *raster.Properties, name, keep string) (te
 // Parameters:
 //   - m: the image.
 //   - defines: the settings.
-func colorMeaning(m *raster.Image, defines *raster.Properties) (*heif.Color, error) {
+//   - rgb: tells what to do with RGB components.
+func colorMeaning(m *raster.Image, defines *raster.Properties, rgb rgbUse) (*heif.Color, error) {
 	text, found, user := setting(m, defines, propertyColor, keepColor)
 	if _, profile := m.Profiles.Get("icc"); !found || profile && !user {
 		return nil, nil
@@ -156,10 +238,14 @@ func colorMeaning(m *raster.Image, defines *raster.Properties) (*heif.Color, err
 		}
 	}
 	c.Full = flags.Has(geometry.HasY) && uint8(v.Psi) != 0
-	// The matrix 0 tells that the file has RGB components. The encoder cannot write them.
-	if c.Matrix == 0 {
+	// The matrix 0 tells that the file has RGB components.
+	if c.Matrix == 0 && rgb != rgbAllowed {
 		if user {
-			return nil, fmt.Errorf("%w: the HEVC encoder cannot write RGB components for %s=%s", format.ErrUnsupported, propertyColor, text)
+			reason := "the HEVC encoder cannot write RGB components"
+			if rgb == rgbNoSamples {
+				reason = "RGB components need " + chromaFormat + "=444"
+			}
+			return nil, fmt.Errorf("%w: %s, which %s=%s selects", format.ErrUnsupported, reason, propertyColor, text)
 		}
 		c.Matrix = 6
 	}
@@ -213,12 +299,13 @@ func turns(o raster.Orientation) []any {
 	return nil
 }
 
-// newPicture copies the samples of an image to a picture with 8 bits. The second result tells what the picture contains.
+// newPicture copies the samples of an image to a picture. The second result tells what the picture contains.
 //
 // Parameters:
 //   - m: the image.
 //   - meaning: the meaning of the colors, or nil.
-func newPicture(m *raster.Image, meaning *heif.Color) (*heif.Picture, heif.Kind, error) {
+//   - deep: use more than 8 bits if the image has them.
+func newPicture(m *raster.Image, meaning *heif.Color, deep bool) (*heif.Picture, heif.Kind, error) {
 	kind, alpha := heif.RGB, m.Has(raster.Alpha)
 	space := raster.SRGB
 	if !m.Space.IsSRGBCompatible() {
@@ -234,7 +321,13 @@ func newPicture(m *raster.Image, meaning *heif.Color) (*heif.Picture, heif.Kind,
 	} else if len(m.Channels()) == 1 {
 		kind = heif.Gray
 	}
-	picture := heif.NewPicture(kind, m.Width(), m.Height(), alpha, meaning)
+	bits := 8
+	if deep && kind != heif.YCbCr && m.Depth > bits {
+		if bits = 10; m.Depth > bits {
+			bits = 12
+		}
+	}
+	picture := heif.NewPicture(kind, m.Width(), m.Height(), bits, alpha, meaning)
 	red, green, blue := m.ColorOffsets()
 	planes, offsets := picture.Color, []int{red, green, blue}[:len(picture.Color)]
 	if alpha {
@@ -246,8 +339,14 @@ func newPicture(m *raster.Image, meaning *heif.Color) (*heif.Picture, heif.Kind,
 			for i, plane := range planes {
 				samples := m.Row(y)[offsets[i]:]
 				row := plane.Row(y)
+				if bits == 8 {
+					for x := range row {
+						row[x] = uint16(raster.To8(samples[x*step]))
+					}
+					continue
+				}
 				for x := range row {
-					row[x] = uint16(raster.To8(samples[x*step]))
+					row[x] = raster.To16(samples[x*step]) >> (16 - bits)
 				}
 			}
 		}

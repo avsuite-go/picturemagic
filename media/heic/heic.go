@@ -13,7 +13,7 @@
 
 // Changed: ported to Go from coders/heic.c in ImageMagick 7.1.2-39.
 
-// Package heic reads the formats AVCI, AVIF, HEIC and HEIF. It writes HEIC and HEIF.
+// Package heic reads the formats AVCI, AVIF, HEIC and HEIF. It writes AVIF, HEIC and HEIF.
 //
 // The file DETAILS.md of the module gives the technical information.
 package heic
@@ -53,9 +53,10 @@ func init() {
 		format.Register(&format.Format{Name: name, Module: module, Description: description, MIME: mime, SizeInFirst: true, Detect: detect,
 			ByName: name != module, Decode: decode, Encode: encode})
 	}
-	register("HEIC", "High Efficiency Image Format", "image/heic", func(start []byte) bool { return detect(start) && !isAVIF(start) }, encode)
-	register("AVIF", "AV1 Image File Format", "image/avif", func(start []byte) bool { return detect(start) && isAVIF(start) }, nil)
-	register("HEIF", "High Efficiency Image Format", "image/heif", nil, encode)
+	writeHEVC := encodeWith(newHEVCPlan)
+	register("HEIC", "High Efficiency Image Format", "image/heic", func(start []byte) bool { return detect(start) && !isAVIF(start) }, writeHEVC)
+	register("AVIF", "AV1 Image File Format", "image/avif", func(start []byte) bool { return detect(start) && isAVIF(start) }, encodeWith(newAV1Plan))
+	register("HEIF", "High Efficiency Image Format", "image/heif", nil, writeHEVC)
 	register("AVCI", "AVC Image File Format", "image/avci", nil, nil)
 }
 

@@ -378,32 +378,9 @@ func (p *Picture) withoutSubsampling(needed bool) (*Picture, error) {
 	if err != nil {
 		return nil, err
 	}
-	p = &Picture{Width: p.Width, Height: p.Height, Color: colors.Color, Alpha: p.Alpha, model: ycbcr, meaning: c}
-	p.meaning.Full = true
-	red, green, blue := p.Color[0], p.Color[1], p.Color[2]
-	switch c.Matrix {
-	case matrixRGB:
-		p.Color = []*Plane{green, blue, red}
-		return p, nil
-	case matrixYCgCo:
-		half, top := int32(1)<<(red.Bits-1), int32(red.top())
-		for i := range red.Pix {
-			r, g, b := int32(red.Pix[i]), int32(green.Pix[i]), int32(blue.Pix[i])
-			red.Pix[i] = uint16(g/2 + (r+b)/4)
-			green.Pix[i], blue.Pix[i] = clip(g/2-(r+b)/4+half, top), clip((r-b)/2+half, top)
-		}
-		return p, nil
-	}
-	m, half, top := c.fromRGB(), float32(int32(1)<<(red.Bits-1)), int32(red.top())
-	mix := func(f [3]float32, r, g, b float32) float32 {
-		return float32(r*f[0]) + float32(g*f[1]) + float32(b*f[2])
-	}
-	for i := range red.Pix {
-		r, g, b := float32(red.Pix[i]), float32(green.Pix[i]), float32(blue.Pix[i])
-		red.Pix[i] = toSample(mix(m[0], r, g, b), top)
-		green.Pix[i], blue.Pix[i] = toSample(mix(m[1], r, g, b)+half, top), toSample(mix(m[2], r, g, b)+half, top)
-	}
-	return p, nil
+	c.Full = true
+	colors = &Picture{Width: p.Width, Height: p.Height, Color: colors.Color, Alpha: p.Alpha, model: rgb, meaning: c}
+	return colors.Converted(Sampling444, AverageColor), nil
 }
 
 // upsample returns a picture that has all samples of the color differences. It calculates the new samples from their neighbors.

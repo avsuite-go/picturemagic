@@ -56,7 +56,7 @@ func (e HEVC) encode(p *Picture, known bool) (*coded, error) {
 //   - p: the picture.
 func newHEVC(data []byte, p *Picture) *coded {
 	const video, sequence, parameters = 32, 33, 34 // The types of the units with the start information.
-	c := &coded{kind: "hvc1", alpha: alphaNames[1], brand: "heic", width: (p.Width + 7) &^ 7, height: (p.Height + 7) &^ 7}
+	c := &coded{kind: "hvc1", alpha: alphaNames[1], brand: "heic", width: (p.Width + 7) &^ 7, height: (p.Height + 7) &^ 7, planes: len(p.Color)}
 	var units [3][]byte
 	for _, unit := range bytes.Split(data, []byte{0, 0, 1})[1:] {
 		switch kind := unit[0] >> 1; kind {

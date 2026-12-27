@@ -40,6 +40,7 @@ type coded struct {
 	alpha         string // The name of an auxiliary image that contains the opacity.
 	brand         string // The brand of a file with this image.
 	width, height int    // The size of the coded picture. It can be larger than the picture.
+	planes        int    // The number of planes.
 	data          []byte
 }
 
@@ -83,7 +84,7 @@ func (w *Writer) Add(p *Picture, e Encoder, info Info) error {
 	}
 	if len(w.items) == 0 {
 		w.brands = []string{c.brand, "mif1", c.brand}
-		if p.model != ycbcr || p.Width&(1<<p.shiftX-1) == 0 && p.Height&(1<<p.shiftY-1) == 0 {
+		if c.kind == "av01" || p.model != ycbcr || p.Width&(1<<p.shiftX-1) == 0 && p.Height&(1<<p.shiftY-1) == 0 {
 			w.brands = append(w.brands, "miaf")
 		}
 	}
@@ -107,7 +108,8 @@ func (w *Writer) Add(p *Picture, e Encoder, info Info) error {
 		return err
 	}
 	if p.Alpha != nil {
-		alpha := &Picture{Width: p.Width, Height: p.Height, Color: []*Plane{p.Alpha}, meaning: unknownColor}
+		alpha := &Picture{Width: p.Width, Height: p.Height, Color: []*Plane{p.Alpha}, meaning: p.meaning}
+		alpha.meaning.Full = true
 		if c, err = e.encode(alpha, false); err != nil {
 			return err
 		}
@@ -129,9 +131,9 @@ func (w *Writer) Add(p *Picture, e Encoder, info Info) error {
 //   - turns: the transformations.
 func (w *Writer) addPicture(p *Picture, c *coded, color, light, purpose []byte, turns []any) (int, error) {
 	item := writtenItem{kind: c.kind, data: c.data}
-	depth := Join(0, byte(len(p.Color)))
-	for _, plane := range p.Color {
-		depth = append(depth, byte(plane.Bits))
+	depth := Join(0, byte(c.planes))
+	for range c.planes {
+		depth = append(depth, byte(p.Color[0].Bits))
 	}
 	aperture := []byte{}
 	if c.width != p.Width || c.height != p.Height {
