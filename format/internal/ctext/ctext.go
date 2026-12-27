@@ -13,7 +13,7 @@
 
 // Changed: ported to Go from MagickCore/blob.c in ImageMagick 7.1.2-39.
 
-// Package ctext reads the lines of the formats that are C source code.
+// Package ctext reads the lines of the formats that are C source code, and the headers with names and values.
 package ctext
 
 import (

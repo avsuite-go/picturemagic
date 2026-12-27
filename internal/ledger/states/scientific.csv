@@ -1,0 +1,10 @@
+kind,name,state,tolerance,note
+format,CIN,done,,
+format,DPX,done,,
+format,FITS,done,,
+format,FL32,done,,
+format,FTS,done,,
+format,HDR,done,,
+format,VICAR,done,,
+format,VIFF,done,,
+format,XV,done,,

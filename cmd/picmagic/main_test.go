@@ -309,6 +309,15 @@ func transformLines() [][]string {
 
 // TestReference compares the results of command lines with those of the C program. The messages can be different.
 func TestReference(t *testing.T) {
+	compareAll(t, slices.Concat(lines, transformLines(), compositionLines(), alphaLines(), neighborLines()))
+}
+
+// compareAll compares the results of command lines with those of the C program.
+//
+// Parameters:
+//   - lines: the arguments of each command line.
+func compareAll(t *testing.T, lines [][]string) {
+	t.Helper()
 	program := reftest.Find(t)
 	t.Chdir(t.TempDir())
 	for name, data := range sources {
@@ -316,7 +325,7 @@ func TestReference(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	for _, args := range slices.Concat(lines, transformLines(), compositionLines(), alphaLines(), neighborLines()) {
+	for _, args := range lines {
 		var want, got result
 		output, err := program.Try(nil, args...)
 		if e, failed := err.(*exec.ExitError); failed {

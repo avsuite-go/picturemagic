@@ -303,7 +303,10 @@ func (s *Session) encode(w io.Writer, images []*Picture, scenes int, f *format.F
 	if d := dialects[f.Name]; d != nil {
 		return s.writeDocument(w, images, scenes, d)
 	}
-	options := &format.EncodeOptions{Defines: s.Settings.Properties.Clone(), Path: images[0].File}
+	first := images[0]
+	options := &format.EncodeOptions{
+		Defines: s.Settings.Properties.Clone(), Path: first.File, BaseWidth: first.BaseWidth, BaseHeight: first.BaseHeight,
+	}
 	setName(&options.Compression, "compress", s.Settings.Text("compress"))
 	setName(&options.Interlace, "interlace", s.Settings.Text("interlace"))
 	options.Defines.Set("precision", strconv.Itoa(s.Precision()))
