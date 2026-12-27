@@ -19,6 +19,8 @@ package codec
 import (
 	"bytes"
 	"encoding/binary"
+
+	"github.com/avsuite-go/picturemagic/format/internal/bitio"
 )
 
 // These are the special codes and the limits of LZW.
@@ -135,21 +137,21 @@ const lzwHash = 14
 func encodeLZW(_ *Block, dst *bytes.Buffer, src []byte) error {
 	// An element has the string in the high part and its code in the low part. The value 0 is for no string.
 	var table [1 << lzwHash]uint32
-	w := bitWriter{out: dst.AvailableBuffer()}
+	w := bitio.Writer{Out: dst.AvailableBuffer()}
 	width, next := lzwBits, lzwFirst
 	put := func(code int) {
-		w.put(uint32(code), width)
+		w.Put(uint32(code), width)
 		next++
 		switch {
 		case next == lzwFull:
-			w.put(lzwClear, width)
+			w.Put(lzwClear, width)
 			clear(table[:])
 			width, next = lzwBits, lzwFirst
 		case next >= 1<<width:
 			width++
 		}
 	}
-	w.put(lzwClear, width)
+	w.Put(lzwClear, width)
 	if len(src) > 0 {
 		prefix := int(src[0])
 	bytes:
@@ -168,8 +170,8 @@ func encodeLZW(_ *Block, dst *bytes.Buffer, src []byte) error {
 		}
 		put(prefix)
 	}
-	w.put(lzwEnd, width)
-	w.align(8)
-	dst.Write(w.out)
+	w.Put(lzwEnd, width)
+	w.Align(8)
+	dst.Write(w.Out)
 	return nil
 }

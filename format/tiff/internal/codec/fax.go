@@ -20,6 +20,8 @@ import (
 	"bytes"
 	"encoding/binary"
 	"math/bits"
+
+	"github.com/avsuite-go/picturemagic/format/internal/faxcode"
 )
 
 // faxReader reads the rows of the facsimile methods. A row is a list of runs. The first run is white, and the colors change after
@@ -392,29 +394,8 @@ func (r *faxReader) next(b *Block) (bool, error) {
 
 // faxWriter writes rows of the facsimile methods.
 type faxWriter struct {
-	bitWriter
+	faxcode.Writer
 	width int
-}
-
-// code writes one code.
-func (w *faxWriter) code(c faxCode) { w.put(uint32(c.code), int(c.length)) }
-
-// run writes the codes for one run.
-//
-// Parameters:
-//   - n: the length.
-//   - color: 0 for white, or 1 for black.
-func (w *faxWriter) run(n, color int) {
-	codes := &faxRuns[color]
-	const longest = 2560
-	for ; n >= longest+64; n -= longest {
-		w.code(codes[63+longest/64])
-	}
-	if n >= 64 {
-		w.code(codes[63+n/64])
-		n %= 64
-	}
-	w.code(codes[n])
 }
 
 // pixel returns the color at a position, which is 0 for white.
@@ -450,7 +431,7 @@ func (w *faxWriter) findChange(row []byte, x, color int) int {
 func (w *faxWriter) row(row []byte) {
 	for x, color := 0, 0; ; color ^= 1 {
 		end := w.findChange(row, x, color)
-		w.run(end-x, color)
+		w.Run(end-x, color)
 		if x = end; x >= w.width {
 			return
 		}
@@ -474,19 +455,19 @@ func (w *faxWriter) rowFromPrevious(row, before []byte) {
 		}
 		switch distance := change - old; {
 		case oldEnd < change:
-			w.code(faxPassCode)
+			w.Code(faxcode.Pass)
 			x = oldEnd
 		case distance < -3 || distance > 3:
 			end := w.width
 			if change < w.width {
 				end = w.findChange(row, change, pixel(row, change))
 			}
-			w.code(faxHorizontalCode)
-			w.run(change-x, color)
-			w.run(end-change, color^1)
+			w.Code(faxcode.Horizontal)
+			w.Run(change-x, color)
+			w.Run(end-change, color^1)
 			x = end
 		default:
-			w.code(faxVerticalCodes[distance+3])
+			w.Code(faxcode.Vertical[distance+3])
 			x = change
 			color ^= 1
 		}
@@ -511,16 +492,16 @@ func encodeFax(b *Block, dst *bytes.Buffer, src []byte) error {
 			continue
 		}
 		if b.FillToByte {
-			w.align(4)
+			w.Align(4)
 		}
-		w.code(faxEOLCode)
+		w.Code(faxcode.EOL)
 		w.row(row)
 	}
 	if b.Method == Fax4 {
-		w.code(faxEOLCode)
-		w.code(faxEOLCode)
+		w.Code(faxcode.EOL)
+		w.Code(faxcode.EOL)
 	}
-	w.align(8)
-	dst.Write(w.out)
+	w.Align(8)
+	dst.Write(w.Out)
 	return nil
 }
