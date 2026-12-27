@@ -30,13 +30,18 @@ import (
 
 	"github.com/avsuite-go/picturemagic/format"
 	"github.com/avsuite-go/picturemagic/geometry"
+	"github.com/avsuite-go/picturemagic/policy"
 	"github.com/avsuite-go/picturemagic/raster"
 )
 
 // init registers the option -read. An argument that is not an option also uses it.
 func init() {
 	h := Handler{Run: func(c *Call) error {
-		for _, name := range expandFiles(c.Arg()) {
+		names, err := c.expandFiles(c.Arg())
+		if err != nil {
+			return err
+		}
+		for _, name := range names {
 			images, err := c.Read(name)
 			c.Images = append(c.Images, images...)
 			if err != nil {
@@ -95,11 +100,14 @@ func (s *Session) readFile(source, name string) ([]*Picture, error) {
 	if n.part != "" && !isScenes(n.part) { // The readers of raw samples use this setting.
 		settings.Set("extract", n.part)
 	}
-	options := &format.DecodeOptions{Limits: &s.Limits, Defines: settings.Properties}
+	options := &format.DecodeOptions{Limits: s.limits(), Defines: settings.Properties}
 	var images []*raster.Image
 	var err error
 	info := fileInfo{modified: time.Now()}
 	if explicit && f.Generate != nil {
+		if err := s.Policy.CheckFormat(policy.Read, f.Name, f.Group()); err != nil {
+			return nil, err
+		}
 		images, err = f.Make(path, options)
 	} else {
 		var data []byte
@@ -111,9 +119,15 @@ func (s *Session) readFile(source, name string) ([]*Picture, error) {
 				return nil, fmt.Errorf("no decode delegate for this image format '%s': %w", strings.ToUpper(formatName(path)), err)
 			}
 		}
+		if err := s.Policy.CheckFormat(policy.Read, f.Name, f.Group()); err != nil {
+			return nil, err
+		}
 		images, err = f.Read(data, options)
 	}
 	if err != nil {
+		return nil, fmt.Errorf("'%s': %w", name, err)
+	}
+	if err := s.Resources.CheckLength(len(images)); err != nil {
 		return nil, fmt.Errorf("'%s': %w", name, err)
 	}
 	// As in ImageMagick, only the last image of a file knows the size of the file.
@@ -152,13 +166,19 @@ type fileInfo struct {
 // load returns the bytes of a file, and its information. The name "-" is the standard input.
 func (s *Session) load(path string) (data []byte, info fileInfo, err error) {
 	if path == "-" {
+		if err := s.Policy.CheckPath(policy.Read, path); err != nil {
+			return nil, info, err
+		}
 		data, err = io.ReadAll(s.Stdin)
 		return data, fileInfo{size: int64(len(data)), modified: time.Now()}, err
 	}
 	stat, err := os.Stat(path)
 	if err == nil {
-		data, err = os.ReadFile(path)
+		data, err = s.ReadData(path)
 		info = fileInfo{size: int64(len(data)), mode: stat.Mode(), modified: stat.ModTime()}
+	}
+	if errors.Is(err, policy.ErrDenied) {
+		return nil, info, err
 	}
 	if err != nil {
 		return nil, info, fmt.Errorf("unable to open image '%s': %w", path, reason(err))

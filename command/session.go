@@ -20,10 +20,11 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"os"
 	"time"
 
-	"github.com/avsuite-go/picturemagic/format"
 	"github.com/avsuite-go/picturemagic/geometry"
+	"github.com/avsuite-go/picturemagic/policy"
 	"github.com/avsuite-go/picturemagic/raster"
 )
 
@@ -85,7 +86,8 @@ type Session struct {
 
 	Stdin          io.Reader
 	Stdout, Stderr io.Writer
-	Limits         format.Limits // The largest images that the program reads.
+	Policy         *policy.Policy    // The security rules. The value nil permits everything.
+	Resources      *policy.Resources // The largest images that the program accepts.
 
 	escapes  bool         // Percent escapes in the arguments of all options have an effect.
 	quiet    bool         // Do not show warnings.
@@ -102,7 +104,8 @@ type Session struct {
 // Parameters:
 //   - stdin, stdout, stderr: the streams of the program. Stdout gets text and images, and stderr gets the messages.
 func NewSession(stdin io.Reader, stdout, stderr io.Writer) *Session {
-	return &Session{Stdin: stdin, Stdout: stdout, Stderr: stderr, Limits: format.DefaultLimits, escapes: true, start: time.Now()}
+	return &Session{Stdin: stdin, Stdout: stdout, Stderr: stderr, Resources: policy.NewResources(nil), escapes: true,
+		start: time.Now()}
 }
 
 // Warn shows a message about a problem that does not stop the program. The option -quiet prevents these messages.
@@ -119,6 +122,15 @@ func (s *Session) show(err error) { fmt.Fprintf(s.Stderr, "%s: %v\n", Name, err)
 func (s *Session) Precision() int {
 	if n := int(s.Settings.Number("precision", 0)); n > 0 {
 		return n
+	}
+	text, _ := s.registry.Get("precision")
+	for _, usual := range []string{text, os.Getenv("MAGICK_PRECISION"), s.policyValue("precision")} {
+		if usual != "" {
+			if n := ParseInteger(usual); n > 0 {
+				return n
+			}
+			break
+		}
 	}
 	return 6
 }

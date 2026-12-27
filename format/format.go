@@ -38,6 +38,9 @@ type Format struct {
 	Name        string // The name in capital letters, which is also the usual extension of the files.
 	Description string
 	MIME        string
+	// Module is the name of the group of the format, such as PNM for PPM. A security policy can use it. It is empty if the group has
+	// the name of the format.
+	Module string
 
 	// Detect tells if a file has this format. The parameter is the start of the file. It is nil if only the name of the file
 	// can tell this.
@@ -50,6 +53,14 @@ type Format struct {
 	Decode func(s *Source, o *DecodeOptions) ([]*raster.Image, error)
 	// Encode writes images. It is nil if the port cannot write the format. It does not change the images.
 	Encode func(w io.Writer, images []*raster.Image, o *EncodeOptions) error
+}
+
+// Group returns the name of the group of the format.
+func (f *Format) Group() string {
+	if f.Module == "" {
+		return f.Name
+	}
+	return f.Module
 }
 
 // CanRead tells if the port can get images from the format.

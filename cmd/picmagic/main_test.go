@@ -13,6 +13,8 @@ package main
 
 import (
 	"bytes"
+	"errors"
+	"io"
 	"io/fs"
 	"maps"
 	"os"
@@ -24,6 +26,7 @@ import (
 	"testing"
 
 	"github.com/avsuite-go/picturemagic/command"
+	"github.com/avsuite-go/picturemagic/format"
 	"github.com/avsuite-go/picturemagic/internal/ledger"
 	"github.com/avsuite-go/picturemagic/internal/reftest"
 )
@@ -146,6 +149,15 @@ var lines = [][]string{
 	{"noise.ppm", "-grayscale", "rec601luminance", "out.ppm"}, {"noise.ppm", "+grayscale", "mean", "out.pgm"}, {"noise.ppm", "-grayscale", "zz", "out.pgm"},
 	{"noise.ppm", "-cdl", "correct.cdl", "out.ppm"}, {"noise.ppm", "-colors", "5", "-cdl", "correct.cdl", "out.ppm"}, {"gray.pgm", "-cdl", "correct.cdl", "out.pgm"},
 	{"noise.ppm", "-cdl", "no.cdl", "out.ppm"}, {"noise.ppm", "-cdl", "red.ppm", "out.ppm"},
+	// Local contrast, groups of colors, and the method for the brightness.
+	{"noise.ppm", "-clahe", "2x2+20+3", "out.ppm"}, {"noise.ppm", "-clahe", "50%", "out.ppm"}, {"noise.ppm", "-clahe", "0x0+0+2", "out.ppm"},
+	{"noise.ppm", "-clahe", "zz", "out.ppm"}, {"noise.ppm", "-virtual-pixel", "mirror", "-clahe", "3x3+9+4", "out.ppm"},
+	{"noise.ppm", "-kmeans", "4", "-format", "%k %[dominant-color]", "-write", "info:", "out.ppm"}, {"noise.ppm", "-kmeans", "x5", "out.ppm"},
+	{"noise.ppm", "-kmeans", "3x2+1", "out.ppm"}, {"noise.ppm", "-kmeans", "zz", "out.ppm"}, {"noise.ppm", "-kmeans", "-4", "out.ppm"},
+	{"noise.ppm", "-define", "kmeans:seed-colors=red;blue", "-kmeans", "2", "-format", "%[dominant-color]", "-write", "info:", "out.ppm"},
+	{"noise.ppm", "-kmeans", "0", "out.ppm"}, {"noise.ppm", "-kmeans", "4x0", "out.ppm"},
+	{"noise.ppm", "-intensity", "mean", "-threshold", "50%", "out.ppm"}, {"noise.ppm", "-intensity", "brightness", "+intensity", "-threshold", "50%", "out.ppm"},
+	{"noise.ppm", "-intensity", "rms", "-auto-threshold", "otsu", "out.ppm"}, {"noise.ppm", "-set", "intensity", "lightness", "-equalize", "out.ppm"},
 	// The operations for the values of the pixels.
 	{"noise.ppm", "-evaluate", "add", "10%", "out.ppm"},
 	{"noise.ppm", "-evaluate", "sin", "3", "out.ppm"},
@@ -307,7 +319,7 @@ func inDirectory(t *testing.T, program func() (string, int)) result {
 	r.Output, r.Code = program()
 	r.Output = timing.ReplaceAllString(r.Output, "TIME")
 	err := filepath.WalkDir(".", func(path string, e fs.DirEntry, err error) error {
-		if err != nil || e.IsDir() {
+		if err != nil || !e.Type().IsRegular() {
 			return err
 		}
 		info, err := e.Info()
@@ -328,31 +340,140 @@ func inDirectory(t *testing.T, program func() (string, int)) result {
 func TestTools(t *testing.T) {
 	program := reftest.Find(t)
 	for line := range strings.SplitSeq(toolLines, ";") {
-		args := strings.Fields(line)
-		want := inDirectory(t, func() (string, int) {
-			output, err := program.Try(nil, args...)
-			if e, failed := err.(*exec.ExitError); failed {
-				return string(output), e.ExitCode()
-			}
-			return string(output), 0
-		})
-		var stderr bytes.Buffer
-		got := inDirectory(t, func() (string, int) {
-			var stdout bytes.Buffer
-			code := run(args, strings.NewReader(""), &stdout, &stderr)
-			return stdout.String(), code
-		})
-		if got.Code != want.Code || got.Output != want.Output {
-			t.Errorf("%q:\nthe result is %d, %q\nand not       %d, %q\nmessages: %s", args, got.Code, got.Output, want.Code, want.Output, &stderr)
+		compareResults(t, program, strings.Fields(line), func() {}, func(text string) string { return text })
+	}
+}
+
+// compareResults compares the output, the exit code and the files of a command line with those of the C program.
+//
+// Parameters:
+//   - program: the C program.
+//   - args: the arguments.
+//   - prepare: makes more files in the current directory.
+//   - clean: removes the text from the output that is different for each installation.
+func compareResults(t *testing.T, program reftest.Program, args []string, prepare func(), clean func(string) string) {
+	t.Helper()
+	want := inDirectory(t, func() (string, int) {
+		prepare()
+		output, err := program.Try(nil, args...)
+		if e, failed := err.(*exec.ExitError); failed {
+			return clean(string(output)), e.ExitCode()
 		}
-		for name := range want.Files {
-			if got.Files[name] != want.Files[name] {
-				t.Errorf("%q: the file %s is %.200q\nand not %.200q", args, name, got.Files[name], want.Files[name])
-			}
+		return clean(string(output)), 0
+	})
+	var stderr bytes.Buffer
+	got := inDirectory(t, func() (string, int) {
+		prepare()
+		var stdout bytes.Buffer
+		code := run(args, strings.NewReader(""), &stdout, &stderr)
+		return clean(stdout.String()), code
+	})
+	if got.Code != want.Code || got.Output != want.Output {
+		t.Errorf("%q:\nthe result is %d, %q\nand not       %d, %q\nmessages: %s", args, got.Code, got.Output, want.Code, want.Output, &stderr)
+	}
+	for name := range want.Files {
+		if got.Files[name] != want.Files[name] {
+			t.Errorf("%q: the file %s is %.200q\nand not %.200q", args, name, got.Files[name], want.Files[name])
 		}
-		if len(got.Files) != len(want.Files) {
-			t.Errorf("%q: the number of files is %d, not %d", args, len(got.Files), len(want.Files))
+	}
+	if len(got.Files) != len(want.Files) {
+		t.Errorf("%q: the number of files is %d, not %d", args, len(got.Files), len(want.Files))
+	}
+}
+
+// rules is a policy file for the tests.
+const rules = `<?xml version="1.0"?>
+<!DOCTYPE policymap [ <!ELEMENT policymap (policy)*> ]>
+<policymap>
+  <!-- <policy domain="path" rights="none" pattern="*"/> -->
+  <policy domain="resource" name="width" value="0.1KP"/>
+  <policy domain="Resource" name="time" value="1 hour"/>
+  <policy domain="resource" name="throttle" value="5"/>
+  <policy domain="cache" name="shared-secret" value="x" stealth="true"/>
+  <policy domain="coder" rights="none" pattern="{PPM,PAM,XC}"/>
+  <policy domain="coder" rights="read | write" pattern="PNM"/>
+  <policy domain="coder" rights="read" pattern="PBM"/>
+  <policy domain="path" rights="none" pattern="*/secret/*"/>
+  <policy domain="path" rights="read" pattern="*/fixed/*"/>
+  <policy domain="path" rights="none" pattern="-"/>
+  <policy domain="system" name="symlink" rights="none" pattern="follow"/>
+  <policy domain="system" name="precision" value="3"/>
+  <policy domain="system" name="filename:literal" value="true"/>
+</policymap>`
+
+// policyLines are the command lines for the security rules and for the limits. The character ; is between two command lines.
+const policyLines = `-list policy;a.pgm b.pgm;a.pgm b.ppm;a.pgm b.pnm;a.pgm b.pbm;a.pbm b.pgm;a.ppm b.pgm;a.pgm secret/b.pgm;secret/a.pgm b.pgm;
+fixed/a.pgm b.pgm;a.pgm fixed/b.pgm;link/a.pgm b.pgm;a.pgm link/b.pgm;fixed/../secret/a.pgm b.pgm;a.pgm pgm:-;pgm:- b.pgm;a.pgm b%d.pgm;canvas:red b.pgm;
+xc:red b.pgm;a.pgm null:;a.pgm -format %[mean] info:b.txt;a.pgm -resize 101x1! b.pgm;a.pgm -resize 100x1! b.pgm;a.pgm -limit width 1KP -resize 101x1! b.pgm;
+a.pgm -limit width 2 -resize 3x1! b.pgm;mogrify -flip a.pgm;mogrify -flip fixed/a.pgm;identify secret/a.pgm;-limit throttle 3 -limit file 3 -limit time 2hours -list resource null:`
+
+// limitLines are the command lines for the limits without a policy file. The character ; is between two command lines.
+const limitLines = `-limit width 8KP -limit height 1KB -limit area 32MP -limit list-length 1000 -limit memory 512MiB -limit map 1e9 -limit file 77 -limit thread 1 -limit time 2hours -list resource null:;
+-limit thread 1 -limit file 3 -list resource null:;-limit list-length 12345678 -limit time 90 -limit thread 0 -limit file 3 -cache 2GiB -limit throttle unlimited -list resource null:;
+-limit width 3 -size 4x1 xc:red info:;-limit width 4 -size 4x1 xc:red info:;-limit height 1 xc:red -resize 200% info:;-limit zork 3 xc:red info:;-limit width -3 xc:red info:;
+-limit width 1e30 xc:red info:;-limit width abc xc:red info:;-cache abc xc:red info:;+limit xc:red info:;-limit memory 10 -limit map 10 -limit disk 0 -size 100x100 xc:red info:;
+-limit area 10 -limit disk 0 -size 100x100 xc:red info:;-limit list-length 3 many.pgm info:;-limit list-length 4 many.pgm info:;-limit list-length 1 xc:red info:;
+-limit list-length 2 xc:red xc:red info:;-limit width unlimited xc:red info:`
+
+// TestModules compares the groups of the formats with the C program. The security rules use them.
+func TestModules(t *testing.T) {
+	want := map[string]string{}
+	for line := range strings.Lines(string(reftest.Find(t).Run(t, nil, "-list", "coder"))) {
+		if f := strings.Fields(line); len(f) == 2 {
+			want[f[0]] = f[1]
 		}
+	}
+	for _, f := range format.All() {
+		group, found := want[f.Name]
+		if !found {
+			group = f.Name
+		}
+		if f.Group() != group {
+			t.Errorf("%s has the module %s, not %s", f.Name, f.Group(), group)
+		}
+	}
+}
+
+// TestPolicy compares the effect of a policy file and of the limits with the C program.
+func TestPolicy(t *testing.T) {
+	program := reftest.Find(t)
+	image := "P2 3 2 9 1 2 3 4 5 6\n"
+	t.Setenv("HOME", "")
+	t.Setenv("XDG_CONFIG_HOME", "")
+	configuration := t.TempDir()
+	if err := os.WriteFile(filepath.Join(configuration, "policy.xml"), []byte(rules), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	// The C program also shows the rules of its own installation.
+	installed := regexp.MustCompile(`(?s)Path: [^\[\n]*/etc/.*?\n\n`)
+	for path, lines := range map[string]string{configuration: policyLines, "": limitLines} {
+		t.Setenv("MAGICK_CONFIGURE_PATH", path)
+		for line := range strings.SplitSeq(lines, ";") {
+			args := strings.Fields(line)
+			compareResults(t, program.With("MAGICK_CONFIGURE_PATH="+path), args, func() {
+				for _, name := range []string{"secret", "fixed"} {
+					if err := errors.Join(os.Mkdir(name, 0o755), os.WriteFile(name+"/a.pgm", []byte(image), 0o644)); err != nil {
+						t.Fatal(err)
+					}
+				}
+				for name, data := range map[string]string{"a.pgm": image, "a.pbm": "P1 1 1 0\n", "a.ppm": "P3 1 1 9 1 2 3\n",
+					"many.pgm": strings.Repeat("P5 1 1 255\n1", 3)} {
+					if err := os.WriteFile(name, []byte(data), 0o644); err != nil {
+						t.Fatal(err)
+					}
+				}
+				if err := os.Symlink("fixed", "link"); err != nil {
+					t.Skip(err)
+				}
+			}, func(text string) string { return installed.ReplaceAllString(text, "") })
+		}
+	}
+	t.Setenv("MAGICK_CONFIGURE_PATH", configuration)
+	if err := os.WriteFile(filepath.Join(configuration, "policy.xml"), []byte("<policymap><policy domain='zork'/>"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if code := run([]string{"xc:red", "null:"}, nil, io.Discard, io.Discard); code != 1 {
+		t.Errorf("the code for an incorrect policy file is %d", code)
 	}
 }
 

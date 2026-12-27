@@ -58,7 +58,7 @@ func init() {
 	const description, mime = "CompuServe graphics interchange format", "image/gif"
 	format.Register(
 		&format.Format{Name: "GIF", Description: description, MIME: mime, Detect: isGIF, Decode: decode, Encode: encode},
-		&format.Format{Name: "GIF87", Description: description, MIME: mime, Single: true, Detect: isGIF, Decode: decode, Encode: encode87},
+		&format.Format{Name: "GIF87", Module: "GIF", Description: description, MIME: mime, Single: true, Detect: isGIF, Decode: decode, Encode: encode87},
 	)
 }
 

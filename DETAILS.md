@@ -39,7 +39,8 @@ no longer correct, such as the page after a crop.
 
 ## Add a format
 
-1. Make the package `format/NAME`. Register each name in `init` with a `format.Format`.
+1. Make the package `format/NAME`. Register each name in `init` with a `format.Format`. If several names use one coder of
+   ImageMagick, set `Format.Module` to its name. `magick -list coder` shows it.
 2. In the reader, use `format.Source` for the bytes and `DecodeOptions.NewImage` for the memory. Compare the size of the file with
    the size of the image before you call `NewImage`.
 3. Use `raster.Layout` for samples with full bytes. Use `internal/samples` for other depths and for the settings `quantum:...`.
