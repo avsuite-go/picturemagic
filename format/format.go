@@ -49,6 +49,8 @@ type Format struct {
 	// ByName tells that a file with this format has the same start as files with a different format. If the caller gives the name
 	// of this format, it has priority.
 	ByName bool
+	// PrefixOnly tells that the extension of a file does not select the format. Only the text before a colon does this, as in "xc:red".
+	PrefixOnly bool
 	// Single tells that a file can have only one image. The command line then writes each image to its own file.
 	Single bool
 	// SizeInFirst tells that the first image of a file knows the size of the file. In the other formats, it is the last image.
@@ -96,6 +98,8 @@ type EncodeOptions struct {
 	Quality int
 	// Interlace selects the order of the rows. The value zero selects the usual order of the format, and not that of the image.
 	Interlace raster.Interlace
+	// Selection has the channels that the user selected. ImageMagick writes all channels in most formats.
+	Selection raster.Selection
 	// Defines has the special settings of the formats, such as "png:compression-level". The names are the same as in ImageMagick.
 	Defines raster.Properties
 }

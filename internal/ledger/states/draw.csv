@@ -1,0 +1,5 @@
+kind,name,state,tolerance,note
+command,+floodfill,done,,
+command,-draw,partial,,The command text of the language MVG gives an error
+command,-floodfill,done,,
+command,-vignette,done,,

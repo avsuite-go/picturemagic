@@ -38,7 +38,7 @@ const (
 
 // init registers the name.
 func init() {
-	format.Register(&format.Format{Name: "HALD", Description: "Identity Hald color lookup table image", Single: true, Generate: table})
+	format.Register(&format.Format{Name: "HALD", PrefixOnly: true, Description: "Identity Hald color lookup table image", Single: true, Generate: table})
 }
 
 // integer returns the number at the start of a text, or 0.

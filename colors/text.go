@@ -84,8 +84,16 @@ type Named struct {
 //go:embed names.txt
 var table string
 
-// named has the result of [All].
-var named = sync.OnceValue(func() []Named { return slices.Collect(All()) })
+// byColor has the SVG names by the color.
+var byColor = sync.OnceValue(func() map[raster.Color]string {
+	m := map[raster.Color]string{}
+	for n := range All() {
+		if _, found := m[n.Color]; !found && n.Standards&SVG != 0 {
+			m[n.Color] = n.Name
+		}
+	}
+	return m
+})
 
 // byName has the colors by the name in small letters.
 var byName = func() map[string]Named {
@@ -345,12 +353,18 @@ func parseComponents(text string) components {
 //   - precision: the number of digits in a number.
 func (s Spec) Name(precision int) string {
 	if s.Space == raster.SRGB {
-		near := func(a, b float32) bool { return math.Abs(float64(a)-float64(b)) < epsilon }
-		for _, n := range named() {
-			if n.Standards&SVG != 0 && near(n.Red, s.Red) && near(n.Green, s.Green) && near(n.Blue, s.Blue) &&
-				(near(n.Alpha, s.Alpha) || !s.HasAlpha && n.Alpha == raster.Max) {
-				return n.Name
+		c := raster.Color{Red: s.Red, Green: s.Green, Blue: s.Blue, Alpha: raster.Max}
+		if s.HasAlpha {
+			c.Alpha = s.Alpha
+		}
+		// All other samples of the names are so large that the next number is more than epsilon away.
+		for _, v := range []*float32{&c.Red, &c.Green, &c.Blue, &c.Alpha} {
+			if math.Abs(float64(*v)) < epsilon {
+				*v = 0
 			}
+		}
+		if name, found := byColor()[c]; found {
+			return name
 		}
 	}
 	return s.Function(precision)

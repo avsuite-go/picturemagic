@@ -54,7 +54,7 @@ var patterns string
 func init() {
 	format.Register(
 		&format.Format{Name: "PATTERN", Description: "Predefined pattern", Single: true, Generate: pattern},
-		&format.Format{Name: "TILE", Description: "Tile image with a texture", Generate: tile},
+		&format.Format{Name: "TILE", PrefixOnly: true, Description: "Tile image with a texture", Generate: tile},
 	)
 }
 

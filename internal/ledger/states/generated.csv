@@ -8,3 +8,6 @@ format,PATTERN,done,Without -size the name of the format is PATTERN and not PBM 
 format,PLASMA,done,,
 format,RADIAL-GRADIENT,done,,
 format,TILE,done,,
+format,HISTOGRAM,done,,
+format,SPARSE-COLOR,done,,
+format,TXT,done,"A file that ends before the last pixel gives an error, and not a part of the image",
