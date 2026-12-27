@@ -21,8 +21,8 @@ import (
 )
 
 // Main does the work of a program with the command line of PictureMagic, and returns its exit code. The code is the same as that of
-// ImageMagick: 1 for an error in an operation, and 11 for an error in the arguments. A program selects its options and formats with
-// its imports.
+// ImageMagick: 1 for an error in an operation, and 11 for an error in the arguments. A tool can have different codes. A program
+// selects its options and formats with its imports.
 //
 // Parameters:
 //   - args: the arguments after the name of the program.
@@ -33,8 +33,12 @@ func Main(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	if err == nil {
 		return 0
 	}
-	if !errors.Is(err, ErrFailed) {
+	exit, special := errors.AsType[ExitError](err)
+	if !errors.Is(err, ErrFailed) && !(special && exit.Err == nil) {
 		fmt.Fprintf(stderr, "%s: %v\n", Name, err)
+	}
+	if special {
+		return exit.Code
 	}
 	if _, fatal := errors.AsType[FatalError](err); fatal {
 		return 11
@@ -48,7 +52,7 @@ func Main(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 // Parameters:
 //   - s: the session of the program.
 //   - args: the arguments after the name of the program.
-func start(s *Session, args []string) error {
+func start(s *Session, args []string) (err error) {
 	rules, err := policy.Load()
 	if err != nil {
 		return err
@@ -59,6 +63,11 @@ func start(s *Session, args []string) error {
 		if t := FindTool(args[0]); t != nil {
 			args, usage = args[1:], t.Usage
 			run = func(args []string) error { return t.Run(s, args) }
+			defer func() {
+				if _, special := errors.AsType[ExitError](err); err != nil && !special && t.ErrorCode != 0 {
+					err = ExitError{Err: err, Code: t.ErrorCode}
+				}
+			}()
 		}
 	}
 	first, tool := "", usage != Usage

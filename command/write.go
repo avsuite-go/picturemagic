@@ -25,6 +25,7 @@ import (
 	"time"
 
 	"github.com/avsuite-go/picturemagic/format"
+	"github.com/avsuite-go/picturemagic/metadata"
 	"github.com/avsuite-go/picturemagic/policy"
 	"github.com/avsuite-go/picturemagic/raster"
 )
@@ -117,6 +118,7 @@ func numbered(images []*Picture) []*Picture {
 	increase := true
 	for i, p := range images {
 		result[i] = p.Clone()
+		result[i].Image = metadata.Store(p.Image) // Then the escapes also have the correct values.
 		increase = increase && (i == 0 || p.Scene > images[i-1].Scene)
 	}
 	if !increase {
@@ -211,7 +213,7 @@ func (s *Session) encode(w io.Writer, images []*Picture, f *format.Format) error
 	options.Quality = max(int(s.Settings.Number("quality", 0)), 0)
 	list := make([]*raster.Image, len(images))
 	for i, p := range images {
-		list[i] = p.Image
+		list[i] = p.withLayer(&s.Settings.Properties)
 		for name, value := range p.Artifacts.All {
 			options.Defines.Set(name, value)
 		}

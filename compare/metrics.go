@@ -54,25 +54,27 @@ const (
 
 // metrics has the names that ImageMagick uses, and the functions.
 var metrics = [...]struct {
-	name    string
-	measure func(p *pair, o *Options) (Result, error)
+	name     string
+	measure  func(p *pair, o *Options) (Result, error) // The function, or nil for a metric with only the sums of the differences.
+	simple   distance                                  // The function for the sums of the differences, if measure is nil.
+	likeness bool                                      // The function returns a larger value for images that are more equal.
 }{
-	Undefined:                  {"Undefined", errorMetric(rootMeanSquared)},
-	Absolute:                   {"AE", errorMetric(absolute)},
-	DotProductCorrelation:      {"DPC", correlation},
-	StructuralDissimilarity:    {"DSSIM", unlikeness},
-	Fuzz:                       {"Fuzz", errorMetric(fuzz)},
-	MeanAbsolute:               {"MAE", errorMetric(meanAbsolute)},
-	MeanPerPixel:               {"MEPP", errorMetric(meanAbsolute)},
-	MeanSquared:                {"MSE", errorMetric(meanSquared)},
-	NormalizedCrossCorrelation: {"NCC", correlation},
-	PeakAbsolute:               {"PAE", errorMetric(peak)},
-	DifferentPixels:            {"PDC", errorMetric(differentPixels)},
-	PhaseCorrelation:           {"PHASE", edges},
-	PerceptualHash:             {"PHASH", perceptual},
-	PeakSignalToNoise:          {"PSNR", errorMetric(peakSignalToNoise)},
-	RootMeanSquared:            {"RMSE", errorMetric(rootMeanSquared)},
-	StructuralSimilarity:       {"SSIM", structure},
+	Undefined:                  {"Undefined", nil, rootMeanSquared, false},
+	Absolute:                   {"AE", nil, absolute, false},
+	DotProductCorrelation:      {"DPC", correlation, nil, true},
+	StructuralDissimilarity:    {"DSSIM", unlikeness, nil, false},
+	Fuzz:                       {"Fuzz", nil, fuzz, false},
+	MeanAbsolute:               {"MAE", nil, meanAbsolute, false},
+	MeanPerPixel:               {"MEPP", nil, meanAbsolute, false},
+	MeanSquared:                {"MSE", nil, meanSquared, false},
+	NormalizedCrossCorrelation: {"NCC", correlation, nil, true},
+	PeakAbsolute:               {"PAE", nil, peak, false},
+	DifferentPixels:            {"PDC", nil, differentPixels, false},
+	PhaseCorrelation:           {"PHASE", edges, nil, true},
+	PerceptualHash:             {"PHASH", perceptual, nil, false},
+	PeakSignalToNoise:          {"PSNR", nil, peakSignalToNoise, true},
+	RootMeanSquared:            {"RMSE", nil, rootMeanSquared, false},
+	StructuralSimilarity:       {"SSIM", structure, nil, true},
 }
 
 // String returns the name that ImageMagick uses.
@@ -131,7 +133,7 @@ func Measure(first, second Side, metric Metric, o Options) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
-	r, err := metrics[metric].measure(p, &o)
+	r, err := metric.measure(p, &o)
 	if err != nil {
 		return Result{}, err
 	}
@@ -197,38 +199,67 @@ func (s *errorSums) addRow(r *row, limit float64) {
 	}
 }
 
-// errorMetric makes a metric from the sums of the differences.
+// distance calculates a distance from the sums of the differences.
 //
 // Parameters:
-//   - calculate: returns the distance. Its parameters are the sums for one channel or for all channels, the number of all far samples,
-//     and the number of samples in the sums. For all channels, the number of far samples in the sums is the number of far pixels.
-func errorMetric(calculate func(s *errorSum, far, samples float64) float64) func(p *pair, o *Options) (Result, error) {
-	return func(p *pair, _ *Options) (Result, error) {
-		n := len(p.channels)
-		sums := sum(p, func() *errorSums { return &errorSums{channels: make([]errorSum, n)} },
-			func(total *errorSums, r *row) { total.addRow(r, p.limit) },
-			func(total, more *errorSums) {
-				for c := range total.channels {
-					total.channels[c].add(&more.channels[c])
-				}
-				total.farPixels += more.farPixels
-			})
-		var all errorSum
-		for c := range sums.channels {
-			all.add(&sums.channels[c])
-		}
-		area, far := float64(p.width)*float64(p.height), all.far
-		result := Result{Values: make([]float64, n), MeanSquare: all.square / area, Largest: all.largest}
-		for c := range sums.channels {
-			result.Values[c] = calculate(&sums.channels[c], far, area)
-		}
-		all.far = sums.farPixels * float64(n) // The function divides it by the number of samples.
-		result.Overall = calculate(&all, far, area*float64(max(n, 1)))
-		return result, nil
+//   - s: the sums for one channel or for all channels. For all channels, the number of far samples is the number of far pixels.
+//   - far: the number of all far samples.
+//   - samples: the number of samples in the sums.
+type distance func(s *errorSum, far, samples float64) float64
+
+// measure calculates the value of the metric. It does not change the value to a distance.
+//
+// Parameters:
+//   - p: the images.
+//   - o: the settings.
+func (m Metric) measure(p *pair, o *Options) (Result, error) {
+	if metrics[m].measure != nil {
+		return metrics[m].measure(p, o)
 	}
+	calculate := metrics[m].simple
+	sums := sum(p, func() *errorSums { return &errorSums{channels: make([]errorSum, len(p.channels))} },
+		func(total *errorSums, r *row) { total.addRow(r, p.limit) }, (*errorSums).add)
+	area := float64(p.width) * float64(p.height)
+	result := Result{Values: make([]float64, len(p.channels))}
+	all := sums.all()
+	for c := range sums.channels {
+		result.Values[c] = calculate(&sums.channels[c], all.far, area)
+	}
+	result.Overall = sums.overall(calculate, area)
+	result.MeanSquare, result.Largest = all.square/area, all.largest
+	return result, nil
 }
 
-// The next functions calculate a distance. For the parameters, refer to [errorMetric].
+// add adds the sums of a different area.
+func (s *errorSums) add(more *errorSums) {
+	for c := range s.channels {
+		s.channels[c].add(&more.channels[c])
+	}
+	s.farPixels += more.farPixels
+}
+
+// all returns the sum for all channels.
+func (s *errorSums) all() errorSum {
+	var all errorSum
+	for c := range s.channels {
+		all.add(&s.channels[c])
+	}
+	return all
+}
+
+// overall returns the distance for all channels.
+//
+// Parameters:
+//   - calculate: the function of the metric.
+//   - area: the number of pixels.
+func (s *errorSums) overall(calculate distance, area float64) float64 {
+	all, n := s.all(), len(s.channels)
+	far := all.far
+	all.far = s.farPixels * float64(n) // The function divides it by the number of samples.
+	return calculate(&all, far, area*float64(max(n, 1)))
+}
+
+// The next functions calculate a distance. For the parameters, refer to [distance].
 
 func absolute(s *errorSum, _, samples float64) float64        { return s.farAbsolute / samples }
 func differentPixels(s *errorSum, _, samples float64) float64 { return s.far / samples }

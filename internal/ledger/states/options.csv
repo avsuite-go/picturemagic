@@ -42,7 +42,6 @@ command,+gamma,done,,
 command,+geometry,done,,
 command,+gravity,partial,,Not all operations that use it are there
 command,+green-primary,done,,
-command,+highlight-color,partial,,Only the setting. No operation uses it
 command,+illuminant,done,,
 command,+insert,done,,
 command,+intensity,done,,
@@ -56,7 +55,6 @@ command,+label,done,,
 command,+level,done,,
 command,+level-colors,done,,
 command,+loop,done,,
-command,+lowlight-color,partial,,Only the setting. No operation uses it
 command,+monochrome,done,,
 command,+negate,done,,
 command,+noise,done,,
@@ -186,7 +184,6 @@ command,-gravity,partial,,Not all operations that use it are there
 command,-grayscale,done,,
 command,-green-primary,done,,
 command,-hald-clut,done,,
-command,-highlight-color,partial,,Only the setting. No operation uses it
 command,-identify,partial,,"Without moments, features, locations and clipping paths"
 command,-illuminant,done,,
 command,-insert,done,,
@@ -208,7 +205,6 @@ command,-linear-stretch,done,,
 command,-list,partial,,Not all lists
 command,-log,partial,,Only the setting. No operation uses it
 command,-loop,done,,
-command,-lowlight-color,partial,,Only the setting. No operation uses it
 command,-modulate,done,,
 command,-monochrome,done,,
 command,-morphology,done,,

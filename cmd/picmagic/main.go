@@ -16,6 +16,7 @@
 //	picmagic -version
 //	picmagic identify FILE…
 //	picmagic mogrify OPTION… FILE…
+//	picmagic compare OPTION… FILE FILE OUTPUT
 //
 // The program does the options in the order of the command line. The last argument is the file to write. See the package command for
 // the rules.
