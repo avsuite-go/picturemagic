@@ -17,6 +17,8 @@ import (
 	"fmt"
 	"math"
 	"math/rand/v2"
+	"os"
+	"path/filepath"
 	"slices"
 	"testing"
 
@@ -41,6 +43,16 @@ func (p Program) Apply(t testing.TB, m *raster.Image, args ...string) []Image {
 		images[i].Pix, raw = unpack(t, raw, images[i])
 	}
 	return images
+}
+
+// File writes an image for the C program, and returns the name of the file.
+func File(t testing.TB, m *raster.Image) string {
+	t.Helper()
+	name := filepath.Join(t.TempDir(), "image.miff")
+	if err := os.WriteFile(name, miff(m), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return name
 }
 
 // miff returns a file in the MIFF format with numbers of 64 bits.
