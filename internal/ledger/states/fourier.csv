@@ -1,0 +1,10 @@
+kind,name,state,tolerance,note
+command,+fft,done,,
+command,+ift,done,,
+command,-complex,done,,
+command,-decipher,done,,
+command,-encipher,done,,
+command,-fft,done,,
+command,-ift,done,,
+command,-reshape,done,,
+format,STEGANO,done,,

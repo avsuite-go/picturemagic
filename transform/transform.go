@@ -57,17 +57,17 @@ func pageOf(m *raster.Image) raster.Page {
 func NewScaled(m *raster.Image, width, height int) (*raster.Image, error) {
 	result, err := m.NewLike(width, height)
 	if err == nil {
-		result.Page = scalePage(m, width, height)
+		result.Page = ScalePage(m, width, height)
 	}
 	return result, err
 }
 
-// scalePage returns the page of an image after a change of its size.
+// ScalePage returns the page of an image after a change of its size.
 //
 // Parameters:
 //   - m: the image.
 //   - width, height: the new size in pixels.
-func scalePage(m *raster.Image, width, height int) raster.Page {
+func ScalePage(m *raster.Image, width, height int) raster.Page {
 	x, y := float64(width)/float64(m.Width()), float64(height)/float64(m.Height())
 	page := pageOf(m)
 	page.Width = int(math.Floor(float64(x*float64(page.Width)) + 0.5))

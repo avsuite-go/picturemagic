@@ -44,7 +44,7 @@ func Resize(m *raster.Image, width, height int, options FilterOptions) (*raster.
 		}
 	}
 	k := newKernel(options, false)
-	page := scalePage(m, width, height)
+	page := ScalePage(m, width, height)
 
 	// The order of the two steps has an effect on the rounding, thus it is the same as in ImageMagick.
 	var err error

@@ -72,7 +72,7 @@ func Scale(m *raster.Image, width, height int) (*raster.Image, error) {
 	if width == m.Width() && height == m.Height() {
 		return Quarter(m, 0)
 	}
-	page := scalePage(m, width, height)
+	page := ScalePage(m, width, height)
 	m, err := m.Direct(false, false)
 	if err != nil {
 		return nil, err
