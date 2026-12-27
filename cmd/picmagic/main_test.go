@@ -170,6 +170,15 @@ var lines = [][]string{
 	{"noise.ppm", "-colorspace", "HSL", "-separate", "-set", "colorspace", "HSL", "-combine", "-colorspace", "sRGB", "out.ppm"},
 	{"noise.ppm", "gray.pgm", "+combine", "gray", "out.pam"}, {"noise.ppm", "-channel-fx", "red<=>blue", "out.ppm"}, {"noise.ppm", "-channel-fx", "red;green=>blue", "out.pam"},
 	{"noise.ppm", "red.ppm", "-channel-fx", "| gray=>alpha", "out.pam"}, {"noise.ppm", "-channel-fx", "zz", "out.ppm"}, {"noise.ppm", "-channel-fx", "alpha", "out.ppm"},
+	// The operations with several pixels.
+	{"noise.ppm", "-statistic", "median", "3", "out.ppm"}, {"noise.ppm", "-statistic", "nonpeak", "2x3", "out.ppm"}, {"noise.ppm", "-statistic", "rms", "3x0", "out.ppm"},
+	{"noise.ppm", "-virtual-pixel", "tile", "-channel", "G", "-statistic", "standarddeviation", "3x1", "out.ppm"}, {"noise.ppm", "-statistic", "zz", "3", "out.ppm"},
+	{"gray.pgm", "-background", "red", "-virtual-pixel", "background", "-statistic", "mean", "3", "out.pam"}, {"noise.ppm", "-statistic", "mode", "x3", "out.ppm"},
+	{"red.ppm", "-virtual-pixel", "transparent", "-statistic", "maximum", "2", "out.pam"}, {"noise.ppm", "-statistic", "mean", "-3", "out.ppm"},
+	{"noise.ppm", "-colors", "5", "-statistic", "minimum", "2", "out.ppm"}, {"noise.ppm", "-noise", "3", "out.ppm"}, {"noise.ppm", "-noise", "zz", "out.ppm"},
+	{"noise.ppm", "red.ppm", "-evaluate-sequence", "mean", "out.ppm"}, {"gray.pgm", "noise.ppm", "red.ppm", "-evaluate-sequence", "max", "-format", "%f %wx%h", "-write", "info:", "out.ppm"},
+	{"pair.pam", "noise.ppm", "-evaluate-sequence", "median", "out.pam"}, {"noise.ppm", "(", "red.ppm", "-channel", "R", ")", "-evaluate-sequence", "add", "out.ppm"},
+	{"noise.ppm", "-evaluate-sequence", "zz", "out.ppm"}, {"noise.ppm", "gray.pgm", "-seed", "3", "-evaluate-sequence", "gaussiannoise", "out.ppm"},
 	// The operations for the values of the pixels.
 	{"noise.ppm", "-evaluate", "add", "10%", "out.ppm"},
 	{"noise.ppm", "-evaluate", "sin", "3", "out.ppm"},

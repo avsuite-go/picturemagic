@@ -80,7 +80,7 @@ func InterpolativeResize(m *raster.Image, width, height int, method Interpolatio
 	if err != nil {
 		return nil, err
 	}
-	result, err := newScaled(s.m, width, height)
+	result, err := NewScaled(s.m, width, height)
 	if err != nil {
 		return nil, err
 	}
