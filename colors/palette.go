@@ -52,7 +52,7 @@ func Cycle(m *raster.Image, distance int, dither Dither) (*raster.Image, error) 
 // Parameters:
 //   - m: the image. It does not change.
 func SortRows(m *raster.Image) *raster.Image {
-	result, light, n := m.Clone(), Brightness(m), len(m.Channels())
+	result, light, n := m.Clone(), Meter(m), len(m.Channels())
 	type position struct {
 		light float64
 		x     int

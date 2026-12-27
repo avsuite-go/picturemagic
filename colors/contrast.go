@@ -229,7 +229,7 @@ func mean(m *raster.Image, channels raster.Selection) float64 {
 //   - channels: the channels that change.
 func LinearStretch(m *raster.Image, black, white float64, channels raster.Selection) *raster.Image {
 	m = m.Clone()
-	counts := histogram(m, Brightness(m))
+	counts := histogram(m, Meter(m))
 	low := min(edge(counts, func(sum float64) bool { return sum >= black }, false), raster.Max)
 	high := edge(counts, func(sum float64) bool { return sum >= white }, true)
 	level(m, Range{Black: float64(low), White: float64(high)}, channels)
@@ -386,7 +386,7 @@ func threshold(m *raster.Image, space raster.Colorspace, channels raster.Selecti
 		return nil, err
 	}
 	m.Type = raster.TypeUnknown
-	brightness, offsets := Brightness(m), m.Offsets(channels)
+	brightness, offsets := Meter(m), m.Offsets(channels)
 	eachPixel(m, func(p []float32) {
 		light := brightness(p)
 		for _, i := range offsets {

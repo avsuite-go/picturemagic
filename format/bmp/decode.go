@@ -28,7 +28,7 @@ import (
 
 // decode reads all images of a file. It is the function [format.Format.Decode].
 func decode(s *format.Source, o *format.DecodeOptions) ([]*raster.Image, error) {
-	d := decoder{data: s.Next(s.Left()), o: o, ignoreSize: enabled(&o.Defines, "bmp:ignore-filesize")}
+	d := decoder{data: s.Next(s.Left()), o: o, ignoreSize: format.Enabled(&o.Defines, "bmp:ignore-filesize")}
 	if !isBMP(d.data) {
 		return nil, invalid("start of the file")
 	}

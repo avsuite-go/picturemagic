@@ -6,6 +6,8 @@ PictureMagic is a port of ImageMagick to Go. It includes software that ImageMagi
 
 PictureMagic is not the official ImageMagick project. ImageMagick Studio LLC does not support or approve it.
 
+This software is based in part on the work of the Independent JPEG Group.
+
 PictureMagic also includes software from these projects.
 
 libtiff 4.5.1 (the directory format/tiff):
@@ -31,6 +33,7 @@ SOFTWARE.
 
 PictureMagic also uses these Go modules, which have their own licences:
 
+- github.com/avsuite-go/imagelibs/jpeg (IJG and BSD 3-Clause)
 - github.com/klauspost/compress (BSD 3-Clause, Apache 2.0 and MIT)
 - github.com/ulikunitz/xz (BSD 3-Clause)
 

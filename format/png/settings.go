@@ -95,13 +95,13 @@ func parseSettings(m *raster.Image, o *format.EncodeOptions) settings {
 		value, _ := o.Defines.Get(propertyPrefix + define)
 		exclude := strings.HasPrefix(define, "exclude")
 		for _, name := range chunkNames {
-			if isMember("all", value) {
+			if format.IsMember("all", value) {
 				s.excluded[name] = exclude
 			}
-			if isMember("none", value) {
+			if format.IsMember("none", value) {
 				s.excluded[name] = !exclude
 			}
-			if isMember(name, value) {
+			if format.IsMember(name, value) {
 				s.excluded[name] = exclude
 			}
 		}

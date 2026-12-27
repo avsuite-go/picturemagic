@@ -94,7 +94,7 @@ func Combine(images []*raster.Image, space raster.Colorspace) (*raster.Image, er
 		fill(result, result.Width(), result.Height(), result.Offset(raster.Alpha), 0)
 	}
 	for i, m := range images[:min(n, len(images))] {
-		light, step, width := colors.Brightness(m), len(m.Channels()), min(result.Width(), m.Width())
+		light, step, width := colors.Meter(m), len(m.Channels()), min(result.Width(), m.Width())
 		parallel.Rows(result.Height(), func(y, end int) {
 			for ; y < end; y++ {
 				// Below a small image, the last row repeats.
