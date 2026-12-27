@@ -21,7 +21,29 @@ import (
 
 // digits returns the number of decimal digits at the start of a text.
 func digits(text string) int {
-	return len(text) - len(strings.TrimLeft(text, "0123456789"))
+	n := 0
+	for n < len(text) && text[n] >= '0' && text[n] <= '9' {
+		n++
+	}
+	return n
+}
+
+// Spaces returns the number of the spaces at the start of a text. The rules are those of isspace in C.
+func Spaces(text string) int {
+	n := 0
+	for n < len(text) && (text[n] == ' ' || text[n] >= '\t' && text[n] <= '\r') {
+		n++
+	}
+	return n
+}
+
+// smallInteger returns the value of a text that has only decimal digits. This is faster than the functions for all numbers.
+func smallInteger(text string) float64 {
+	v := 0
+	for i := range len(text) {
+		v = 10*v + int(text[i]-'0')
+	}
+	return float64(v)
 }
 
 // hexDigits returns the number of hexadecimal digits at the start of a text.
@@ -34,7 +56,11 @@ func hexDigits(text string) int {
 //
 // The second result is the number of bytes that the number uses, with the spaces before it. It is 0 if there is no number.
 func Parse(text string) (float64, int) {
-	start := len(text) - len(strings.TrimLeft(text, " \t\n\v\f\r"))
+	start := Spaces(text)
+	const exact = 15 // A number with these digits has an exact value.
+	if n := digits(text[start:]); n > 0 && n <= exact && (start+n == len(text) || strings.IndexByte(".eExX", text[start+n]) < 0) {
+		return smallInteger(text[start : start+n]), start + n
+	}
 	end := start
 	if end < len(text) && (text[end] == '+' || text[end] == '-') {
 		end++
