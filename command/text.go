@@ -12,7 +12,6 @@
 package command
 
 import (
-	"math"
 	"slices"
 	"strings"
 
@@ -50,16 +49,7 @@ func ParseInterval(text string, full float64) float64 {
 }
 
 // ParseInteger reads an integer at the start of a text. The result is 0 if there is no number.
-func ParseInteger(text string) int {
-	v, _ := number.Parse(text)
-	switch {
-	case !(v > math.MinInt32):
-		return 0
-	case v > math.MaxInt32:
-		return math.MaxInt32
-	}
-	return int(v)
-}
+func ParseInteger(text string) int { return number.ParseInteger(text) }
 
 // units has the prefixes for sizes.
 var units = []string{"", "K", "M", "G", "T", "P", "E", "Z", "Y", "R", "Q"}

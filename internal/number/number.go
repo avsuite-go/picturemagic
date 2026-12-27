@@ -166,6 +166,19 @@ func ParseSize(text string) float64 {
 	return v
 }
 
+// ParseInteger reads an integer with 32 bits at the start of a text, and removes a fraction. The result is 0 if there is no
+// number.
+func ParseInteger(text string) int {
+	v, _ := Parse(text)
+	switch {
+	case !(v > math.MinInt32):
+		return 0
+	case v > math.MaxInt32:
+		return math.MaxInt32
+	}
+	return int(v)
+}
+
 // Exp returns the power of e, correct to the last bit in almost all cases. The function of the package math can have an error in the last
 // bit, and the weights would then be different from those of the C program.
 func Exp(x float64) float64 {
