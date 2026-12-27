@@ -67,6 +67,7 @@ PictureMagic also uses these Go modules, which have their own licences:
 - github.com/avsuite-go/imagelibs/jxl (BSD 3-Clause)
 - github.com/avsuite-go/imagelibs/lcms (MIT)
 - github.com/avsuite-go/imagelibs/openjpeg (BSD 2-Clause)
+- github.com/avsuite-go/imagelibs/openexr (BSD 3-Clause)
 - github.com/avsuite-go/imagelibs/webp (BSD 3-Clause)
 - github.com/kolesa-team/go-webp (MIT)
 - golang.org/x/sys (BSD 3-Clause)
