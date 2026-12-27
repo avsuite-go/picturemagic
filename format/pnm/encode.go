@@ -98,20 +98,20 @@ func (e *encoder) gray() bool {
 
 // image writes the header and the pixels. The writer keeps the first error, thus only the end examines it.
 func (e *encoder) image() error {
+	var err error
 	switch e.variant {
 	case '1', '4':
 		if e.m.GrayType() != raster.Bilevel {
-			return fmt.Errorf("an image with gray or color as black and white: %w", format.ErrUnsupported)
+			e.m, err = colors.SetType(e.m, raster.Bilevel, colors.Riemersma)
 		}
 	case '3', '6':
 		if !e.m.Space.IsSRGBCompatible() {
 			// The other variants contain the samples of the image without a change, as in ImageMagick.
-			m, err := colors.Convert(e.m, raster.SRGB, colors.Options{})
-			if err != nil {
-				return err
-			}
-			e.m = m
+			e.m, err = colors.Convert(e.m, raster.SRGB, colors.Options{})
 		}
+	}
+	if err != nil {
+		return err
 	}
 	fmt.Fprintf(e, "P%c\n", e.variant)
 	e.comment()

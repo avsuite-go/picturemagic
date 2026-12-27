@@ -9,7 +9,7 @@
 | `format/pnm` | PBM, PGM, PPM, PNM, PAM, PFM and PHM. |
 | `format/all` | Registers all formats. |
 | `geometry` | Reads the geometry arguments, such as `50%x20+3-4!`, and applies the gravity. |
-| `colors` | Changes between color spaces, the names of the colors, and the text form of colors, such as `rgb(255,0,0)`. |
+| `colors` | Changes between color spaces, the reduction of colors, types, depth and contrast, the names of the colors, and the text form of colors, such as `rgb(255,0,0)`. |
 | `cmd/picmagic` | The command-line program. |
 | `internal/parallel` | Divides the rows of an image between the processors. |
 | `internal/number` | Reads numbers with the rules of the C library. |
@@ -48,8 +48,20 @@ Some behavior of ImageMagick is not usual, and the port does the same:
 - An image in CMYK does not use linear light, but one color, such as a background, does.
 - PGM, PFM and PHM files from CMYK contain the samples of the inks. PPM files contain sRGB.
 
+- `colors.Stretch` and `colors.Threshold` also change the alpha channel.
+- The Floyd-Steinberg method of `colors.SetDepth` gives differences only to the next pixel in the row.
+
 The mathematical functions of C and Go do not round in the same way. For HSI, Lab, Luv, LCH, Jzazbz, Oklab, Oklch and Log, the tests
 permit a difference of 1 part in 1,000,000. For all other color spaces, the results are identical.
+
+## Color reduction
+
+`colors.Reduce` makes an image with a palette, `colors.ReduceAll` makes one palette for several images, and `colors.Remap` uses the
+colors of a different image. The method is the one of ImageMagick: an octree, which has 16 children for each node if there is an
+alpha channel. The results are identical to those of the C program for all dither methods.
+
+The result has the channel `raster.Index` with the number of the color, and also the colors themselves. Thus the operations that do
+not know palettes work without a change.
 
 ## Add a format
 
@@ -131,5 +143,13 @@ Benchmarks of `colors` with the same image size:
 | HSL | 18 ms | 25 ms |
 | YCbCr | 8 ms | 9 ms |
 | Lab | 93 ms | 38 ms |
+
+A reduction to 256 colors, with the time of the C program for a similar image:
+
+| Dither method | Port | C program |
+|---|---|---|
+| Riemersma | 290 ms | 290 ms |
+| Floyd-Steinberg | 220 ms | 260 ms |
+| None | 180 ms | 360 ms |
 
 Run them with `go test -run '^$' -bench . ./format/pnm ./colors`.

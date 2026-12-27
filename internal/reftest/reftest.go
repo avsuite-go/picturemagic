@@ -265,13 +265,16 @@ func (p Program) Convert(t testing.TB, m *raster.Image, args ...string) Image {
 	t.Helper()
 	// Numbers with 64 bits keep all samples, also those outside of the usual range.
 	exact := []string{"-define", "quantum:format=floating-point", "-depth", "64", "-endian", "LSB"}
-	channels, all := "RGBA", expand(m)
+	channels, all := "RGB", expand(m)
 	if m.Space == raster.CMYK {
-		channels = "CMYKA"
+		channels = "CMYK"
+	}
+	if m.Has(raster.Alpha) {
+		channels += "A"
 	}
 	raw := make([]byte, 0, 8*len(all))
 	for i, v := range all {
-		if i%5 != 3 || m.Space == raster.CMYK {
+		if i%5 < 3 || i%5 == 3 && m.Space == raster.CMYK || i%5 == 4 && m.Has(raster.Alpha) {
 			raw = binary.LittleEndian.AppendUint64(raw, math.Float64bits(float64(v)/raster.Max))
 		}
 	}
@@ -292,6 +295,6 @@ func (p Program) Convert(t testing.TB, m *raster.Image, args ...string) Image {
 	if result.Space == "CMYK" {
 		channels = "CMYKA"
 	}
-	result.Pix = p.unpack(t, p.Run(t, raw, append(command, channels+":-")...), channels, result)
+	result.Pix = p.unpack(t, p.Run(t, raw, append(command, "-depth", "64", channels+":-")...), channels, result)
 	return result
 }

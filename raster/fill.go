@@ -18,6 +18,7 @@ package raster
 import (
 	"errors"
 	"fmt"
+	"slices"
 )
 
 // ErrConversion is the error for a change of the color space that the port does not have.
@@ -42,27 +43,43 @@ func (m *Image) Direct(alpha, color bool) (*Image, error) {
 	if space == m.Space && alpha == m.Has(Alpha) && !m.Has(Index) && m.Palette == nil {
 		return m, nil
 	}
-	var more []Channel
 	if alpha {
-		more = []Channel{Alpha}
+		return m.Arrange(space, Alpha)
 	}
-	result, err := New(m.width, m.height, space, more...)
+	return m.Arrange(space)
+}
+
+// Arrange returns an image with the same samples but with other channels. It does not convert the samples to the new color space.
+//
+// A gray image gives equal samples to the three color channels. If the gray image is the result, it gets the samples of red. A
+// new alpha channel is opaque. The result has a palette only if it has the channel [Index].
+//
+// Parameters:
+//   - space: the color space of the result.
+//   - more: the channels that are not colors.
+func (m *Image) Arrange(space Colorspace, more ...Channel) (*Image, error) {
+	var palette []Color
+	if slices.Contains(more, Index) {
+		palette = slices.Clone(m.Palette)
+	}
+	result, err := m.newAs(m.width, m.height, space, more, palette)
 	if err != nil {
 		return nil, err
 	}
-	result.Depth, result.Metadata = m.Depth, m.Metadata.Clone()
+	result.Type = TypeUnknown
 
 	// Copy one channel at a time. The offset -1 is for a new alpha channel.
 	n, step := len(m.channels), len(result.channels)
 	r, g, b := m.ColorOffsets()
-	from := [channelCount]int{Red: r, Green: g, Blue: b, Black: m.Offset(Black), Alpha: m.Offset(Alpha)}
+	from := [channelCount]int{r, g, b, m.Offset(Black), m.Offset(Alpha), m.Offset(Index)}
 	for to, channel := range result.channels {
 		source := from[channel]
 		for i, j := to, source; i < len(result.Pix); i, j = i+step, j+n {
-			if source < 0 {
-				result.Pix[i] = Max
-			} else {
+			switch {
+			case source >= 0:
 				result.Pix[i] = m.Pix[j]
+			case channel == Alpha:
+				result.Pix[i] = Max
 			}
 		}
 	}
