@@ -74,6 +74,8 @@ type EncodeOptions struct {
 	Compression raster.Compression
 	// Quality is from 1 to 100. The value zero selects the quality of the image, or the usual quality of the format.
 	Quality int
+	// Interlace selects the order of the rows. The value zero selects the usual order of the format, and not that of the image.
+	Interlace raster.Interlace
 	// Defines has the special settings of the formats, such as "png:compression-level". The names are the same as in ImageMagick.
 	Defines raster.Properties
 }

@@ -97,3 +97,13 @@ func Kinds(t testing.TB, width, height int) map[string]*raster.Image {
 		"gray alpha":  Noise(t, width, height, raster.GRAY, raster.Alpha),
 	}
 }
+
+// TryEncode lets the C program write an image to a file, and returns the file or an error. The samples do not lose precision on the way.
+//
+// Parameters:
+//   - m: the image. It must not have a palette.
+//   - format: the name of the format of the file.
+//   - args: the settings, such as "-quality" and "50".
+func (p Program) TryEncode(m *raster.Image, format string, args ...string) ([]byte, error) {
+	return p.Try(miff(m), slices.Concat([]string{"MIFF:-"}, args, []string{format + ":-"})...)
+}
