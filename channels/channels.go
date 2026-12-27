@@ -38,6 +38,14 @@ func Separate(m *raster.Image, channels raster.Selection) ([]*raster.Image, erro
 		offsets = []int{-1}
 	}
 	result := make([]*raster.Image, len(offsets))
+	var first *raster.Image // The first channel. As in ImageMagick, all results have its samples where the write mask is white.
+	if m.WriteMask != nil {
+		var err error
+		if first, err = colors.Relabel(m, raster.GRAY); err != nil {
+			return nil, err
+		}
+		copyChannel(first, 0, m, 0)
+	}
 	for i, offset := range offsets {
 		gray, err := colors.Relabel(m, raster.GRAY)
 		if err != nil {
@@ -47,6 +55,9 @@ func Separate(m *raster.Image, channels raster.Selection) ([]*raster.Image, erro
 			clear(gray.Pix)
 		} else {
 			copyChannel(gray, 0, m, offset)
+		}
+		if first != nil {
+			gray.Restore(first, m.WriteMask, channels)
 		}
 		gray.Gamma = m.Gamma
 	}

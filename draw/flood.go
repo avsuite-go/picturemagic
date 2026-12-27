@@ -42,15 +42,10 @@ func Floodfill(m *raster.Image, x, y int, target raster.Color, o FloodOptions) (
 	if x < 0 || x >= m.Width() || y < 0 || y >= m.Height() {
 		return m, nil
 	}
-	direct, err := m.Direct(!o.Opaque, false)
-	if err != nil {
+	c := &canvas{}
+	if err := c.load(m, !o.Opaque); err != nil {
 		return nil, err
 	}
-	if direct == m {
-		direct = m.Clone()
-	}
-	c := &canvas{}
-	c.set(direct)
 	fill := newInk(o.Color, o.Pattern)
 	if err := c.flood(x, y, target, 0, &fill, o); err != nil {
 		return nil, err
@@ -113,6 +108,9 @@ func (c *canvas) recolor(selected func(i int, p []float32) bool, fill *ink, chan
 func (c *canvas) area(x, y int, inside func(p []float32) bool) []bool {
 	width, height := c.Width(), c.Height()
 	found := make([]bool, width*height)
+	for i, mask := range c.WriteMask { // As in the C program, the area stops at a protected pixel if this pixel has red in it.
+		found[i] = mask != 0 && c.Pix[i*c.n] != 0
+	}
 	free := func(x, y int) bool { return !found[y*width+x] && inside(c.Row(y)[x*c.n:(x+1)*c.n]) }
 	type position struct{ x, y int }
 	var open []position

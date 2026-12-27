@@ -79,6 +79,7 @@ func (p *Program) Apply() (*raster.Image, error) {
 	if &result.Pix[0] == &m.Pix[0] {
 		result = result.Clone()
 	}
+	result = result.SetMasks(nil, nil)
 	channels, n := result.Offsets(m.Channels), len(result.Channels())
 	var failure atomic.Pointer[error]
 	work := func(y, end int) {

@@ -109,7 +109,7 @@ func init() {
 	register("selective-blur", selectiveBlur)
 	register("shade", shade)
 	register("shadow", shadow)
-	register("vignette", vignette)
+	command.Register("vignette", command.Handler{Image: command.Fresh(vignette)})
 	register("wavelet-denoise", waveletDenoise)
 }
 

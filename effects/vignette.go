@@ -37,7 +37,7 @@ func Vignette(m *raster.Image, radius, sigma float64, x, y int, o Options) (*ras
 	if m.Space == raster.CMYK {
 		black.Black = raster.Max
 	}
-	m, err := m.Direct(true, false)
+	m, err := m.WithAlpha()
 	if err != nil {
 		return nil, err
 	}

@@ -66,8 +66,8 @@ func (e *engine) step(m *raster.Image, run primitive, k *Kernel) (*raster.Image,
 		return nil, false, err
 	}
 	m = view.Image()
-	out := e.spare
-	if e.spare = nil; out == nil || out == m {
+	out, before := e.spare, e.spare
+	if e.spare = nil; out == nil || out == m || e.original.WriteMask != nil {
 		if out, err = m.NewLike(m.Width(), m.Height()); err != nil {
 			return nil, false, err
 		}
@@ -99,7 +99,12 @@ func (e *engine) step(m *raster.Image, run primitive, k *Kernel) (*raster.Image,
 			}
 		}
 	})
-	return out, changed.Load(), nil
+	if before == nil {
+		before = e.original
+	}
+	// ImageMagick writes to an old image, which is the original or the result of an earlier step. The mask thus shows this image.
+	out, err = out.Protect(before.SetMasks(e.original.ReadMask, e.original.WriteMask), e.o.Channels)
+	return out, changed.Load(), err
 }
 
 // cells returns the values of the kernel in the order of the calculation, and sets the area that the kernel needs.
