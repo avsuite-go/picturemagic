@@ -27,7 +27,11 @@ import (
 	"github.com/avsuite-go/picturemagic/raster"
 )
 
-const epsilon = 1e-12 // Values with a smaller difference are equal.
+const (
+	epsilon = 1e-12            // Values with a smaller difference are equal.
+	unit    = 1.0 / raster.Max // The factor from a sample to a number from 0 to 1.
+	maxSize = math.MaxInt / 8  // No image has this width or height. Calculations with it do not overflow.
+)
 
 // ErrOutside is the error for an area that has no pixels of the image.
 var ErrOutside = errors.New("the area does not contain a part of the image")
@@ -106,8 +110,5 @@ func transparentPixel(m *raster.Image, width, height int) (*raster.Image, error)
 	return result, err
 }
 
-// limit makes a number from the user so small that calculations with it cannot overflow. No image has this size.
-func limit(v int) int {
-	const most = math.MaxInt / 8
-	return min(max(v, -most), most)
-}
+// limit makes a number from the user so small that calculations with it cannot overflow.
+func limit(v int) int { return min(max(v, -maxSize), maxSize) }
