@@ -22,6 +22,7 @@ import (
 
 	"github.com/avsuite-go/picturemagic/format"
 	_ "github.com/avsuite-go/picturemagic/format/ico"
+	_ "github.com/avsuite-go/picturemagic/format/png"
 	_ "github.com/avsuite-go/picturemagic/format/pnm"
 	"github.com/avsuite-go/picturemagic/internal/reftest"
 	"github.com/avsuite-go/picturemagic/raster"
@@ -93,6 +94,16 @@ func icon(kind, width, height int, images ...[]byte) []byte {
 // simple returns a file with one correct image.
 func simple(width, height, bits, colors int) []byte {
 	return icon(1, width, height, bitmap(width, height, width, height, bits, colors))
+}
+
+// source returns a file in the PAM format with random samples.
+//
+// Parameters:
+//   - width, height, depth: the size and the number of samples of a pixel.
+//   - kind: the name for the samples, such as "RGB".
+func source(width, height, depth int, kind string) []byte {
+	head := fmt.Sprintf("P7\nWIDTH %d\nHEIGHT %d\nDEPTH %d\nMAXVAL 255\nTUPLTYPE %s\nENDHDR\n", width, height, depth, kind)
+	return append([]byte(head), random(width*height*depth)...)
 }
 
 // old returns an icon of Windows 1.
@@ -176,11 +187,6 @@ func settings(compression raster.Compression, pairs ...string) format.EncodeOpti
 // TestEncodeReference compares the bytes of the writer with the C program.
 func TestEncodeReference(t *testing.T) {
 	magick := reftest.Find(t)
-	// source returns a file in the PAM format.
-	source := func(width, height, depth int, kind string) []byte {
-		head := fmt.Sprintf("P7\nWIDTH %d\nHEIGHT %d\nDEPTH %d\nMAXVAL 255\nTUPLTYPE %s\nENDHDR\n", width, height, depth, kind)
-		return append([]byte(head), random(width*height*depth)...)
-	}
 	for _, f := range append(files(), file{"gray", source(7, 5, 1, "GRAYSCALE")}, file{"color", source(33, 9, 3, "RGB")},
 		file{"alpha", source(7, 5, 4, "RGB_ALPHA")}, file{"CMYK", source(7, 5, 4, "CMYK")}, file{"300", source(300, 257, 3, "RGB")}) {
 		t.Run(f.name, func(t *testing.T) {
@@ -200,22 +206,39 @@ func TestEncodeReference(t *testing.T) {
 	}
 }
 
-// TestPNG makes sure that an icon with a PNG image gives an error while there is no package for PNG.
-func TestPNG(t *testing.T) {
-	if format.Find("PNG") != nil {
-		t.Skip("there is a package for PNG")
-	}
-	file := icon(1, 1, 1, append([]byte("\x89PNG\r\n\x1a\n\x00\x00\x00\x0dIHDR"), make([]byte, 20)...))
-	if _, err := format.Decode(file, "ICO", nil); !errors.Is(err, format.ErrUnsupported) {
-		t.Errorf("the reader gives %v", err)
-	}
-	images, err := format.Decode(simple(32, 32, 24, 0), "ICO", nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	o := settings(raster.CompressionUnknown, "icon:png-compression-size", "32")
-	if err := format.Encode(io.Discard, images, "ICO", &o); !errors.Is(err, format.ErrUnsupported) {
-		t.Errorf("the writer gives %v", err)
+// TestPNGReference compares icons that contain PNG images. The bytes are different, because the two programs compress in different
+// ways, thus the test compares the images. Each program reads the files of both programs.
+func TestPNGReference(t *testing.T) {
+	magick := reftest.Find(t)
+	for _, size := range []int{32, 300} {
+		for kind, depth := range map[string]int{"RGB": 3, "RGB_ALPHA": 4} {
+			t.Run(fmt.Sprint(kind, size), func(t *testing.T) {
+				t.Parallel()
+				data := source(size, size, depth, kind)
+				images, err := format.Decode(data, "", nil)
+				if err != nil {
+					t.Fatal(err)
+				}
+				var got bytes.Buffer
+				o := settings(raster.CompressionUnknown, "icon:png-compression-size", "32")
+				if err := format.Encode(&got, images, "ICO", &o); err != nil {
+					t.Fatal(err)
+				}
+				want := magick.Run(t, data, "PNM:-", "-define", "icon:png-compression-size=32", "ICO:-")
+				// The sizes of the PNG files are at the end of the start.
+				if start := 6 + 8; !bytes.Equal(got.Bytes()[:start], want[:start]) || !bytes.Contains(got.Bytes()[:30], []byte("PNG")) {
+					t.Errorf("the icon starts with %q, not %q", got.Bytes()[:30], want[:30])
+				}
+				for _, file := range [][]byte{got.Bytes(), want} {
+					again, err := format.Decode(file, "ICO", nil)
+					if err != nil {
+						t.Fatal(err)
+					}
+					reftest.Same(t, again, magick.Read(t, got.Bytes(), "ICO"), 0)
+					reftest.Same(t, again, magick.Read(t, want, "ICO"), 0)
+				}
+			})
+		}
 	}
 }
 

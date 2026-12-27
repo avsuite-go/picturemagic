@@ -12,6 +12,7 @@
 | `format/gif` | GIF and GIF87, with animations. |
 | `format/ico` | ICO, CUR, ICON and ICN. |
 | `format/internal` | Functions for palettes and for the pixels of Windows bitmaps, which several formats use. |
+| `format/png` | PNG and its variants from PNG8 to PNG64. |
 | `format/canvas` | XC, CANVAS and NULL, which make images with one color. |
 | `format/all` | Registers all formats. |
 | `geometry` | Reads the geometry arguments, such as `50%x20+3-4!`, and applies the gravity. |
@@ -25,11 +26,8 @@
 | `internal/reftest` | Compares the port with the C program. |
 | `internal/ledger` | The list of all parts of ImageMagick, and which parts the port has. |
 
-A package with special behavior or benchmarks has its own `DETAILS.md`: [colors](colors/DETAILS.md),
-[command](command/DETAILS.md), [transform](transform/DETAILS.md), [lookup](lookup/DETAILS.md),
-[format/bmp](format/bmp/DETAILS.md), [format/gif](format/gif/DETAILS.md), [format/ico](format/ico/DETAILS.md) and
-[format/pnm](format/pnm/DETAILS.md). Write details that are only about one package there. Then changes to different packages do not
-change the same file.
+A package with special behavior or benchmarks has its own `DETAILS.md` in its directory, such as [colors](colors/DETAILS.md). Write
+details that are only about one package there. Then changes to different packages do not change the same file.
 
 ## Samples
 

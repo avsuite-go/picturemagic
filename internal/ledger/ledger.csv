@@ -27,9 +27,9 @@ format,BGR,todo,rw,,
 format,BGRA,todo,rw,,
 format,BGRO,todo,rw,,
 format,BIE,todo,rw,,
-format,BMP,partial,rw,,Images with a JPEG or PNG file in them need the packages for these formats
-format,BMP2,partial,rw,,Images with a JPEG or PNG file in them need the packages for these formats
-format,BMP3,partial,rw,,Images with a JPEG or PNG file in them need the packages for these formats
+format,BMP,partial,rw,,Images with a JPEG file in them need the package for JPEG
+format,BMP2,partial,rw,,Images with a JPEG file in them need the package for JPEG
+format,BMP3,partial,rw,,Images with a JPEG file in them need the package for JPEG
 format,BRF,todo,w,,
 format,C,todo,rw,,
 format,C2PA,todo,r,,
@@ -48,7 +48,7 @@ format,CR2,todo,r,,
 format,CR3,todo,r,,
 format,CRW,todo,r,,
 format,CUBE,todo,r,,
-format,CUR,partial,rw,,Images with a PNG file in them need the package for PNG
+format,CUR,done,rw,,
 format,CUT,todo,r,,
 format,DATA,todo,rw,,
 format,DCM,todo,r,,
@@ -120,10 +120,10 @@ format,HTTPS,todo,r,,
 format,ICB,todo,rw,,
 format,ICC,todo,rw,,
 format,ICM,todo,rw,,
-format,ICN,partial,rw,,Images with a PNG file in them need the package for PNG
-format,ICO,partial,rw,,Images with a PNG file in them need the package for PNG
+format,ICN,done,rw,,
+format,ICO,done,rw,,
 format,ICODIB,done,r,,
-format,ICON,partial,rw,,Images with a PNG file in them need the package for PNG
+format,ICON,done,rw,,
 format,IIQ,todo,r,,
 format,INFO,partial,w,,Without the long form of the information
 format,INLINE,todo,rw,,
@@ -222,13 +222,13 @@ format,PIX,todo,r,,
 format,PJPEG,todo,rw,,
 format,PLASMA,todo,r,,
 format,PM,todo,rw,,
-format,PNG,todo,rw,,
-format,PNG00,todo,rw,,
-format,PNG24,todo,rw,,
-format,PNG32,todo,rw,,
-format,PNG48,todo,rw,,
-format,PNG64,todo,rw,,
-format,PNG8,todo,rw,,
+format,PNG,partial,rw,,Without the define png:preserve-colormap
+format,PNG00,partial,rw,,Without the define png:preserve-colormap
+format,PNG24,partial,rw,,Without the define png:preserve-colormap
+format,PNG32,partial,rw,,Without the define png:preserve-colormap
+format,PNG48,partial,rw,,Without the define png:preserve-colormap
+format,PNG64,partial,rw,,Without the define png:preserve-colormap
+format,PNG8,partial,rw,,Without the define png:preserve-colormap
 format,PNM,done,rw,,
 format,POCKETMOD,todo,rw,,
 format,PPM,done,rw,,

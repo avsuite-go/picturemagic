@@ -22,6 +22,7 @@ import (
 
 	"github.com/avsuite-go/picturemagic/format"
 	_ "github.com/avsuite-go/picturemagic/format/bmp"
+	_ "github.com/avsuite-go/picturemagic/format/png"
 	_ "github.com/avsuite-go/picturemagic/format/pnm"
 	"github.com/avsuite-go/picturemagic/internal/reftest"
 	"github.com/avsuite-go/picturemagic/raster"
@@ -237,6 +238,24 @@ func TestDecodeReference(t *testing.T) {
 			reftest.Same(t, got, magick.Read(t, f.data, "BMP"), 0)
 		})
 	}
+}
+
+// TestPNGReference compares a BMP file that contains a PNG file.
+func TestPNGReference(t *testing.T) {
+	images, err := format.Decode(append([]byte("P6 7 5 255\n"), random(105)...), "", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var pixels bytes.Buffer
+	if err := format.Encode(&pixels, images, "PNG", nil); err != nil {
+		t.Fatal(err)
+	}
+	data := parts{size: 40, width: 7, height: 5, bits: 24, compression: 5, pixels: pixels.Bytes()}.bmp()
+	got, err := format.Decode(data, "", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	reftest.Same(t, got, reftest.Find(t).Read(t, data, "BMP"), 0)
 }
 
 // TestDIBReference compares the readers of DIB and ICODIB with the C program.

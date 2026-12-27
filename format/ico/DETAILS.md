@@ -12,7 +12,8 @@ size is 512×512 pixels.
 
 ## Special behavior
 
-- An image can be a PNG file. The reader and the writer use the registered package for PNG, or return `format.ErrUnsupported`. The
+- An image can be a PNG file. The reader and the writer use the package `format/png` if the program
+  registers it. If not, they return `format.ErrUnsupported`. The
   writer uses PNG for images with more than 256 rows and columns. To prevent this, select no compression.
 - CUR files get the type number of an icon, and the position of the pointer is lost. ImageMagick does the same.
 - The reader refuses an icon of Windows 1 that is too short. ImageMagick gives an image with incorrect pixels.
