@@ -22,6 +22,7 @@ import (
 
 	"github.com/avsuite-go/picturemagic/format"
 	_ "github.com/avsuite-go/picturemagic/format/bmp"
+	_ "github.com/avsuite-go/picturemagic/format/jpeg"
 	_ "github.com/avsuite-go/picturemagic/format/png"
 	_ "github.com/avsuite-go/picturemagic/format/pnm"
 	"github.com/avsuite-go/picturemagic/internal/reftest"
@@ -240,22 +241,25 @@ func TestDecodeReference(t *testing.T) {
 	}
 }
 
-// TestPNGReference compares a BMP file that contains a PNG file.
-func TestPNGReference(t *testing.T) {
+// TestEmbeddedReference compares BMP files that contain a JPEG or a PNG file.
+func TestEmbeddedReference(t *testing.T) {
+	magick := reftest.Find(t)
 	images, err := format.Decode(append([]byte("P6 7 5 255\n"), random(105)...), "", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	var pixels bytes.Buffer
-	if err := format.Encode(&pixels, images, "PNG", nil); err != nil {
-		t.Fatal(err)
+	for name, method := range map[string]int{"JPEG": 4, "PNG": 5} {
+		var pixels bytes.Buffer
+		if err := format.Encode(&pixels, images, name, nil); err != nil {
+			t.Fatal(err)
+		}
+		data := parts{size: 40, width: 7, height: 5, bits: 24, compression: method, pixels: pixels.Bytes()}.bmp()
+		got, err := format.Decode(data, "", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		reftest.Same(t, got, magick.Read(t, data, "BMP"), 0)
 	}
-	data := parts{size: 40, width: 7, height: 5, bits: 24, compression: 5, pixels: pixels.Bytes()}.bmp()
-	got, err := format.Decode(data, "", nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	reftest.Same(t, got, reftest.Find(t).Read(t, data, "BMP"), 0)
 }
 
 // TestDIBReference compares the readers of DIB and ICODIB with the C program.

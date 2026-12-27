@@ -45,6 +45,9 @@ type Format struct {
 	// Detect tells if a file has this format. The parameter is the start of the file. It is nil if only the name of the file
 	// can tell this.
 	Detect func(start []byte) bool
+	// ByName tells that a file with this format has the same start as files with a different format. If the caller gives the name
+	// of this format, it has priority.
+	ByName bool
 	// Single tells that a file can have only one image. The command line then writes each image to its own file.
 	Single bool
 	// Generate makes images from the text after the name, such as "red" for "xc:red". It is nil if the format has files.
@@ -123,8 +126,11 @@ func All() []*Format {
 //   - data: the file.
 //   - name: the name of the format that the caller expects, or an empty string.
 func Detect(data []byte, name string) (*Format, error) {
+	if f := Find(name); f != nil && f.ByName && f.Detect(data) {
+		return f, nil
+	}
 	for _, f := range All() {
-		if f.Detect != nil && f.Detect(data) {
+		if f.Detect != nil && !f.ByName && f.Detect(data) {
 			return f, nil
 		}
 	}

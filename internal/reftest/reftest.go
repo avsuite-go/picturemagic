@@ -131,13 +131,23 @@ type Image struct {
 // Parameters:
 //   - file: the file.
 //   - format: the name of its format.
-func (p Program) Read(t testing.TB, file []byte, format string) []Image {
+//   - settings: the options before the name of the file, such as "-size" and "10x20".
+func (p Program) Read(t testing.TB, file []byte, format string, settings ...string) []Image {
 	t.Helper()
-	images := parseDetails(t, p.Run(t, file, format+":-", "-format", detailsFormat, "info:-"))
-	comments := strings.Split(string(p.Run(t, file, format+":-", "-format", "%[comment]\x1e", "info:-")), "\x1e")
+	run := func(args ...string) []byte {
+		return p.Run(t, file, slices.Concat(settings, []string{format + ":-"}, args)...)
+	}
+	images := parseDetails(t, run("-format", detailsFormat, "info:-"))
+	comments := strings.Split(string(run("-format", "%[comment]\x1e", "info:-")), "\x1e")
 	raw := []byte(nil)
 	if len(images) > 0 {
-		raw = p.Run(t, file, slices.Concat([]string{format + ":-"}, exact, []string{images[0].channels() + ":-"})...)
+		var args []string
+		if slices.ContainsFunc(images, func(m Image) bool { return !m.printable() }) {
+			args = []string{"-set", "colorspace", "sRGB"}
+		}
+		// The interlace method for the input must not change the order of these samples.
+		args = append(append(args, "-interlace", "none"), exact...)
+		raw = run(append(args, images[0].channels()+":-")...)
 	}
 	for index := range images {
 		m := &images[index]
@@ -170,8 +180,9 @@ func parseDetails(t testing.TB, text []byte) []Image {
 	return images
 }
 
-// exact has the arguments that let the C program write samples as numbers with 64 bits.
-var exact = []string{"-define", "quantum:format=floating-point", "-depth", "64", "-endian", "LSB"}
+// exact has the arguments that let the C program write samples as numbers with 64 bits. They replace the settings for the input.
+var exact = []string{"-define", "quantum:format=floating-point", "-depth", "64", "-endian", "LSB",
+	"-define", "quantum:minimum=0", "-define", "quantum:maximum=1", "-define", "quantum:scale=65535"}
 
 // channels returns the name of the format that has all samples of an image.
 func (m *Image) channels() string {
@@ -179,6 +190,12 @@ func (m *Image) channels() string {
 		return "CMYKA"
 	}
 	return "RGBA"
+}
+
+// printable tells if the C program can write the samples without a conversion.
+func (m *Image) printable() bool {
+	space, _ := raster.ParseColorspace(m.Space)
+	return space.IsSRGBCompatible() || space == raster.CMYK
 }
 
 // unpack reads the samples of an image. It returns the samples and the bytes after them.
@@ -356,7 +373,7 @@ func (p Program) Convert(t testing.TB, m *raster.Image, args ...string) Image {
 	if err := json.Unmarshal(out, &result); err != nil {
 		t.Fatalf("%v: %s", err, out)
 	}
-	if space, _ := raster.ParseColorspace(result.Space); !space.IsSRGBCompatible() && space != raster.CMYK {
+	if !result.printable() {
 		command = append(command, "-set", "colorspace", "sRGB")
 	}
 	result.Pix, _ = unpack(t, p.Run(t, raw, slices.Concat(command, exact, []string{result.channels() + ":-"})...), result)
