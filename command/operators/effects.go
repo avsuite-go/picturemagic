@@ -109,6 +109,7 @@ func init() {
 	register("selective-blur", selectiveBlur)
 	register("shade", shade)
 	register("shadow", shadow)
+	register("vignette", vignette)
 	register("wavelet-denoise", waveletDenoise)
 }
 
@@ -132,6 +133,28 @@ func blueShift(c *command.Call, p *command.Picture) (*raster.Image, error) {
 		factor = v.Rho
 	}
 	return effects.BlueShift(p.Image, factor)
+}
+
+// vignette makes the edges of the image weaker. The argument is the size of the blur and the width of the edges.
+func vignette(c *command.Call, p *command.Picture) (*raster.Image, error) {
+	v, flags := geometry.Parse(c.Arg())
+	if !flags.Has(geometry.HasWidth | geometry.HasHeight) {
+		return nil, c.Invalid(c.Arg())
+	}
+	if !flags.Has(geometry.HasHeight) {
+		v.Sigma = 1
+	}
+	width, height := float64(p.Width()), float64(p.Height())
+	if flags.Has(geometry.Percent) {
+		v.Xi, v.Psi = v.Xi*width/100, v.Psi*height/100
+	}
+	if !flags.Has(geometry.HasX) {
+		v.Xi = 0.1 * width
+	}
+	if !flags.Has(geometry.HasY) {
+		v.Psi = 0.1 * height
+	}
+	return effects.Vignette(p.Image, v.Rho, v.Sigma, int(math.Ceil(v.Xi-0.5)), int(math.Ceil(v.Psi-0.5)), effectOptions(c, p))
 }
 
 // raise makes a button from the image. The option "+raise" makes a button that is lower than the area around it.

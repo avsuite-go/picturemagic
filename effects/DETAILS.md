@@ -7,6 +7,7 @@
 | `Raise` | `-raise`, `+raise` | The edges get a part of white or black. |
 | `BlueShift` | `-blue-shift` | Each color moves to the smallest and to the largest of its components. |
 | `Shadow` | `-shadow` | The alpha channel becomes larger, and a blur changes it. |
+| `Vignette` | `-vignette` | A blur makes the edge of a white ellipse soft. The brightness of the ellipse becomes the alpha channel. |
 | `Charcoal` | `-charcoal` | Edges, blur, full contrast, negative, gray. |
 | `Sketch` | `-sketch` | Random dots become lines. The image becomes brighter where there are no lines. |
 | `Paint` | `-paint` | Each pixel gets the most frequent color near it. |
@@ -62,6 +63,7 @@ These are the times for an image with 1920 × 1080 pixels on 4 processors.
 | `Charcoal` | 240 |
 | `Magnify` of 960 × 540 pixels | 16 to 76 |
 | `AdaptiveBlur` with sigma 1 | 280 |
+| `Vignette` with sigma 10 | 285 |
 | `BilateralBlur` with 7 × 7 pixels | 270 |
 | `Enhance` | 330 |
 | `Despeckle`, `Paint` with radius 10 | 440 |

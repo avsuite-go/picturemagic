@@ -68,7 +68,7 @@ no longer correct, such as the page after a crop.
 ## Comparison with the C program
 
 ```sh
-sudo apt-get install zlib1g-dev libbz2-dev libpng-dev libtiff-dev libxml2-dev
+sudo apt-get install zlib1g-dev libbz2-dev libpng-dev libtiff-dev libxml2-dev libfftw3-dev
 scripts/build-reference.sh .reference
 MAGICK_REFERENCE=$PWD/.reference/bin/magick go test ./...
 ```

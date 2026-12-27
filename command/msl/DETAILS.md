@@ -36,6 +36,7 @@ two types are necessary, because ImageMagick does this too.
 - Some attributes lose their decimal places, such as `sigma`. Use `geometry="0x1.5"` to prevent this for `<blur>` and `<emboss>`.
 - `channel` has no effect for `<gamma>` and `<normalize>`, and `blend` has no effect for `<composite>`.
 - `<gamma>` uses only the first number for all channels.
+- `affine`, `align`, `geometry`, `x` and `y` of `<draw>` have no effect. `skewX` and `skewY` use the cosine of the angle.
 
 ## Differences from ImageMagick
 
@@ -50,8 +51,9 @@ two types are necessary, because ImageMagick does this too.
 - `-seed` has an effect on the random numbers of the script.
 - In a file, only the usual XML entities such as `&lt;` are permitted. Thus a script cannot read other files with entities.
 - A script cannot read a different script, and other tools cannot read a script.
-- The elements for text and drawing give an error, because the port does not have these operations yet: `<annotate>`,
-  `<color-floodfill>`, `<draw>`, `<matte-floodfill>` and `<query-font-metrics>`. `<display>` and the masks of `<set>` also give an error.
+- `bordercolor` of `<color-floodfill>` and `<matte-floodfill>` always has priority. In ImageMagick, a subsequent position replaces it.
+- `<annotate>`, `<display>`, `<query-font-metrics>` and the masks of `<set>` give an error, because the port does not have these
+  operations yet.
 
 ## Measured speed
 

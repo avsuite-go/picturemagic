@@ -110,7 +110,7 @@ func TestSet(t *testing.T) {
 func TestProblems(t *testing.T) {
 	const read = `<image size="4x4"><read filename="xc:red"/>`
 	for script, want := range map[string]string{
-		read + `<draw primitive="point 1,1"/></image>`:        "draw",
+		read + `<annotate text="A"/></image>`:                 "annotate",
 		read + `<composite image="nobody"/></image>`:          "no image 'nobody'",
 		read + `<map/></image>`:                               "missing an image",
 		read + `<border fill="nocolor"/></image>`:             "nocolor",

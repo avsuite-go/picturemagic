@@ -33,9 +33,6 @@ import (
 	"github.com/avsuite-go/picturemagic/statistics"
 )
 
-// maxHistogram is the largest number of colors that the information of an image shows.
-const maxHistogram = 1024
-
 // report writes the full information of one image.
 type report struct {
 	strings.Builder
@@ -218,9 +215,6 @@ func (r *report) values(name string, v statistics.Values) {
 
 // palette writes the first transparent color, the colors of a simple image, and the palette.
 func (r *report) palette() {
-	spec := func(c raster.Color) colors.Spec {
-		return colors.Spec{Color: c, Space: r.Space, Depth: r.Depth, HasAlpha: r.Has(raster.Alpha)}
-	}
 	if alpha := r.Offset(raster.Alpha); alpha >= 0 {
 		step := len(r.Channels())
 		for i := alpha; i < len(r.Pix); i += step {
@@ -231,17 +225,14 @@ func (r *report) palette() {
 			}
 		}
 	}
-	entries, few := statistics.Histogram(r.Image, maxHistogram)
+	entries, few := statistics.Histogram(r.Image, statistics.ListLimit)
 	if r.Has(raster.Index) {
-		few = len(r.Palette) <= maxHistogram
+		few = len(r.Palette) <= statistics.ListLimit
 	}
 	if few {
 		r.line(1, "Colors", "%d", len(entries))
 		r.line(1, "Histogram", "")
-		for _, e := range entries {
-			c := spec(e.Color)
-			fmt.Fprintf(&r.Builder, "    %10d: %s %s %s\n", e.Count, c.Tuple(false, r.Precision()), c.Hex(), c.Name(r.Precision()))
-		}
+		r.WriteString(statistics.List(r.Image, entries, r.Precision()))
 	} else if v, _ := r.Setting(r.Picture, "identify:unique-colors"); isTrue(v) {
 		r.line(1, "Colors", "%d", statistics.Colors(r.Image))
 	}
@@ -250,10 +241,9 @@ func (r *report) palette() {
 	}
 	r.line(1, "Colormap entries", "%d", len(r.Palette))
 	r.line(1, "Colormap", "")
-	if len(r.Palette) <= maxHistogram {
+	if len(r.Palette) <= statistics.ListLimit {
 		for i, color := range r.Palette {
-			c := spec(color)
-			c.HasAlpha = true
+			c := colors.Spec{Color: color, Space: r.Space, Depth: r.Depth, HasAlpha: true}
 			r.line(2, fmt.Sprint(i), "%s %s %s", c.Tuple(true, r.Precision()), c.Hex(), c.Name(r.Precision()))
 		}
 	}

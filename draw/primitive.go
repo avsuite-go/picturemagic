@@ -18,6 +18,7 @@ package draw
 import (
 	"fmt"
 	"math"
+	"strings"
 
 	"github.com/avsuite-go/picturemagic/composite"
 	"github.com/avsuite-go/picturemagic/geometry"
@@ -134,7 +135,7 @@ func (c *canvas) drawImage(at, size Point, name string, g *state) error {
 	if name == "" {
 		return nil
 	}
-	if g.Read == nil {
+	if g.Read == nil || hasFormat(name) {
 		return fmt.Errorf("%q: %w", name, ErrDenied)
 	}
 	m, err := g.Read(name)
@@ -169,6 +170,17 @@ func (c *canvas) drawImage(at, size Point, name string, g *state) error {
 		c.set(result)
 	}
 	return err
+}
+
+// hasFormat tells if a name selects a file format, such as "mvg:a.txt". A drawing can only select the formats for images in the text and in
+// the memory. A single letter is the name of a drive.
+func hasFormat(name string) bool {
+	prefix, _, found := strings.Cut(name, ":")
+	switch strings.ToLower(prefix) {
+	case "data", "inline", "mpr", "mpri":
+		return false
+	}
+	return found && len(prefix) > 1 && !strings.ContainsAny(prefix, `/\`)
 }
 
 // inverse returns the matrix with the opposite effect.

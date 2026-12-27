@@ -54,6 +54,21 @@ const operations = `
 <crop geometry="5x4+90+90"/>
 <cycle-colormap display="2"/>
 <despeckle/>
+<draw primitive="rectangle" points="2,2 8,6"/>
+<draw primitive="line" points="0,0 9,7" stroke="red" strokewidth="2.7" fill="none"/>
+<draw fill="blue" primitive="circle" points="5,5 5,2" antialias="false"/>
+<draw fill="lime" primitive="path" points="M 1,1 L 9,3 L 4,9 Z"/>
+<draw fill="red" primitive="rectangle 1,1 4,4" rotate="20" translate="3,1"/>
+<draw fill="red" primitive="rectangle 1,1 4,4" scale="1.5x2"/>
+<draw fill="red" primitive="rectangle 1,1 4,4" skewX="70" x="3" affine="2,0,0,2,0,0"/>
+<draw/>
+<color-floodfill x="3" y="2" fill="red"/>
+<color-floodfill geometry="+4+5" fill="blue" fuzz="30000"/>
+<color-floodfill x="3" y="2" fuzz="20000"/>
+<color-floodfill x="30" y="2" fill="red"/>
+<color-floodfill x="3" y="2" bordercolor="black" fuzz="25000" fill="red"/>
+<matte-floodfill x="3" y="2" fuzz="30000"/>
+<matte-floodfill x="3" y="2" opacity="30000" fuzz="30000"/>
 <edge radius="1"/>
 <edge/>
 <emboss radius="0" sigma="1"/>

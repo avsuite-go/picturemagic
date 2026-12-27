@@ -298,7 +298,8 @@ func init() {
 		"swirl": scalar("-swirl", numbers.with(table{"degrees": real(rho)})),
 		"trim":  plain("-trim"),
 	}
-	for _, name := range []string{"annotate", "color-floodfill", "display", "draw", "matte-floodfill", "query-font-metrics"} {
+	maps.Copy(elements, drawings())
+	for _, name := range []string{"annotate", "display", "query-font-metrics"} {
 		elements[name] = &element{run: func(*call) error { return fmt.Errorf("the element '%s': %w", name, format.ErrUnsupported) }}
 	}
 }

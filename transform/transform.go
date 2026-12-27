@@ -57,17 +57,17 @@ func pageOf(m *raster.Image) raster.Page {
 func NewScaled(m *raster.Image, width, height int) (*raster.Image, error) {
 	result, err := m.NewLike(width, height)
 	if err == nil {
-		result.Page = scalePage(m, width, height)
+		result.Page = ScalePage(m, width, height)
 	}
 	return result, err
 }
 
-// scalePage returns the page of an image after a change of its size.
+// ScalePage returns the page of an image after a change of its size.
 //
 // Parameters:
 //   - m: the image.
 //   - width, height: the new size in pixels.
-func scalePage(m *raster.Image, width, height int) raster.Page {
+func ScalePage(m *raster.Image, width, height int) raster.Page {
 	x, y := float64(width)/float64(m.Width()), float64(height)/float64(m.Height())
 	page := pageOf(m)
 	page.Width = int(math.Floor(float64(x*float64(page.Width)) + 0.5))
@@ -82,13 +82,13 @@ func scalePage(m *raster.Image, width, height int) raster.Page {
 	return page
 }
 
-// newFilled makes an image with one color. A gray image becomes a color image if the color is not gray.
+// NewFilled makes an image with one color. A gray image becomes a color image if the color is not gray.
 //
 // Parameters:
 //   - m: the image that gives the channels and the metadata.
 //   - width, height: the size in pixels.
 //   - color: the color. Refer to [Conform].
-func newFilled(m *raster.Image, width, height int, color raster.Color) (*raster.Image, error) {
+func NewFilled(m *raster.Image, width, height int, color raster.Color) (*raster.Image, error) {
 	if !m.Has(raster.Green) && !color.IsGray() && m.Space != raster.GRAY {
 		// The other metadata and the size come from the arguments, thus one pixel is sufficient.
 		small, err := m.NewLike(1, 1)
@@ -142,7 +142,7 @@ func direct(m *raster.Image, alpha, color bool) (*raster.Image, error) {
 func TransparentPixel(m *raster.Image, width, height int) (*raster.Image, error) {
 	color := m.Background
 	color.Alpha = 0
-	result, err := newFilled(m, 1, 1, color)
+	result, err := NewFilled(m, 1, 1, color)
 	if err == nil {
 		result.Page, result.AlphaMode = raster.Page{Width: width, Height: height, X: -1, Y: -1}, raster.AlphaBlend
 	}

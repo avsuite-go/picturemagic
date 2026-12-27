@@ -105,13 +105,17 @@ func formatName(path string) string {
 // Parameters:
 //   - text: the argument.
 func (n fileName) find(text string) (f *format.Format, path string, explicit bool) {
+	path = n.path
 	if n.prefix != "" {
 		if f = format.Find(n.prefix); f != nil {
-			return f, n.path, true
+			return f, path, true
 		}
-		return format.Find(formatName(text)), text, false
+		path = text
 	}
-	return format.Find(formatName(n.path)), n.path, false
+	if f = format.Find(formatName(path)); f != nil && f.PrefixOnly {
+		f = nil
+	}
+	return f, path, false
 }
 
 // numberPattern agrees with the places for the number of a scene, such as "%03d".

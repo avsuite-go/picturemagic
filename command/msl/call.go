@@ -49,6 +49,7 @@ type call struct {
 	channels raster.Selection  // The channels that change.
 	other    *command.Picture  // The image from the attribute "image".
 	settings map[string]string // The settings for the option that does the operation.
+	matrix   [6]float64        // The change of the coordinates for a drawing.
 }
 
 // missing returns the error for an operation without an image.
