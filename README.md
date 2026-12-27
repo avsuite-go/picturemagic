@@ -48,6 +48,8 @@ picmagic identify small.jpg
 
 Go programs can also use PictureMagic as a library.
 
+**HEIC and AVIF** pictures need a [separate version of the program](media/README.md), because these formats have other licences.
+
 ## Licence
 
 The licence is the [ImageMagick License](LICENSE), which permits use in commercial products. [NOTICE](NOTICE) has the names of the owners of the original code.

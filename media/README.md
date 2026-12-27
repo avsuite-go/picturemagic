@@ -17,8 +17,10 @@ It writes HEIC, HEIF and AVIF. It cannot write AVCI.
 Install [Go](https://go.dev/dl) 1.27 or later, and then install the command:
 
 ```
-go install github.com/avsuite-go/picturemagic/media/cmd/picmagic@latest
+GOEXPERIMENT=simd go install github.com/avsuite-go/picturemagic/media/cmd/picmagic@latest
 ```
+
+The setting `GOEXPERIMENT=simd` makes the program faster. In PowerShell, use `$env:GOEXPERIMENT = "simd"` before `go install`.
 
 Change a photograph to JPEG:
 
