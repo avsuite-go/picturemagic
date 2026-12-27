@@ -279,13 +279,8 @@ func expand(m *raster.Image) []float32 {
 	return out
 }
 
-// Convert sends an image to the C program, applies operations to it, and returns the result.
-//
-// Parameters:
-//   - m: the image.
-//   - args: the operations and settings, for example "-colorspace", "Lab".
-func (p Program) Convert(t testing.TB, m *raster.Image, args ...string) Image {
-	t.Helper()
+// input returns the samples of an image, and the arguments that let the C program read them. The samples have 64 bits.
+func input(m *raster.Image) (raw []byte, args []string) {
 	channels, all := "RGB", expand(m)
 	if m.Space == raster.CMYK {
 		channels = "CMYK"
@@ -293,14 +288,35 @@ func (p Program) Convert(t testing.TB, m *raster.Image, args ...string) Image {
 	if m.Has(raster.Alpha) {
 		channels += "A"
 	}
-	raw := make([]byte, 0, 8*len(all))
+	raw = make([]byte, 0, 8*len(all))
 	for i, v := range all {
 		if i%5 < 3 || i%5 == 3 && m.Space == raster.CMYK || i%5 == 4 && m.Has(raster.Alpha) {
 			raw = binary.LittleEndian.AppendUint64(raw, math.Float64bits(float64(v)/raster.Max))
 		}
 	}
-	command := append(slices.Clone(exact), "-size", fmt.Sprintf("%dx%d", m.Width(), m.Height()), channels+":-",
+	return raw, append(slices.Clone(exact), "-size", fmt.Sprintf("%dx%d", m.Width(), m.Height()), channels+":-",
 		"-set", "colorspace", m.Space.String())
+}
+
+// Describe sends an image to the C program, and returns the text for a pattern with percent escapes.
+//
+// Parameters:
+//   - m: the image.
+//   - pattern: the pattern, such as "%w %[mean]".
+func (p Program) Describe(t testing.TB, m *raster.Image, pattern string) string {
+	t.Helper()
+	raw, command := input(m)
+	return string(p.Run(t, raw, append(command, "-precision", "15", "-format", pattern, "info:-")...))
+}
+
+// Convert sends an image to the C program, applies operations to it, and returns the result.
+//
+// Parameters:
+//   - m: the image.
+//   - args: the operations and settings, for example "-colorspace", "Lab".
+func (p Program) Convert(t testing.TB, m *raster.Image, args ...string) Image {
+	t.Helper()
+	raw, command := input(m)
 	command = append(command, args...)
 	// The program would change the samples to SRGB when it writes them, thus the name of the space changes before that.
 	const line = `{"Width":%w,"Height":%h,"Space":"%[colorspace]"}` + "\n"

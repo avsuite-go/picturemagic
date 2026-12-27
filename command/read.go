@@ -91,16 +91,14 @@ func (s *Session) readFile(source, name string) ([]*Picture, error) {
 	options := &format.DecodeOptions{Limits: &s.Limits, Defines: settings.Properties}
 	var images []*raster.Image
 	var err error
-	var modified time.Time
-	size := 0
+	info := fileInfo{modified: time.Now()}
 	if explicit && f.Generate != nil {
 		images, err = f.Make(path, options)
 	} else {
 		var data []byte
-		if data, modified, err = s.load(path); err != nil {
+		if data, info, err = s.load(path); err != nil {
 			return nil, err
 		}
-		size = len(data)
 		if !explicit {
 			if f, err = format.Detect(data, formatName(path)); err != nil {
 				return nil, fmt.Errorf("no decode delegate for this image format '%s': %w", strings.ToUpper(formatName(path)), err)
@@ -114,10 +112,10 @@ func (s *Session) readFile(source, name string) ([]*Picture, error) {
 	// As in ImageMagick, only the last image of a file knows the size of the file.
 	pictures := make([]*Picture, len(images))
 	for i, m := range images {
-		pictures[i] = &Picture{Image: m, Source: source, File: path, Format: f.Name, Scene: i}
+		pictures[i] = &Picture{Image: m, Source: source, File: path, Format: f.Name, Scene: i, Mode: info.mode}
 	}
 	if len(pictures) > 0 {
-		pictures[len(pictures)-1].Bytes = int64(size)
+		pictures[len(pictures)-1].Bytes = info.size
 	}
 	if isScenes(n.part) && len(pictures) != 1 {
 		if pictures, err = cloneScenes(pictures, n.part, settings.Text("frames:step")); err != nil {
@@ -127,7 +125,7 @@ func (s *Session) readFile(source, name string) ([]*Picture, error) {
 		settings.Set("extract", n.part)
 	}
 	for i := range pictures {
-		if pictures[i], err = s.finish(pictures[i], &settings, modified, size == 0); err != nil {
+		if pictures[i], err = s.finish(pictures[i], &settings, info); err != nil {
 			return nil, err
 		}
 	}
@@ -139,21 +137,28 @@ func (s *Session) readFile(source, name string) ([]*Picture, error) {
 	return pictures, nil
 }
 
-// load returns the bytes of a file, and the time of its last change. The name "-" is the standard input.
-func (s *Session) load(path string) (data []byte, modified time.Time, err error) {
+// fileInfo has the information of a file. The size is 0 if a format makes the image without a file.
+type fileInfo struct {
+	size     int64
+	mode     fs.FileMode
+	modified time.Time
+}
+
+// load returns the bytes of a file, and its information. The name "-" is the standard input.
+func (s *Session) load(path string) (data []byte, info fileInfo, err error) {
 	if path == "-" {
 		data, err = io.ReadAll(s.Stdin)
-		return data, time.Now(), err
+		return data, fileInfo{size: int64(len(data)), modified: time.Now()}, err
 	}
-	info, err := os.Stat(path)
+	stat, err := os.Stat(path)
 	if err == nil {
-		modified = info.ModTime()
 		data, err = os.ReadFile(path)
+		info = fileInfo{size: int64(len(data)), mode: stat.Mode(), modified: stat.ModTime()}
 	}
 	if err != nil {
-		return nil, modified, fmt.Errorf("unable to open image '%s': %w", path, reason(err))
+		return nil, info, fmt.Errorf("unable to open image '%s': %w", path, reason(err))
 	}
-	return data, modified, nil
+	return data, info, nil
 }
 
 // reason returns the cause of a file error without the name of the file.
@@ -169,11 +174,11 @@ func reason(err error) error {
 // Parameters:
 //   - p: the image.
 //   - settings: the settings for the file.
-//   - modified: the time of the last change of the file.
-//   - generated: there is no file, because the format makes the image.
-func (s *Session) finish(p *Picture, settings *Settings, modified time.Time, generated bool) (*Picture, error) {
+//   - info: the information of the file.
+func (s *Session) finish(p *Picture, settings *Settings, info fileInfo) (*Picture, error) {
 	p.BaseWidth, p.BaseHeight = p.Width(), p.Height()
-	if d, found := settings.Get("depth"); found && generated {
+	geometry.Absolute(settings.Text("size"), &p.Tile)
+	if d, found := settings.Get("depth"); found && info.size == 0 {
 		p.Depth = min(max(ParseInteger(d), 1), 64)
 	}
 	if v, found := settings.Get("page"); found {
@@ -200,10 +205,8 @@ func (s *Session) finish(p *Picture, settings *Settings, modified time.Time, gen
 	}
 	stamp := func(t time.Time) string { return t.UTC().Format("2006-01-02T15:04:05-07:00") }
 	p.Properties.Set("date:timestamp", stamp(time.Now()))
-	if !modified.IsZero() {
-		p.Properties.Set("date:modify", stamp(modified))
-		p.Properties.Set("date:create", stamp(modified))
-	}
+	p.Properties.Set("date:modify", stamp(info.modified))
+	p.Properties.Set("date:create", stamp(info.modified))
 	if v, found := settings.Get("delay"); found {
 		setDelay(p, v)
 	}

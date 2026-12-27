@@ -53,8 +53,10 @@ func files(t *testing.T) map[string]string {
 	return found
 }
 
-// timing agrees with the times at the end of an information line, and in the dates. They are different for each run.
-var timing = regexp.MustCompile(`[0-9.]+u [0-9]+:[0-9.]+|[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:+]+`)
+// timing agrees with the times at the end of an information line, and in the dates. They are different for each run. It also agrees
+// with the version, and with values that the C program does not round to 0 because it calculates with 80 bits.
+var timing = regexp.MustCompile(`[0-9.]+u [0-9]+:[0-9.]+|[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:+]+|` +
+	`(Pixels per second|User time|Elapsed time|Version): .*|(skewness): (0|-?[0-9.]+e-[12][0-9])\n`)
 
 // sources are the files for the tests.
 var sources = map[string]string{
@@ -101,6 +103,14 @@ var lines = [][]string{
 	{"red.ppm", "-set", "page", "9x9+1+2", "-set", "units", "PixelsPerInch", "-set", "density", "30", "-set", "dispose", "none", "-set", "delay", "9", "-format", "%g %x %U %D %T", "info:"},
 	{"red.ppm", "-set", "comment", "x", "-strip", "-format", "[%c]", "info:"}, {"red.ppm", "-identify", "-format", "%m", "-identify", "null:"},
 	{"red.ppm", "(", "null:"}, {"red.ppm", "-gravity", "zz", "null:"}, {"red.ppm", "-foo", "null:"}, {"red.ppm", "-resize", "null:"}, {"-repage", "5x5", "null:"},
+	// All information.
+	{"red.ppm", "-verbose", "info:"}, {"gray.pgm", "-verbose", "info:"}, {"pair.pam", "-verbose", "info:"}, {"noise.ppm", "-verbose", "-identify", "null:"},
+	{"noise.ppm", "-colorspace", "CMYK", "-verbose", "info:"}, {"noise.ppm", "-colorspace", "HSL", "-verbose", "info:"}, {"noise.ppm", "-colorspace", "RGB", "-verbose", "info:"},
+	{"noise.ppm", "-colorspace", "XYZ", "-verbose", "info:"}, {"noise.ppm", "-colorspace", "gray", "-verbose", "info:"}, {"noise.ppm", "-colors", "5", "-verbose", "info:"},
+	{"noise.ppm", "-depth", "3", "-precision", "12", "-verbose", "info:"}, {"-size", "5x4", "xc:none", "-colors", "3", "-verbose", "info:"}, {"-size", "5x4", "xc:rgba(10,20,30,0.3)", "-verbose", "info:"},
+	{"red.ppm", "-set", "registry:x", "y", "-quality", "40", "-delay", "5", "-bordercolor", "red", "-compose", "multiply", "-intensity", "Rec709Luma", "-set", "comment", "hi", "-set", "Zed", "1",
+		"-background", "none", "-mattecolor", "#102030", "-transparent-color", "blue", "-density", "30x40", "-units", "PixelsPerInch", "-page", "9x9+1+2", "-loop", "1", "-verbose", "-identify", "null:"},
+	{"noise.ppm", "-format", "%[type] %[bit-depth] %# %[min] %[maxima] %[mean] %[median] %[standard-deviation] %[entropy] %[kurtosis] %k", "-precision", "10", "info:"},
 	// The operations for colors.
 	{"noise.ppm", "-colors", "5", "out.ppm"}, {"noise.ppm", "-dither", "none", "-colors", "7", "out.ppm"}, {"noise.ppm", "-colorspace", "gray", "out.pgm"},
 	{"noise.ppm", "-dither", "FloydSteinberg", "-define", "dither:diffusion-amount=60%", "-treedepth", "4", "-colors", "6", "out.ppm"},

@@ -42,6 +42,7 @@ go run ./internal/tools/options PATH_TO_IMAGEMAGICK_SOURCE
 - The information line shows the time since the start of the program. It does not show the time of the processor.
 - `-thumbnail` does not write the property `software`, because it has the address of ImageMagick.
 - After `-shear`, `%[channels]` does not count the unused alpha channel of ImageMagick.
+- The skewness of a symmetrical distribution is 0. ImageMagick can show a very small number, such as 1e-20.
 - An unmatched bracket in a percent escape is always an error.
 
 ## Measured speed
