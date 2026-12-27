@@ -8,7 +8,7 @@ format,8BIMWTEXT,todo,rw,,
 format,A,partial,rw,,Without -interlace partition
 format,AAI,todo,rw,,
 format,AI,todo,rw,,
-format,APNG,todo,rw,,
+format,APNG,done,rw,,Own code and not FFmpeg; the tests against FFmpeg do not run in CI
 format,APP1,todo,rw,,
 format,APP1JPEG,todo,rw,,
 format,ART,todo,rw,,

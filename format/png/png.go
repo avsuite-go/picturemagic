@@ -13,7 +13,8 @@
 
 // Changed: ported to Go from coders/png.c in ImageMagick 7.1.2-39.
 
-// Package png reads and writes the format PNG, its variants, and the animations of MNG.
+// Package png reads and writes the format PNG, its variants, and the animations of
+// APNG and MNG.
 //
 // A file has a signature and then chunks. Each chunk has a size, a name with four letters, the data and a checksum. The chunk IHDR
 // is first, the chunks IDAT have the compressed pixels, and the chunk IEND is last. The names of the variants select what the
@@ -24,6 +25,7 @@
 //	PNG8           a palette
 //	PNG24, PNG48   red, green and blue with 8 or 16 bits
 //	PNG32, PNG64   red, green, blue and alpha with 8 or 16 bits
+//	APNG           an animation in a PNG file. Other programs show its first image.
 //	MNG            an animation of PNG images
 package png
 
@@ -103,7 +105,11 @@ func init() {
 		format.Register(&f)
 	}
 	format.Register(&format.Format{
-		Name: "MNG", Module: "PNG", Description: "Multiple-image Network Graphics", MIME: "video/x-mng", Decode: decodeAnimation, Encode: encodeAnimation,
+		Name: "APNG", Module: "VIDEO", Description: "Animated Portable Network Graphics", MIME: "image/apng", Decode: decodeFrames, Encode: encodeFrames,
+	})
+	format.Register(&format.Format{
+		Name: "MNG", Module: "PNG", Description: "Multiple-image Network Graphics", MIME: "video/x-mng",
+		Decode: decodeAnimation, Encode: encodeAnimation,
 		Detect: func(start []byte) bool { return bytes.HasPrefix(start, []byte(animationSignature)) },
 	})
 }
