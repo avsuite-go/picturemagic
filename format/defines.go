@@ -19,6 +19,7 @@ import (
 	"strings"
 
 	"github.com/avsuite-go/picturemagic/internal/glob"
+	"github.com/avsuite-go/picturemagic/internal/number"
 	"github.com/avsuite-go/picturemagic/raster"
 )
 
@@ -48,6 +49,16 @@ func Disabled(defines *raster.Properties, name string) bool {
 		return true
 	}
 	return false
+}
+
+// Integer returns the integer in a special setting. The second result tells if the setting is there.
+//
+// Parameters:
+//   - defines: the settings.
+//   - name: the name of the setting.
+func Integer(defines *raster.Properties, name string) (int, bool) {
+	value, found := defines.Get(name)
+	return number.ParseInteger(value), found
 }
 
 // IsMember tells if a name is in a list with commas or spaces. The names in the list can have the wildcards "*" and "?". The
