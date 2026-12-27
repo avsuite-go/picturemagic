@@ -113,15 +113,28 @@ type Image struct {
 //   - settings: the options before the name of the file, such as "-size" and "10x20".
 func (p Program) Read(t testing.TB, file []byte, format string, settings ...string) []Image {
 	t.Helper()
-	run := func(args ...string) []byte { return p.Run(t, file, slices.Concat(settings, args)...) }
-	images := parseDetails(t, run(format+":-", "-format", detailsFormat, "info:-"))
+	run := func(args ...string) []byte {
+		return p.Run(t, file, slices.Concat(settings, []string{format + ":-"}, args)...)
+	}
+	images := parseDetails(t, run("-format", detailsFormat, "info:-"))
+	comments := strings.Split(string(run("-format", "%[comment]\x1e", "info:-")), "\x1e")
+	raw := []byte(nil)
+	if len(images) > 0 {
+		var args []string
+		if slices.ContainsFunc(images, func(m Image) bool { return !m.printable() }) {
+			args = []string{"-set", "colorspace", "sRGB"}
+		}
+		// The interlace method for the input must not change the order of these samples.
+		args = append(append(args, "-interlace", "none"), exact...)
+		raw = run(append(args, images[0].channels()+":-")...)
+	}
 	for index := range images {
 		m := &images[index]
-		// Keep only one image. The name "-[1]" does not always select the same image, because the raw formats skip a wrong number
-		// of bytes for it.
-		source := []string{format + ":-", "(", "-clone", strconv.Itoa(index), ")", "-delete", "0--2"}
-		m.Comment = string(run(append(source, "-format", "%[comment]", "info:-")...))
-		m.Pix = p.samples(t, file, slices.Concat(settings, source), *m)
+		m.Comment = comments[index]
+		m.Pix, raw = unpack(t, raw, *m)
+	}
+	if len(raw) != 0 {
+		t.Fatalf("the C program gives %d more bytes", len(raw))
 	}
 	return images
 }
@@ -149,26 +162,6 @@ func parseDetails(t testing.TB, text []byte) []Image {
 // exact has the arguments that let the C program write samples as numbers with 64 bits. They replace the settings for the input.
 var exact = []string{"-define", "quantum:format=floating-point", "-depth", "64", "-endian", "LSB",
 	"-define", "quantum:minimum=0", "-define", "quantum:maximum=1", "-define", "quantum:scale=65535"}
-
-// samples returns the samples of an image. The program writes them as numbers with 64 bits, thus they are exact.
-//
-// Parameters:
-//   - file: the file.
-//   - source: the arguments that read the file and select one image.
-//   - m: the image with its size and color space.
-func (p Program) samples(t testing.TB, file []byte, source []string, m Image) []float32 {
-	t.Helper()
-	if !m.printable() {
-		source = append(source, "-set", "colorspace", "sRGB")
-	}
-	// The interlace method for the input must not change the order of these samples.
-	source = append(append(source, "-interlace", "none"), exact...)
-	pix, rest := unpack(t, p.Run(t, file, append(source, m.channels()+":-")...), m)
-	if len(rest) != 0 {
-		t.Fatalf("the C program gives %d more bytes", len(rest))
-	}
-	return pix
-}
 
 // channels returns the name of the format that has all samples of an image.
 func (m *Image) channels() string {

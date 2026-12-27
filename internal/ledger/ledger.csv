@@ -169,7 +169,7 @@ format,MDC,todo,r,,
 format,MEF,todo,r,,
 format,MIFF,partial,rw,,The writer has no BZip. Without LZMA and meta channels and montage lists
 format,MKV,todo,rw,,
-format,MNG,todo,rw,,
+format,MNG,partial,rw,,Without JNG images and delta images; objects above 255 and MAGN for objects other than 0 give an error
 format,MONO,done,rw,,
 format,MOS,todo,r,,
 format,MOV,todo,rw,,

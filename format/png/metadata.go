@@ -50,10 +50,9 @@ func (e *encoder) chunk(name string, parts ...[]byte) {
 	}
 }
 
-// metadata writes the signature and all chunks before the pixels.
+// metadata writes all chunks before the pixels.
 func (e *encoder) metadata() {
 	m := e.m
-	_, e.err = io.WriteString(e.w, signature)
 	interlaced := byte(0)
 	if e.interlaced() {
 		interlaced = 1
@@ -122,6 +121,15 @@ func fixed(v float64) uint32 {
 	return uint32(int32(max(math.MinInt32, min(math.Floor(fixedOne*v+.5), math.MaxInt32))))
 }
 
+// pointsData returns the contents of the chunk cHRM.
+func pointsData(p *raster.Primaries) []byte {
+	var data []byte
+	for _, point := range []raster.Point{p.White, p.Red, p.Green, p.Blue} {
+		data = append(data, put32(fixed(point.X), fixed(point.Y))...)
+	}
+	return data
+}
+
 // colorChunks writes the chunks that tell which colors the samples are. If a value is not possible, it writes none of them.
 func (e *encoder) colorChunks() {
 	m, c := e.m, colorInfo{}
@@ -149,11 +157,7 @@ func (e *encoder) colorChunks() {
 		c.addGamma(put32(fixed(m.Gamma)))
 	}
 	if p := chromaticities(m); p != nil && !e.excluded["chrm"] && !standard {
-		var data []byte
-		for _, point := range []raster.Point{p.White, p.Red, p.Green, p.Blue} {
-			data = append(data, put32(fixed(point.X), fixed(point.Y))...)
-		}
-		c.addPoints(data)
+		c.addPoints(pointsData(p))
 	}
 	if c.invalid {
 		return
