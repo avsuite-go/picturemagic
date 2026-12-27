@@ -241,7 +241,7 @@ func level(c *command.Call, p *command.Picture, v geometry.Values, flags geometr
 
 // levelColors increases the contrast between two colors. The option "+level-colors" is the opposite operation.
 func levelColors(c *command.Call, p *command.Picture) (*raster.Image, error) {
-	first, second, found := cutColor(c.Arg())
+	first, second, found := cutColor(c.Arg(), ',')
 	ends := [2]string{"#000000", "#ffffff"}
 	if first != "" {
 		ends[0] = first
@@ -262,8 +262,8 @@ func levelColors(c *command.Call, p *command.Picture) (*raster.Image, error) {
 	return colors.LevelColors(p.Image, black.Color, white.Color, c.Plus(), p.Selection)
 }
 
-// cutColor divides a text at the first comma that is not in parentheses. The last result tells if there is such a comma.
-func cutColor(text string) (before, after string, found bool) {
+// cutColor divides a text at the first separator that is not in parentheses. The last result tells if there is such a separator.
+func cutColor(text string, separator rune) (before, after string, found bool) {
 	depth := 0
 	for i, r := range text {
 		switch {
@@ -271,7 +271,7 @@ func cutColor(text string) (before, after string, found bool) {
 			depth++
 		case r == ')':
 			depth--
-		case r == ',' && depth == 0:
+		case r == separator && depth == 0:
 			return text[:i], text[i+1:], true
 		}
 	}

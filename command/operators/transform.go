@@ -373,6 +373,12 @@ func roll(c *command.Call, p *command.Picture) (*raster.Image, error) {
 	return transform.Roll(p.Image, r.X, r.Y)
 }
 
+// fuzz returns the permitted distance between two colors from the option -fuzz.
+func fuzz(c *command.Call, p *command.Picture) float64 {
+	text, _ := c.Setting(p, "fuzz")
+	return command.ParseFuzz(text)
+}
+
 // trimEdges has the names of the sides for the setting "trim:edges".
 var trimEdges = map[string]transform.Edges{
 	"north": transform.North, "east": transform.East, "south": transform.South, "west": transform.West,
@@ -380,8 +386,7 @@ var trimEdges = map[string]transform.Edges{
 
 // trim removes the edges with the color of the corners.
 func trim(c *command.Call, p *command.Picture) (*raster.Image, error) {
-	fuzz, _ := c.Setting(p, "fuzz")
-	o := transform.TrimOptions{Fuzz: command.ParseFuzz(fuzz), Gravity: gravity(c, p)}
+	o := transform.TrimOptions{Fuzz: fuzz(c, p), Gravity: gravity(c, p)}
 	if text, found := c.Setting(p, "trim:minSize"); found {
 		var r geometry.Rect
 		geometry.Absolute(text, &r)

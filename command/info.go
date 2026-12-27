@@ -50,7 +50,7 @@ func init() {
 // lists has the lists that have more than names.
 var lists = map[string]func(*Session){
 	"format": output(listFormats), "color": output(listColors), "pagesize": output(listPapers), "command": output(listOptions),
-	"policy": listPolicy, "resource": listResources,
+	"policy": listPolicy, "resource": listResources, "threshold": output(listPatterns),
 }
 
 // output changes a function that writes a list to a function for a session.
@@ -91,6 +91,15 @@ func listFormats(w io.Writer) {
 		fmt.Fprintf(w, "%9s  %s   %s\n", f.Name, mode, f.Description)
 	}
 	fmt.Fprint(w, "\nr read support\nw write support\n+ support for multiple images\n")
+}
+
+// listPatterns writes the names of the patterns for the option -ordered-dither.
+func listPatterns(w io.Writer) {
+	fmt.Fprintf(w, "\n   Threshold Maps for Ordered Dither Operations\n\nPath: [built-in]\n\n%-16s %-12s %s\n%s\n",
+		"Map", "Alias", "Description", rule[:52])
+	for _, p := range colors.Patterns() {
+		fmt.Fprintf(w, "%-16s %-12s %s\n", p.Name, p.Alias, p.Description)
+	}
 }
 
 // listColors writes the names and the values of the colors.
