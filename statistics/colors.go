@@ -21,9 +21,12 @@ import (
 	"crypto/sha256"
 	"encoding/binary"
 	"encoding/hex"
+	"fmt"
 	"math"
 	"slices"
+	"strings"
 
+	"github.com/avsuite-go/picturemagic/colors"
 	"github.com/avsuite-go/picturemagic/raster"
 )
 
@@ -210,4 +213,22 @@ func Ink(m *raster.Image) float64 {
 		largest = max(largest, float64(p[0])+float64(p[1])+float64(p[2])+float64(p[3]))
 	}
 	return largest
+}
+
+// ListLimit is the largest number of colors that ImageMagick lists if the user does not ask for the list.
+const ListLimit = 1024
+
+// List returns a text with a line for each color of an image: the number of the pixels and three forms of the color.
+//
+// Parameters:
+//   - m: the image.
+//   - entries: the colors from [Histogram].
+//   - precision: the number of digits in a number.
+func List(m *raster.Image, entries []Entry, precision int) string {
+	var b strings.Builder
+	for _, e := range entries {
+		c := colors.Spec{Color: e.Color, Space: m.Space, Depth: m.Depth, HasAlpha: m.Has(raster.Alpha)}
+		fmt.Fprintf(&b, "    %10d: %s %s %s\n", e.Count, c.Tuple(false, precision), c.Hex(), c.Name(precision))
+	}
+	return b.String()
 }
