@@ -28,34 +28,51 @@ cd "$work"
 git fetch --quiet --depth 1 "$URL" "$COMMIT"
 git checkout --quiet FETCH_HEAD
 
-# Build a pinned version of libjpeg-turbo, because the library jpeg of imagelibs is a port of this version. The plain C code
-# gives the same results on each processor.
-readonly JPEG_VERSION=3.2.2
-readonly JPEG_SHA256=6d47c2b56790451c118a7a5d6a905c7a0f0ca51ba7adeaf5321f576d95ed385a
-curl --fail --silent --show-error --location --retry 3 --output "$work/jpeg.tar.gz" \
-    "https://github.com/libjpeg-turbo/libjpeg-turbo/releases/download/$JPEG_VERSION/libjpeg-turbo-$JPEG_VERSION.tar.gz"
-echo "$JPEG_SHA256  $work/jpeg.tar.gz" | sha256sum --check --quiet
-mkdir "$work/jpeg"
-tar -xzf "$work/jpeg.tar.gz" -C "$work/jpeg" --strip-components=1
-cmake -S "$work/jpeg" -B "$work/jpeg/build" -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$work/libraries" \
-    -DCMAKE_INSTALL_LIBDIR=lib -DENABLE_SHARED=0 -DWITH_SIMD=0 -DWITH_TURBOJPEG=0 -DWITH_JPEG8=1 > /dev/null
-cmake --build "$work/jpeg/build" --target install --parallel "$(nproc)" > /dev/null
+# The libraries of these formats have a pinned version, because the libraries of imagelibs are ports of these versions. The plain C
+# code gives the same results on each processor.
+
+# library builds a library and installs it for the build of ImageMagick.
+#
+# Usage: library NAME SHA256 URL CMAKE_OPTIONS...
+library() {
+    local name=$1 checksum=$2 url=$3
+    shift 3
+    curl --fail --silent --show-error --location --retry 3 --output "$work/$name.tar.gz" "$url"
+    echo "$checksum  $work/$name.tar.gz" | sha256sum --check --quiet
+    mkdir "$work/$name"
+    tar -xzf "$work/$name.tar.gz" -C "$work/$name" --strip-components=1
+    cmake -S "$work/$name" -B "$work/$name/out" -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$work/libraries" \
+        -DCMAKE_INSTALL_LIBDIR=lib "$@" > /dev/null
+    cmake --build "$work/$name/out" --target install --parallel "$(nproc)" > /dev/null
+}
+
+library jpeg 6d47c2b56790451c118a7a5d6a905c7a0f0ca51ba7adeaf5321f576d95ed385a \
+    https://github.com/libjpeg-turbo/libjpeg-turbo/releases/download/3.2.2/libjpeg-turbo-3.2.2.tar.gz \
+    -DENABLE_SHARED=0 -DWITH_SIMD=0 -DWITH_TURBOJPEG=0 -DWITH_JPEG8=1
+# The type Release of OpenJPEG has the option -ffast-math, which changes the results.
+library openjpeg a695fbe19c0165f295a8531b1e4e855cd94d0875d2f88ec4b61080677e27188a \
+    https://github.com/uclouvain/openjpeg/archive/refs/tags/v2.5.4.tar.gz \
+    -DCMAKE_BUILD_TYPE=None -DCMAKE_C_FLAGS="-O2 -DNDEBUG" -DBUILD_SHARED_LIBS=OFF -DBUILD_CODEC=OFF
+library webp 93a852c2b3efafee3723efd4636de855b46f9fe1efddd607e1f42f60fc8f2136 \
+    https://github.com/webmproject/libwebp/archive/refs/tags/v1.6.0.tar.gz \
+    -DWEBP_ENABLE_SIMD=OFF -DWEBP_BUILD_{ANIM_UTILS,CWEBP,DWEBP,GIF2WEBP,IMG2WEBP,VWEBP,WEBPINFO,WEBPMUX,EXTRAS}=OFF
 
 # The standard build: 16-bit samples that are stored as floating-point numbers.
 # OpenMP is off, so that the order of the operations is always the same.
 # The libraries are explicit, so that the program does not depend on the machine.
-# libtiff has its own copy of libjpeg. The linker must not connect it to the pinned version.
+# libtiff has its own copies of libjpeg and libwebp. The linker must not connect it to the pinned versions.
 export PKG_CONFIG_PATH="$work/libraries/lib/pkgconfig" CPPFLAGS="-I$work/libraries/include"
-export LDFLAGS="-L$work/libraries/lib -Wl,--exclude-libs,libjpeg.a"
+export LDFLAGS="-L$work/libraries/lib -Wl,--exclude-libs,ALL"
+export LIBS=-lsharpyuv # A part of libwebp that configure does not find.
 ./configure --prefix="$output" --quiet \
     --with-quantum-depth=16 --enable-hdri \
     --disable-shared --enable-static --disable-docs --disable-openmp --disable-opencl --disable-dpc \
     --without-magick-plus-plus --without-perl --without-modules --without-x \
     --without-djvu --without-dmr --without-dps --without-flif --without-fontconfig --without-fpx --without-freetype \
     --without-gslib --without-gvc --without-heic --without-jbig --without-jxl --without-lcms \
-    --without-lqr --without-lzma --without-openexr --without-openjp2 --without-pango --without-raqm --without-raw \
-    --without-rsvg --without-uhdr --without-webp --without-wmf --without-xml --without-zip --without-zstd \
-    --with-zlib --with-bzlib --with-png --with-tiff --with-jpeg
+    --without-lqr --without-lzma --without-openexr --without-pango --without-raqm --without-raw \
+    --without-rsvg --without-uhdr --without-wmf --without-xml --without-zip --without-zstd \
+    --with-zlib --with-bzlib --with-png --with-tiff --with-jpeg --with-openjp2 --with-webp
 make --silent -j"$(nproc)"
 make --silent install
 "$output/bin/magick" -version
