@@ -14,6 +14,7 @@ package tiff_test
 import (
 	"bytes"
 	"encoding/binary"
+	"errors"
 	"fmt"
 	"math"
 	"math/rand/v2"
@@ -21,6 +22,8 @@ import (
 	"path/filepath"
 	"slices"
 	"testing"
+
+	"github.com/avsuite-go/imagelibs/jpeg"
 
 	"github.com/avsuite-go/picturemagic/format/tiff/internal/codec"
 	"github.com/avsuite-go/picturemagic/format/tiff/internal/ifd"
@@ -48,9 +51,11 @@ type source struct {
 	big           bool // Writes a BigTIFF file.
 	bigEndian     bool
 	reversed      bool
+	level         int // The quality for WebP.
 	extras        []uint64
 	more          func(w *ifd.Writer, d *ifd.Directory) // Adds or replaces tags.
-	pixels        []byte                                // The contents of each strip, or nil for random samples.
+	jpeg          codec.JPEGOptions
+	pixels        []byte // The contents of each strip, or nil for random samples.
 }
 
 // tile returns the size of a strip or a tile.
@@ -89,7 +94,7 @@ func (s source) add(w *ifd.Writer, random *rand.Rand) {
 		rowBytes = (width + s.subX - 1) / s.subX * (s.subX*s.subY + 2) // The bytes of subY rows.
 	}
 	block := codec.Block{
-		Method: s.method, Predictor: s.predictor, Level: 5, Width: width, Samples: samples, Bits: s.bits, Float: s.float,
+		Method: s.method, Predictor: s.predictor, Level: 5 + s.level, JPEG: s.jpeg, Width: width, Samples: samples, Bits: s.bits, Float: s.float,
 		RowBytes: rowBytes / s.subY, BigEndian: s.bigEndian, Reversed: s.reversed,
 	}
 	var offsets, counts []uint64
@@ -115,6 +120,9 @@ func (s source) add(w *ifd.Writer, random *rand.Rand) {
 	w.SetSize(d, 257, s.height)
 	short(258, slices.Repeat([]uint64{uint64(s.bits)}, s.samples)...)
 	short(259, uint64(s.method))
+	if tables, err := block.JPEGTables(); err == nil && tables != nil {
+		d.Set(347, ifd.Undefined, len(tables), tables)
+	}
 	short(262, uint64(s.photometric))
 	short(277, uint64(s.samples))
 	if s.tileWidth > 0 {
@@ -279,6 +287,26 @@ func files(t testing.TB) []file {
 			add(fmt.Sprintf("YCbCr %d %d tiles", x, y), s)
 		}
 	}
+	for _, k := range colorKinds {
+		s := source{photometric: k.photometric, samples: k.samples, extras: k.extras, bits: 8, rows: 16, method: codec.JPEG}
+		s.jpeg.Quality = 90
+		if k.samples <= 4 { // A scan of JPEG has a maximum of four components.
+			add("JPEG "+k.name, s)
+		}
+		s.separate = true
+		add("JPEG separate "+k.name, s)
+		if s.separate = false; k.samples == 3 || k.samples == 4 && k.photometric == 2 {
+			s.method = codec.WebP
+			add("WebP "+k.name, s)
+			s.level, s.reversed = 95, true
+			add("WebP lossless "+k.name, s)
+		}
+	}
+	add("JPEG tables", source{
+		photometric: 2, samples: 3, bits: 8, rows: 8, method: codec.JPEG, reversed: true,
+		jpeg: codec.JPEGOptions{Quality: 60, CommonQuantTables: true, CommonHuffmanTables: true},
+	})
+	add("JPEG YCCK", source{photometric: 5, samples: 4, bits: 8, method: codec.JPEG, width: 150, height: 90, pixels: jpegYCCK(t, 150, 90)})
 	add("YCbCr separate", source{photometric: 6, samples: 3, bits: 8, separate: true})
 	add("YCbCr limits", source{photometric: 6, samples: 3, bits: 8, subX: 2, subY: 2, rows: 8, more: func(w *ifd.Writer, d *ifd.Directory) {
 		w.SetRationals(d, 529, 0.2125, 0.7154, 0.0721)
@@ -319,6 +347,30 @@ func files(t testing.TB) []file {
 		list = append(list, file{filepath.Base(name), data})
 	}
 	return list
+}
+
+// jpegYCCK returns a JPEG file with the color space YCCK.
+//
+// Parameters:
+//   - width, height: the size in pixels.
+func jpegYCCK(t testing.TB, width, height int) []byte {
+	pixels := make([]byte, 4*width*height)
+	for i := range pixels {
+		pixels[i] = byte(128 + 120*math.Sin(float64(i%4)+float64(i)/50))
+	}
+	var b bytes.Buffer
+	o := jpeg.EncodeOptions{
+		Width: width, Height: height, Components: 4, InputColor: jpeg.ColorCMYK, ColorSpace: jpeg.ColorYCCK,
+		Sampling: [][2]int{{1, 1}, {1, 1}, {1, 1}, {1, 1}},
+	}
+	e, err := jpeg.NewEncoder(&b, o)
+	if err == nil {
+		err = errors.Join(e.WriteRows(pixels, 4*width, height), e.Close())
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b.Bytes()
 }
 
 // setTags adds tags with metadata to an image.

@@ -56,7 +56,8 @@ const (
 type Block struct {
 	Method    Method
 	Predictor int // 1 for no predictor, 2 for differences of integers, or 3 for differences of floating-point numbers.
-	Level     int // The level for the writers of Deflate, LZMA and Zstd.
+	Level     int // The level for the writers of Deflate, LZMA and Zstd, or the quality for WebP.
+	JPEG      JPEGOptions
 
 	Width    int  // The number of pixels in a row.
 	Samples  int  // The number of samples of a pixel in the block.
@@ -85,6 +86,8 @@ type codec struct {
 	native bool
 	// ordered tells that decode itself uses [Block.Reversed].
 	ordered bool
+	// fixed tells that the bits of a byte always have the same order, and that [Block.Reversed] has no effect.
+	fixed bool
 }
 
 // codecs has the methods of the port.
@@ -100,6 +103,8 @@ var codecs = map[Method]*codec{
 	RLEW:        {decode: decodeFax, ordered: true},
 	Fax3:        {decode: decodeFax, encode: encodeFax, ordered: true},
 	Fax4:        {decode: decodeFax, encode: encodeFax, ordered: true},
+	JPEG:        {decode: decodeJPEG, encode: encodeJPEG, growth: 2000, native: true, fixed: true},
+	WebP:        {decode: decodeWebP, encode: encodeWebP},
 	NeXT:        {decode: decodeNeXT},
 	ThunderScan: {decode: decodeThunder, growth: 32},
 	PixarLog:    {decode: decodePixarLog, growth: 2200, native: true},
@@ -113,7 +118,7 @@ func find(m Method) (*codec, error) {
 		return c, nil
 	}
 	name := map[Method]string{
-		OldJPEG: "JPEG", JPEG: "JPEG", JBIG: "JBIG", LERC: "LERC", WebP: "WebP",
+		OldJPEG: "old JPEG", JBIG: "JBIG", LERC: "LERC",
 	}[m]
 	if name == "" {
 		name = "number " + fmt.Sprint(uint16(m))
@@ -163,7 +168,7 @@ func (b *Block) Decode(dst, src []byte) error {
 	if err != nil {
 		return err
 	}
-	if b.Reversed && !c.ordered {
+	if b.Reversed && !c.ordered && !c.fixed {
 		src = reverse(src)
 	}
 	if err := c.decode(b, dst, src); err != nil {
@@ -201,7 +206,7 @@ func (b *Block) Encode(src []byte) ([]byte, error) {
 	if err := c.encode(b, &out, src); err != nil {
 		return nil, err
 	}
-	if b.Reversed {
+	if b.Reversed && !c.fixed {
 		return reverse(out.Bytes()), nil
 	}
 	return out.Bytes(), nil

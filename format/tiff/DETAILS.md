@@ -20,12 +20,17 @@ The reader and the writer do the work for the blocks (strips or tiles) in parall
 
 | Method | Read | Write |
 |---|---|---|
-| None, PackBits, LZW, Deflate, LZMA, Zstandard | Yes | Yes |
+| None, PackBits, LZW, Deflate, LZMA, Zstandard, JPEG, WebP | Yes | Yes |
 | Group 3 and Group 4 facsimile | Yes | Yes |
 | RLE facsimile (two methods), old LZW, NeXT, ThunderScan, PixarLog, SGILog, SGILog24 | Yes | No |
-| JPEG, LERC, JBIG, WebP | No | No |
+| Old JPEG (method 6), LERC, JBIG | No | No |
 
-Deflate, LZMA and Zstandard use the Go modules `klauspost/compress` and `ulikunitz/xz`.
+Deflate, LZMA and Zstandard use the Go modules `klauspost/compress` and `ulikunitz/xz`. JPEG and WebP use the modules of
+`avsuite-go/imagelibs`.
+
+JPEG has 8 bits for each sample, and the reader also accepts 12 bits. The setting `tiff:jpeg-tables-mode` selects the tables that
+are only one time in the file: 1 for quantization, 2 for Huffman, 3 for the two (default), and 0 for none. WebP has three or four
+samples of 8 bits. From a quality of 100, WebP has no loss.
 
 ## Parts that are missing
 
@@ -49,6 +54,9 @@ Reader:
 - For SGILog without color, the port gives a gray image. The C program puts the logarithm into the red channel.
 - For PixarLog with one or two samples in a pixel, the C program does not add the differences correctly.
 - For RLE facsimiles with an alignment of 16 bits, the C program loses its position after some rows.
+- For JPEG in tiles, the C program multiplies the colors by the alpha channel, and it changes CMYK to RGB. The port gives the
+  samples of the file.
+- The C program reads JPEG data with 12 bits only if its library has this function.
 - For YCbCr, the port also reads blocks of 1×4 and 2×4 pixels. For tiles with blocks of 4×4 pixels, the C program reads incorrect
   data at the right side of the image.
 - The setting `tiff:ignore-tags` applies to all tags. In the C program, it has no effect on the tags that libtiff knows.
@@ -85,10 +93,12 @@ Group 4, it is black and white.
 | Deflate | 10 ms | 64 ms |
 | Zstandard | 9 ms | 52 ms |
 | Group 4 | 8 ms | 28 ms |
+| JPEG | 15 ms | 17 ms |
+| WebP, with loss | 7 ms | 92 ms |
 
 Run the benchmarks with `go test -run '^$' -bench . ./format/tiff/...`.
 
 ## Test files
 
 The tests make most files with `internal/ifd`. The directory `testdata` has small synthetic files that libtiff made, for the
-compressions that the port does not write.
+compressions and the subsampling that the port does not write.

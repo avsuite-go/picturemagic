@@ -147,6 +147,10 @@ func (p *page) block() *codec.Block {
 		TwoRows:   integer(p.dir, tagGroup3Options, 0)&1 != 0,
 		Luminance: p.photometric == photoLogL,
 	}
+	b.JPEG.ToRGB = p.toRGB
+	if t := p.dir.Find(tagJPEGTables); t != nil {
+		b.JPEG.Tables = t.Data
+	}
 	if p.isLog() {
 		b.Bits, b.Float = 8, false
 	}
