@@ -1,0 +1,159 @@
+point 3,4
+fill red point 3.6,4.4
+fill #ff000080 point 100,4 point 5,5 point -1,2
+rectangle 5,5 20,15
+fill red rectangle 5.3,5.7 20.4,15.2
+fill rgba(20,200,30,0.4) rectangle 20,15 5,5
+stroke blue rectangle 5,5 20,15
+stroke blue fill none rectangle 5,5 20,15
+stroke blue fill none stroke-width 3 rectangle 5,5 20,15
+stroke blue fill lime stroke-width 5 stroke-linejoin round rectangle 8,8 25,18
+stroke blue fill lime stroke-width 5 stroke-linejoin bevel rectangle 8,8 25,18
+stroke rgba(0,0,255,0.5) fill lime stroke-width 5 rectangle 8,8 25,18
+stroke blue stroke-width 0.4 fill none rectangle 8,8 25,18
+stroke-antialias 0 stroke blue fill yellow stroke-width 3 circle 18,12 18,3
+line 2,2 30,20
+stroke red line 2,2 30,20
+stroke red stroke-width 4 line 2,2 30,20
+stroke red stroke-width 4 stroke-linecap round line 5,5 30,20
+stroke red stroke-width 4 stroke-linecap square line 5,5 30,20
+stroke red stroke-width 4 stroke-linecap round stroke-linejoin round line 5,5 30,20
+stroke red stroke-width 3 line 5,5 5,20 line 10,5 30,5
+fill orange circle 18,12 18,3
+fill orange stroke navy circle 18,12 22,3
+fill orange stroke navy stroke-width 4 circle 18,12 22,3
+fill none stroke navy stroke-width 2.5 circle 18.3,12.8 27.1,9
+fill purple ellipse 18,12 12,6 0,360
+fill purple stroke white ellipse 18,12 12,6 30,200
+fill none stroke white stroke-width 3 ellipse 18,12 12,6 200,30
+fill none stroke white stroke-width 3 arc 5,5 30,20 0,270
+fill teal arc 30,20 5,5 -90,90
+fill gray50 roundRectangle 4,4 30,20 5,5
+fill gray50 stroke gray20 stroke-width 2 roundRectangle 4,4 30,20 15,4
+fill red stroke black polygon 5,5 30,8 20,22
+fill red stroke black stroke-width 3 polygon 5,5 30,8 20,22
+fill red stroke black stroke-width 3 stroke-linejoin round polygon 5,5 30,8 20,22
+fill red stroke black stroke-width 3 stroke-linejoin bevel polygon 5,5 30,8 20,22
+fill red stroke black stroke-width 3 stroke-miterlimit 1 polygon 5,5 30,8 20,22
+fill none stroke black stroke-width 3 polyline 5,5 30,8 20,22 6,18
+fill none stroke black stroke-width 3 stroke-linecap round polyline 5,5 30,8 20,22 6,18
+fill lime polyline 5,5 30,8 20,22 6,18
+fill lime polygon 18,2 26,23 4,9 32,9 10,23
+fill lime fill-rule nonzero polygon 18,2 26,23 4,9 32,9 10,23
+fill lime fill-rule nonzero stroke red stroke-width 2 polygon 18,2 26,23 4,9 32,9 10,23
+fill lime clip-rule nonzero polygon 18,2 26,23 4,9 32,9 10,23
+fill none stroke maroon bezier 2,20 10,2 25,2 34,20
+fill none stroke maroon stroke-width 3 bezier 2,20 10,2 25,24 34,3
+fill aqua bezier 2,20 15,2 34,20
+fill none stroke black stroke-width 2 stroke-dasharray 5,3 line 2,12 35,14
+fill none stroke black stroke-width 2 stroke-dasharray 5 line 2,12 35,14
+fill none stroke black stroke-width 2 stroke-dasharray 5,3,2 stroke-dashoffset 4 polyline 2,3 35,14 4,22
+fill none stroke black stroke-width 3 stroke-linecap round stroke-dasharray 4,6 stroke-dashoffset 1.5 circle 18,12 18,3
+fill yellow stroke black stroke-width 1 stroke-dasharray 4,2 rectangle 4,4 30,20
+fill yellow stroke black stroke-dasharray none rectangle 4,4 30,20
+path 'M 5,5 L 30,5 30,20 Z'
+fill red stroke blue path 'M 5,5 h 20 v 10 h -20 z'
+fill red stroke blue path 'M 5,5 h 20 v 10 h -20 z m 5,3 h 10 v 4 h -10 z'
+fill red stroke blue stroke-width 3 path 'M 5,5 h 20 v 10 h -20 z m 5,3 h 10 v 4 h -10 z'
+fill none stroke blue stroke-width 3 path 'M 5,5 L 20,20 M 25,5 L 30,20 10,22'
+fill green path 'M5 15 C 10 0 20 30 32 10 S 20 20 10 24'
+fill none stroke green stroke-width 2 path 'M5 15 c 5 -15 15 15 27 -5 s -12 10 -22 14'
+fill none stroke green path 'M5 15 Q 15 0 20 12 T 34 10'
+fill none stroke green path 'M5 15 q 10 -15 15 -3 t 14 -2 5 6'
+fill gold stroke black path 'M 10,18 A 8,5 0 1,1 26,18 Z'
+fill gold stroke black path 'M 10,18 a 8,5 30 0,1 16,-3 z'
+fill gold path 'M 10,18 A 80,5 20 0 0 26,10'
+fill gold path 'M10-3L20.5.5 30 20z'
+fill none stroke black path 'M 3,3 H 30 V 20 H 4 V 9'
+rotate 20 fill red rectangle 10,2 30,10
+translate 10,5 fill red stroke black rectangle 0,0 10,10
+scale 2,1.5 fill red stroke black rectangle 2,2 10,10
+skewX 20 fill red rectangle 2,2 10,10
+skewY 20 fill red rectangle 2,2 10,10
+affine 1,0.3,-0.2,1.2,4,1 fill red stroke black stroke-width 2 circle 12,8 12,2
+translate 18,12 rotate 45 scale 0.5,0.7 fill red stroke black stroke-width 3 rectangle -10,-10 10,10
+push graphic-context fill red translate 10,2 rectangle 0,0 5,5 pop graphic-context rectangle 0,0 5,5
+push graphic-context rotate 10 push graphic-context scale 2,2 circle 5,3 5,1 pop graphic-context stroke red line 0,0 30,5 pop graphic-context
+fill-opacity 0.5 fill red rectangle 4,4 20,20
+fill red fill-opacity 50% rectangle 4,4 20,20
+fill red stroke blue stroke-width 3 stroke-opacity 0.3 rectangle 4,4 20,20
+fill red stroke blue stroke-width 3 opacity 0.3 rectangle 4,4 20,20
+opacity 0.4 fill red stroke blue stroke-width 3 rectangle 4,4 20,20
+fill #ff000080 fill-opacity 0.5 rectangle 4,4 20,20
+fill none fill-opacity 0.5 rectangle 4,4 20,20
+compliance SVG fill red opacity 0.5 rectangle 4,4 20,20
+compliance SVG opacity 0.5 fill #ff000080 opacity 0.5 stroke blue rectangle 4,4 20,20
+color 3,3 point
+fill red color 3,3 point
+fill red color 3,3 replace
+fill red color 3,3 floodfill
+fill red color 3,3 reset
+fill #ff000040 color 3,3 reset
+fill blue border-color white color 3,3 filltoborder
+fill #ff000040 alpha 3,3 reset
+fill #ff000040 alpha 3,3 point
+fill none alpha 3,3 floodfill
+fill none alpha 3,3 replace
+fill red rectangle 4,4 20,20 fill blue color 6,6 floodfill
+fill red stroke green rectangle 4,4 20,20 fill blue color 6,6 replace
+fill red rectangle 4,4 20,20 border-color red fill blue color 0,0 filltoborder
+push pattern tile 0,0 6,6 fill red rectangle 0,0 2,2 fill blue circle 4,4 4,3 pop pattern fill url(#tile) rectangle 3,3 30,20
+push pattern tile 0,0 6,6 fill red rectangle 0,0 2,2 fill blue circle 4,4 4,3 pop pattern stroke url(#tile) stroke-width 6 fill white circle 18,12 18,4
+push pattern tile 0,0 6,6 fill red rectangle 0,0 2,2 pop pattern fill-opacity 0.5 fill url(#tile) rectangle 3,3 30,20 point 1,1 fill green rectangle 5,5 9,9
+push defs push gradient shade linear 5,3 30,20 stop-color red 0 stop-color blue 1 pop gradient pop defs fill url(#shade) rectangle 5,3 30,20
+push gradient shade radial 18,12 30,20 9 stop-color red 0 stop-color #00ff0080 0.4 stop-color blue 1 pop gradient fill url(#shade) circle 18,12 18,3
+push gradient shade linear 5,3 5,20 stop-color red 20% stop-color blue 70% pop gradient stroke url(#shade) stroke-width 4 fill none circle 18,12 18,3
+push clip-path "hole" circle 18,12 18,4 pop clip-path clip-path url(#hole) fill red rectangle 0,0 36,25
+push clip-path "hole" circle 18,12 18,4 pop clip-path push graphic-context clip-path url(#hole) fill red rectangle 0,0 36,25 pop graphic-context fill blue rectangle 0,0 10,10
+push clip-path "hole" push graphic-context rectangle 8,8 20,20 pop graphic-context pop clip-path push graphic-context translate 4,2 clip-path url(#hole) rotate 5 fill red stroke blue circle 18,12 18,3 pop graphic-context
+compliance SVG push clip-path "hole" circle 18,12 18,4 pop clip-path push graphic-context clip-path url(#hole) fill red rectangle 0,0 36,25 pop graphic-context fill blue rectangle 0,0 10,10
+push mask "soft" fill-opacity 0.5 circle 18,12 18,4 pop mask mask url(#soft) fill red rectangle 0,0 36,25
+compliance SVG push mask "soft" fill-opacity 0.5 circle 18,12 18,4 pop mask push graphic-context mask url(#soft) fill red rectangle 0,0 36,25 pop graphic-context fill blue rectangle 0,0 10,10
+compliance SVG push clip-path "hole" circle 18,12 18,4 pop clip-path push mask "soft" fill-opacity 0.5 rectangle 0,0 18,30 pop mask clip-path url(#hole) mask url(#soft) fill red rectangle 0,0 36,25
+push defs push graphic-context "box" fill red rectangle 0,0 5,5 pop graphic-context pop defs use "box" translate 10,10 use "box"
+push symbol "box" fill red rectangle 0,0 5,5 pop symbol translate 10,10 use "box"
+push class "warm" fill red stroke orange pop class push graphic-context class "warm" rectangle 3,3 20,20 pop graphic-context rectangle 10,10 30,14
+stop-color red 0 stop-color blue 1
+fill gray70 rectangle 5,5 20,15
+stroke gray30 stroke-width 3 fill none circle 18,12 18,3
+# a comment fill red rectangle 0,0 30,30
+viewbox 0 0 30 30 ; fill red ; rectangle 3,3 9,9
+fill red rectangle -10,-10 100,100
+fill red circle 0,0 0,12
+stroke red stroke-width 9 line -20,-5 50,30
+fill cmyk(10%,20%,30%,5%) rectangle 5,5 20,15
+fill hsl(120,100%,40%) rectangle 5,5 20,15
+push pattern "a" 0,0 7,5 push pattern "b" 0,0 3,3 fill lime point 1,1 pop pattern fill url(#b) rectangle 0,0 7,5 pop pattern fill url(#a) rectangle 3,3 30,20
+push graphic-context "dot" circle 0,0 0,3 pop graphic-context translate 20,5 fill red use "dot" translate 5,8 fill blue use "dot"
+fill none stroke black stroke-width 5 stroke-opacity 0.4 stroke-linecap round path 'M 5,5 L 20,20 M 25,5 L 30,20 10,22'
+fill yellow stroke black stroke-width 5 stroke-opacity 0.4 stroke-linecap round path 'M 5,5 L 20,20 28,4 M 25,5 L 30,20 10,22'
+fill yellow stroke black stroke-width 5 stroke-opacity 0.4 stroke-linecap round stroke-dasharray 6,7 path 'M 5,5 L 20,20 28,4 M 25,5 L 30,20 10,22'
+fill yellow stroke black stroke-width 5 stroke-opacity 0.4 stroke-linecap round stroke-dasharray 6,7 stroke-dashoffset 9 polyline 5,5 20,20 28,4 30,20
+fill yellow stroke black stroke-width 5 stroke-opacity 0.4 stroke-linecap square stroke-dasharray 6,7 stroke-dashoffset -3 polyline 5,5 20,20 28,4 30,20
+fill yellow stroke black stroke-width 0 rectangle 4,4 30,20
+fill yellow stroke black stroke-width 4 stroke-linejoin undefined polygon 5,5 30,8 20,22
+fill yellow stroke black stroke-width 4 polygon 5,5 5,5 30,8 20,22 20,22
+fill none stroke black stroke-width 6 bezier 5,5 40,20 -5,20 30,5
+stroke black stroke-width 6 stroke-linejoin round bezier 5,5 40,20 -5,20 30,5
+point 1,1 point 2,2 color 5,5 point
+compliance SVG push clip-path "a" rectangle 5,5 20,20 pop clip-path push clip-path "b" circle 20,12 20,4 pop clip-path push graphic-context clip-path url(#a) push graphic-context clip-path url(#b) rectangle 0,0 40,40 pop graphic-context fill red rectangle 0,0 40,9 pop graphic-context
+push clip-path "a" rectangle 5,5 20,20 pop clip-path push graphic-context clip-path url(#a) push graphic-context rectangle 0,0 40,14 pop graphic-context fill red rectangle 0,0 40,9 pop graphic-context rectangle 25,0 30,30
+clip-units objectBoundingBox rectangle 3,3 9,9
+use "nothing" class nothing rectangle 3,3 9,9
+fill 'red' rectangle 3,3 9,9
+fill none stroke #0f08 stroke-width 8 arc 3,3 30,20 0,360
+encoding UTF-8 font-size 20 font-weight bold font-style italic text-align center decorate underline density '72x72' kerning 2 gravity North rectangle 3,3 9,9
+fill red point 1,1; fill blue point 2,2; point 3 , 3
+fill white rectangle 3,3 9,9
+fill #ff000000 rectangle 3,3 9,9
+fill none stroke none rectangle 3,3 9,9
+fill black opacity 0.3 rectangle 3,3 9,9 opacity 0.8 circle 20,12 20,4
+circle 18.5,12.5 18.5,12.5
+stroke red stroke-width 4 stroke-linecap round line 12,12 12,12
+stroke red stroke-width 4 stroke-linecap square line 12,12 12,12
+stroke red fill blue rectangle 9,9 9,9
+stroke red fill blue rectangle 9,9 9,15
+ellipse 12,12 0,5 0,360
+ellipse 12,12 5,5 90,90
+roundRectangle 4,4 30,20 0,5
+fill red affine 0.5,0,0,0.5,0,0 rectangle 0,0 20,20 affine 2,0,0,2,3,3 stroke blue stroke-width 3 rectangle 0,0 10,10
