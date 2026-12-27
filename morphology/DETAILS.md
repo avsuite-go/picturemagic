@@ -24,7 +24,7 @@ uses the original image, and `composite.Draw` puts the results together.
 
 ## Calculations
 
-- **Convolution**: The functions in `internal/rows` add the rows. They have a version with vectors. The sequence of the additions is the
+- **Convolution**: The functions in `internal/rows` add the rows. They have versions with vectors and in assembly. The sequence of the additions is the
   same as in ImageMagick, because a different sequence changes the last bits. If the image has an alpha channel, each weight is multiplied by alpha.
 - **Dilate and erode**: The method of ImageMagick finds the groups of adjacent values in each row of the kernel. A table contains the
   smallest samples for 1, 2, 4, 8 and more adjacent pixels. Two entries of the table give the result for a group with any length. The
@@ -50,13 +50,13 @@ ImageMagick permits a kernel of any size. This package permits 2²⁶ values.
 ## Measured speed
 
 These are the times for one color image with 1920×1080 pixels, on a cloud computer with 4 processors. Go used all processors and the
-vector code. The C program of the tests has no OpenMP, and used one.
+assembly. The C program of the tests has no OpenMP, and used one.
 
 | Operation | Go | C |
 |---|---|---|
-| `Convolve Blur:0x2` | 9 ms | 100 ms |
-| `Convolve Gaussian:0x2` | 43 ms | 928 ms |
-| `Convolve Laplacian:0` | 8 ms | 75 ms |
+| `Convolve Blur:0x2` | 8 ms | 100 ms |
+| `Convolve Gaussian:0x2` | 30 ms | 928 ms |
+| `Convolve Laplacian:0` | 7 ms | 75 ms |
 | `Dilate Square:1` | 11 ms | 38 ms |
 | `Erode Disk:7` | 25 ms | 63 ms |
 | `Erode Disk:30` | 77 ms | 175 ms |

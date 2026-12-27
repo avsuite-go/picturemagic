@@ -150,6 +150,12 @@ func addRow(line []float64, row []float32, weight float64, n, colors, alpha int)
 	}
 }
 
+// tap is one pixel of the input that has an effect on a pixel of the result.
+type tap struct {
+	pixel  int
+	weight float64
+}
+
 // scaleRows calculates the rows of the input for each row of [Scale].
 //
 // The method of ImageMagick goes through the two images at the same time and subtracts the parts that are complete. The rounding of

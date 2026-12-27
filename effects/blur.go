@@ -17,9 +17,11 @@ package effects
 
 import (
 	"math"
+	"slices"
 
 	"github.com/avsuite-go/picturemagic/internal/number"
 	"github.com/avsuite-go/picturemagic/internal/parallel"
+	"github.com/avsuite-go/picturemagic/internal/rows"
 	"github.com/avsuite-go/picturemagic/raster"
 	"github.com/avsuite-go/picturemagic/transform"
 )
@@ -76,6 +78,21 @@ func (a *average) add(row []float32, weight float64) {
 	}
 }
 
+// addRows adds one pixel of each row to each sum. It is faster than [average.add] for images without alpha.
+//
+// Parameters:
+//   - from: the rows.
+//   - weights: the weight of each row.
+func (a *average) addRows(from [][]float32, weights []float64) {
+	if a.alpha < 0 {
+		rows.MixSamples.Best(a.sums, from, weights)
+		return
+	}
+	for i, row := range from {
+		a.add(row, weights[i])
+	}
+}
+
 // store writes the results.
 //
 // Parameters:
@@ -83,6 +100,10 @@ func (a *average) add(row []float32, weight float64) {
 //   - total: the sum of the weights.
 func (a *average) store(row []float32, total float64) {
 	total = number.Reciprocal(total)
+	if a.alpha < 0 && len(a.offsets) == a.n {
+		rows.Store.Best(row, a.sums, total)
+		return
+	}
 	for x, weight := range a.weights {
 		factor := total
 		if a.alpha >= 0 {
@@ -135,12 +156,19 @@ func MotionBlur(m *raster.Image, radius, sigma, angle float64, o Options) (*rast
 		total += steps[i].weight
 	}
 	parallel.Rows(m.Height(), func(y, end int) {
-		sums, row := newAverage(m, m.Width(), o.Channels), make([]float32, len(m.Row(0)))
+		const group = 4 // The number of rows that the program adds at the same time.
+		sums, from, weights := newAverage(m, m.Width(), o.Channels), make([][]float32, group), make([]float64, group)
+		for i := range from {
+			from[i] = make([]float32, len(m.Row(0)))
+		}
 		for ; y < end; y++ {
 			sums.reset()
-			for _, s := range steps {
-				view.Read(row, s.x, y+s.y)
-				sums.add(row, s.weight/total)
+			for part := range slices.Chunk(steps, group) {
+				for i, s := range part {
+					view.Read(from[i], s.x, y+s.y)
+					weights[i] = s.weight / total
+				}
+				sums.addRows(from[:len(part)], weights[:len(part)])
 			}
 			sums.store(result.Row(y), 1)
 		}

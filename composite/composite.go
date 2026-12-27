@@ -18,10 +18,12 @@ package composite
 
 import (
 	"errors"
+	"slices"
 
 	"github.com/avsuite-go/picturemagic/colors"
 	"github.com/avsuite-go/picturemagic/internal/number"
 	"github.com/avsuite-go/picturemagic/internal/parallel"
+	"github.com/avsuite-go/picturemagic/internal/rows"
 	"github.com/avsuite-go/picturemagic/raster"
 	"github.com/avsuite-go/picturemagic/transform"
 )
@@ -441,6 +443,24 @@ func overwrite(canvas, source *raster.Image, method Method, o *Options) {
 	})
 }
 
+// fastOver returns the function for [Over] that calculates full rows, or nil if the images need the general calculation.
+//
+// Parameters:
+//   - o: the settings.
+func (l *layout) fastOver(o *Options) func(canvas, top []float32) {
+	colors := func(m *raster.Image) bool { return len(m.Space.Channels()) == 3 }
+	if o.NoClamp || slices.Contains(l.selected, false) || !colors(l.canvas) || !colors(l.source) || len(l.source.Channels()) != 4 || l.source.Offset(raster.Alpha) != 3 {
+		return nil
+	}
+	switch n := len(l.canvas.Channels()); {
+	case n == 4 && l.canvas.Offset(raster.Alpha) == 3 && slices.Equal(l.from, []int{0, 1, 2, 3}):
+		return rows.Over.Best
+	case n == 3 && slices.Equal(l.from, []int{0, 1, 2}):
+		return rows.OverSolid.Best
+	}
+	return nil
+}
+
 // drawOver does the method [Over]. This is the most frequent method, thus it has a separate loop.
 //
 // Parameters:
@@ -451,15 +471,21 @@ func drawOver(canvas, source *raster.Image, o *Options) {
 	alpha, n, size := canvas.Offset(raster.Alpha), len(canvas.Channels()), len(source.Channels())
 	sourceAlpha := source.Offset(raster.Alpha)
 	top, bottom := l.rows()
+	fast := l.fastOver(o)
 	parallel.Rows(max(bottom-top, 0), func(row, end int) {
 		for y := top + row; y < top+end; y++ {
+			if fast != nil {
+				dst, src := l.row(y)
+				fast(dst, src[:len(dst)/n*size])
+				continue
+			}
 			for dst, src := l.row(y); len(dst) >= n; dst, src = dst[n:], src[size:] {
 				sa, da := 1.0, 1.0
 				if sourceAlpha >= 0 {
-					sa = unit * float64(src[sourceAlpha])
+					sa = float64(unit * float64(src[sourceAlpha])) // The conversions prevent fused operations.
 				}
 				if alpha >= 0 {
-					da = unit * float64(dst[alpha])
+					da = float64(unit * float64(dst[alpha]))
 				}
 				cover := sa + da - float64(sa*da)
 				gain := raster.Max * number.Reciprocal(cover)
