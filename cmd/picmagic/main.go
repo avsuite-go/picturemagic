@@ -9,14 +9,14 @@
 // "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the License for the specific
 // language governing permissions and limitations under the License.
 
-// Command picmagic changes images from one format to another. It will get the options of the program magick of ImageMagick.
+// Command picmagic changes, joins and examines images. It has the options of the program magick of ImageMagick.
 //
-//	picmagic [-compress TYPE] INPUT OUTPUT
-//	picmagic -list format
+//	picmagic INPUT… OPTION… OUTPUT
+//	picmagic -list LIST
 //	picmagic -version
 //
-// INPUT and OUTPUT are file names. The extension selects the format. A name before a colon, such as "pgm:", also selects it. The
-// name "-" is the standard input or the standard output.
+// The program does the options in the order of the command line. The last argument is the file to write. See the package command for
+// the rules.
 package main
 
 import (
@@ -24,120 +24,52 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"path/filepath"
 	"strings"
 
-	"github.com/avsuite-go/picturemagic/format"
+	"github.com/avsuite-go/picturemagic/command"
+	_ "github.com/avsuite-go/picturemagic/command/operators"
 	_ "github.com/avsuite-go/picturemagic/format/all"
-	"github.com/avsuite-go/picturemagic/raster"
 )
 
-// main runs the program and gives the exit code 1 if there is an error.
-func main() {
-	if err := run(os.Args[1:], os.Stdin, os.Stdout); err != nil {
-		fmt.Fprintln(os.Stderr, "picmagic:", err)
-		os.Exit(1)
-	}
-}
+// main runs the program.
+func main() { os.Exit(run(os.Args[1:], os.Stdin, os.Stdout, os.Stderr)) }
 
-// errUsage is the error for arguments that are not correct.
-var errUsage = errors.New("usage: picmagic [-compress TYPE] INPUT OUTPUT")
-
-// run does the work of the program.
+// run does the work of the program and returns its exit code. The code is the same as that of ImageMagick: 1 for an error in an
+// operation, and 11 for an error in the arguments.
 //
 // Parameters:
-//   - args: the arguments.
-//   - stdin, stdout: the streams for the name "-". The lists also go to stdout.
-func run(args []string, stdin io.Reader, stdout io.Writer) error {
-	var options format.EncodeOptions
-	var names []string
-	for len(args) > 0 {
-		option, value := args[0], ""
-		args = args[1:]
-		if option == "-" || !strings.HasPrefix(option, "-") {
-			names = append(names, option)
-			continue
-		}
-		if option == "-version" {
-			_, err := fmt.Fprintln(stdout, "PictureMagic (follows ImageMagick 7.1.2-39 Q16-HDRI)")
-			return err
-		}
-		if len(args) > 0 {
-			value, args = strings.ToLower(args[0]), args[1:]
-		}
-		compression, known := raster.ParseCompression(value)
-		switch {
-		case option == "-list" && value == "format":
-			return list(stdout)
-		case option == "-compress" && known:
-			options.Compression = compression
-		default:
-			return fmt.Errorf("the option %q with the value %q: %w", option, value, format.ErrUnsupported)
-		}
+//   - args: the arguments after the name of the program.
+//   - stdin, stdout, stderr: the streams.
+func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
+	s := command.NewSession(stdin, stdout, stderr)
+	err := start(s, args)
+	if err == nil {
+		return 0
 	}
-	if len(names) != 2 {
-		return errUsage
+	fmt.Fprintf(stderr, "%s: %v\n", command.Name, err)
+	if _, fatal := errors.AsType[command.FatalError](err); fatal {
+		return 11
 	}
-	return convert(names[0], names[1], &options, stdin, stdout)
+	return 1
 }
 
-// list prints the formats, and if the program can read (r) and write (w) them.
-func list(w io.Writer) error {
-	for _, f := range format.All() {
-		mode := []byte("--")
-		if f.Decode != nil || f.Generate != nil {
-			mode[0] = 'r'
-		}
-		if f.Encode != nil {
-			mode[1] = 'w'
-		}
-		if _, err := fmt.Fprintf(w, "%9s  %s  %s\n", f.Name, mode, f.Description); err != nil {
-			return err
-		}
+// start does the arguments that show information about the program, or a full command line.
+func start(s *command.Session, args []string) error {
+	first := ""
+	if len(args) > 0 {
+		first = strings.ToLower(args[0])
 	}
-	return nil
-}
-
-// split separates an argument into the name of the format and the name of the file.
-func split(argument string) (name, file string) {
-	// A name with one letter is a drive of Windows, such as "C:".
-	if before, after, found := strings.Cut(argument, ":"); found && len(before) > 1 {
-		return before, after
-	}
-	return strings.TrimPrefix(filepath.Ext(argument), "."), argument
-}
-
-// convert reads an image file and writes it in another format.
-//
-// Parameters:
-//   - input, output: the arguments with the names of the files.
-//   - options: the options for the writer.
-//   - stdin, stdout: the streams for the name "-".
-func convert(input, output string, options *format.EncodeOptions, stdin io.Reader, stdout io.Writer) (err error) {
-	name, file := split(input)
-	var data []byte
-	if file == "-" {
-		data, err = io.ReadAll(stdin)
-	} else {
-		data, err = os.ReadFile(file)
-	}
-	if err != nil {
+	switch {
+	case len(args) == 1 && (first == "-version" || first == "--version"):
+		return s.Do("-version")
+	case len(args) == 1 && (first == "-help" || first == "--help" || first == "-usage"):
+		_, err := io.WriteString(s.Stdout, command.Usage)
 		return err
+	case len(args) < 2:
+		io.WriteString(s.Stderr, command.Usage)
+		return fmt.Errorf("invalid argument '%s'", strings.Join(args, " "))
+	case len(args) == 2 && first == "-list":
+		return s.Do(first, args[1])
 	}
-	images, err := format.Decode(data, name, nil)
-	if err != nil {
-		return err
-	}
-	if name, file = split(output); format.Find(name) == nil {
-		return fmt.Errorf("%q: %w", output, format.ErrUnknown)
-	}
-	if file == "-" {
-		return format.Encode(stdout, images, name, options)
-	}
-	w, err := os.Create(file)
-	if err != nil {
-		return err
-	}
-	defer func() { err = errors.Join(err, w.Close()) }()
-	return format.Encode(w, images, name, options)
+	return s.Run(args)
 }

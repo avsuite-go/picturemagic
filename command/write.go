@@ -1,0 +1,268 @@
+// Copyright 1999 ImageMagick Studio LLC, a non-profit organization dedicated to making software imaging solutions freely
+// available.
+// Copyright 2026 The PictureMagic authors
+//
+// Licensed under the ImageMagick License (the "License"); you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//	https://imagemagick.org/license/
+//
+// Unless required by applicable law or agreed to in writing, software distributed under the License is distributed on an
+// "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the License for the specific
+// language governing permissions and limitations under the License.
+
+// Changed: ported to Go from MagickCore/constitute.c, MagickCore/identify.c and coders/info.c in ImageMagick 7.1.2-39.
+
+package command
+
+import (
+	"bufio"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"strings"
+	"time"
+
+	"github.com/avsuite-go/picturemagic/format"
+	"github.com/avsuite-go/picturemagic/raster"
+)
+
+// infoName is the format that writes the information of the images as text.
+const infoName = "INFO"
+
+// init registers the option -write and the format INFO.
+func init() {
+	Register("write", Handler{Run: func(c *Call) error {
+		if len(c.Images) == 0 {
+			if strings.EqualFold(c.Arg(), "null:") {
+				return nil
+			}
+			return fmt.Errorf("no images for write '%s' '%s'", c.Option.Name, c.Arg())
+		}
+		return c.Write(c.Images, c.Arg())
+	}})
+	// The session writes this format itself, because it needs the settings. This function is for other programs.
+	format.Register(&format.Format{Name: infoName, Description: "The image format and characteristics",
+		Encode: func(w io.Writer, images []*raster.Image, _ *format.EncodeOptions) error {
+			s := &Session{start: time.Now()}
+			for i, m := range images {
+				p := &Picture{Image: m, Scene: i}
+				if _, err := fmt.Fprintln(w, s.describe(p, i, len(images))); err != nil {
+					return err
+				}
+			}
+			return nil
+		}})
+}
+
+// Write writes images to a file. The images do not change.
+//
+// If the format can have only one image, each image gets its own file. The part "%d" in the name is the place for the number of the
+// image. Without this part, the number is before the extension.
+//
+// Parameters:
+//   - images: the images. There must be one or more.
+//   - name: the file argument, such as "a.png" or "png:-".
+func (s *Session) Write(images []*Picture, name string) error {
+	f, path, _ := splitWritten(name).find(name)
+	if f == nil {
+		// A different extension does not change the format.
+		if f = format.Find(images[0].Format); f == nil {
+			return fmt.Errorf("no encode delegate for this image format '%s'", images[0].Format)
+		}
+	}
+	images = numbered(images)
+	for _, p := range images {
+		p.File = path
+	}
+	separate := f.Single || s.Settings.Text("adjoin") == "false" || s.fillName(images[0], path, images[0].Scene) != path
+	if f.Name == "NULL" || len(images) == 1 || !separate {
+		return s.writeFile(images, f, s.fillName(images[0], path, images[0].Scene))
+	}
+	for i, p := range images {
+		file := s.fillName(p, path, p.Scene)
+		if file == path && path != "-" && path != "" {
+			root, end := path, extension(path)
+			if end != "" {
+				end = "." + end
+				root = strings.TrimSuffix(path, end)
+			}
+			file = fmt.Sprintf("%s-%d%s", root, p.Scene, end)
+		}
+		if err := s.writeFile(images[i:i+1], f, file); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// splitWritten separates the format from the name of a file to write. Brackets are a part of the name of the file, unless the name
+// has a format.
+//
+// Parameters:
+//   - text: the argument.
+func splitWritten(text string) fileName {
+	n := splitName(text)
+	if n.prefix == "" {
+		n.path = text
+	}
+	return n
+}
+
+// numbered returns copies of the images. The copies get new numbers if the numbers do not increase from image to image.
+func numbered(images []*Picture) []*Picture {
+	result := make([]*Picture, len(images))
+	increase := true
+	for i, p := range images {
+		result[i] = p.Clone()
+		increase = increase && (i == 0 || p.Scene > images[i-1].Scene)
+	}
+	if !increase {
+		for i, p := range result {
+			p.Scene = images[0].Scene + i
+		}
+	}
+	return result
+}
+
+// writeFile writes images to one file, or to the standard output if the name is "-".
+//
+// Parameters:
+//   - images: the images.
+//   - f: the format.
+//   - path: the name of the file.
+func (s *Session) writeFile(images []*Picture, f *format.Format, path string) (err error) {
+	for _, p := range images {
+		p.File = path
+	}
+	encode := func(w io.Writer) error { return s.encode(w, images, f) }
+	switch {
+	case f.Name == "NULL":
+		err = encode(io.Discard)
+	case path == "-" || path == "" && f.Name == infoName:
+		w := bufio.NewWriter(s.Stdout)
+		err = errors.Join(encode(w), w.Flush())
+	default:
+		if err = createFile(path, encode); err != nil {
+			err = fmt.Errorf("'%s': %w", path, err)
+		}
+	}
+	if err != nil {
+		return err
+	}
+	if s.Verbose() && f.Name != infoName {
+		fmt.Fprintln(s.Stdout, s.describe(images[0], 0, len(images)))
+	}
+	return nil
+}
+
+// createFile writes a file. It removes the file if there is an error.
+//
+// Parameters:
+//   - path: the name of the file.
+//   - write: writes the contents.
+func createFile(path string, write func(io.Writer) error) (err error) {
+	file, err := os.Create(path)
+	if err != nil {
+		return fmt.Errorf("unable to open image '%s': %w", path, reason(err))
+	}
+	w := bufio.NewWriterSize(file, 1<<16)
+	err = errors.Join(write(w), w.Flush(), file.Close())
+	if err != nil {
+		os.Remove(path)
+	}
+	return err
+}
+
+// encode writes images in a format.
+//
+// Parameters:
+//   - w: the destination.
+//   - images: the images.
+//   - f: the format.
+func (s *Session) encode(w io.Writer, images []*Picture, f *format.Format) error {
+	if f.Name == infoName {
+		return s.writeInfo(w, images)
+	}
+	options := &format.EncodeOptions{Defines: s.Settings.Properties.Clone()}
+	setName(&options.Compression, "compress", s.Settings.Text("compress"))
+	options.Quality = max(int(s.Settings.Number("quality", 0)), 0)
+	list := make([]*raster.Image, len(images))
+	for i, p := range images {
+		list[i] = p.Image
+		for name, value := range p.Artifacts.All {
+			options.Defines.Set(name, value)
+		}
+	}
+	return format.Encode(w, list, f.Name, options)
+}
+
+// writeInfo writes a line of information for each image, or the text of the option -format.
+//
+// Parameters:
+//   - w: the destination.
+//   - images: the images.
+func (s *Session) writeInfo(w io.Writer, images []*Picture) error {
+	// The escapes such as "%n" are about the images in this file.
+	all := s.Images
+	s.Images = images
+	defer func() { s.Images = all }()
+	pattern, found := s.Settings.Get("format")
+	for i, p := range images {
+		text := ""
+		if found {
+			var err error
+			if text, err = s.Expand(p, pattern); err != nil {
+				return err
+			}
+		} else {
+			p.File = p.Source
+			p.BaseWidth, p.BaseHeight = p.Width(), p.Height()
+			text = s.describe(p, i, len(images)) + "\n"
+		}
+		if _, err := io.WriteString(w, text); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// describe returns the line with the most important information about an image, without a line end.
+//
+// Parameters:
+//   - p: the image.
+//   - index, length: the position in the list, and the length of the list.
+func (s *Session) describe(p *Picture, index, length int) string {
+	var b strings.Builder
+	if p.Source != "" && p.Source != p.File {
+		b.WriteString(p.Source + "=>")
+	}
+	b.WriteString(p.File)
+	if length > 1 || p.Scene != 0 {
+		fmt.Fprintf(&b, "[%d]", p.Scene)
+	}
+	fmt.Fprintf(&b, " %s ", p.Format)
+	if p.BaseWidth != 0 && (p.BaseWidth != p.Width() || p.BaseHeight != p.Height()) {
+		fmt.Fprintf(&b, "%dx%d=>", p.BaseWidth, p.BaseHeight)
+	}
+	fmt.Fprintf(&b, "%dx%d ", p.Width(), p.Height())
+	if p.Page != (raster.Page{}) {
+		b.WriteString(pageText(p) + " ")
+	}
+	fmt.Fprintf(&b, "%d-bit ", p.Depth)
+	if p.Type != raster.TypeUnknown {
+		fmt.Fprintf(&b, "%v ", p.Type)
+	}
+	fmt.Fprintf(&b, "%v ", p.Space)
+	if len(p.Palette) > 0 {
+		fmt.Fprintf(&b, "%dc ", len(p.Palette))
+	}
+	if p.Bytes != 0 {
+		b.WriteString(formatSize(p.Bytes, true, "B", 6) + " ")
+	}
+	// The program does not measure the time of the processor. The two numbers are the time since the start.
+	d := time.Since(s.start)
+	fmt.Fprintf(&b, "%.3fu %d:%02d.%03d", d.Seconds(), int(d.Minutes()), int(d.Seconds())%60, d.Milliseconds()%1000)
+	return b.String()
+}

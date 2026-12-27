@@ -12,6 +12,8 @@
 | `format/all` | Registers all formats. |
 | `geometry` | Reads the geometry arguments, such as `50%x20+3-4!`, and applies the gravity. |
 | `colors` | Changes between color spaces, the reduction of colors, types, depth and contrast, the names of the colors, and the text form of colors, such as `rgb(255,0,0)`. |
+| `command` | The options, their order rules, the settings, the names of files, and the percent escapes. |
+| `command/operators` | Connects the operations of the library to the options. |
 | `cmd/picmagic` | The command-line program. |
 | `internal/parallel` | Divides the rows of an image between the processors. |
 | `internal/number` | Reads numbers with the rules of the C library. |
@@ -19,7 +21,7 @@
 | `internal/ledger` | The list of all parts of ImageMagick, and which parts the port has. |
 
 A package with special behavior or benchmarks has its own `DETAILS.md`: [colors](colors/DETAILS.md),
-[transform](transform/DETAILS.md) and [format/pnm](format/pnm/DETAILS.md). Write details that are only about one package there. Then
+[command](command/DETAILS.md), [transform](transform/DETAILS.md) and [format/pnm](format/pnm/DETAILS.md). Write details that are only about one package there. Then
 changes to different packages do not change the same file.
 
 ## Samples
@@ -62,7 +64,8 @@ no longer correct, such as the page after a crop.
 2. Keep the hot loops on rows (`Image.Row`), and use `parallel.Rows` for large images. Work on all channels, and do not make a
    special function for each color space.
 3. Add a comparison with the C program for images with and without alpha, and for gray and color. Add a benchmark.
-4. Change the state of the options and operations in the ledger.
+4. Register the option of the command line. See [command](command/DETAILS.md).
+5. Change the state of the options and operations in the ledger.
 
 `internal/reftest` has functions for this. `Program.Apply` sends an image to the C program without a loss of precision, and
 `Kinds` makes the test images. `transform/transform_test.go` is an example.
