@@ -69,6 +69,9 @@ func Morph(from, to Frame, count int) ([]*raster.Image, error) {
 				result.Pix[x] = raster.Sample(float64(share*float64(a.Pix[x])) + float64(weight*float64(b.Pix[z])))
 			}
 		}
+		if result, err = result.Protect(a, 0); err != nil {
+			return nil, err
+		}
 		list = append(list, result)
 	}
 	return list, nil

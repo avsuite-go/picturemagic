@@ -5,7 +5,6 @@ command,+attenuate,done,,
 command,+authenticate,partial,,Only the setting. No operation uses it
 command,+background,done,,
 command,+bias,done,,
-command,+black-point-compensation,partial,,Only the setting. No operation uses it
 command,+blue-primary,done,,
 command,+bordercolor,done,,
 command,+cache,done,,
@@ -113,7 +112,6 @@ command,-auto-orient,done,,
 command,-auto-threshold,done,,
 command,-background,done,,
 command,-bias,done,,
-command,-black-point-compensation,partial,,Only the setting. No operation uses it
 command,-black-threshold,done,,
 command,-blue-primary,done,,
 command,-blur,done,,
@@ -123,7 +121,7 @@ command,-cache,done,,
 command,-caption,done,,
 command,-cdl,done,,
 command,-channel,partial,,Resize and the depth do not use it
-command,-channel-fx,partial,,Without the masks and the channels after alpha
+command,-channel-fx,partial,,Without meta channels
 command,-chop,done,,
 command,-clahe,done,,
 command,-clamp,done,,

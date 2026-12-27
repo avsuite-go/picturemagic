@@ -30,6 +30,11 @@ import (
 //   - offsetX, offsetY: the position in the area of each new pixel where the function gets the color, from 0 to 1. The usual value
 //     is 0.5.
 func Sample(m *raster.Image, width, height int, offsetX, offsetY float64) (*raster.Image, error) {
+	return m.Together(func(m *raster.Image) (*raster.Image, error) { return sampled(m, width, height, offsetX, offsetY) })
+}
+
+// sampled does the work of [Sample] for an image without separate masks.
+func sampled(m *raster.Image, width, height int, offsetX, offsetY float64) (*raster.Image, error) {
 	if width == m.Width() && height == m.Height() {
 		return Quarter(m, 0)
 	}
@@ -69,10 +74,15 @@ func samples(from, to int, offset float64) []int {
 // Parameters:
 //   - width, height: the new size in pixels.
 func Scale(m *raster.Image, width, height int) (*raster.Image, error) {
+	return m.Together(func(m *raster.Image) (*raster.Image, error) { return scale(m, width, height) })
+}
+
+// scale does the work of [Scale] for an image without separate masks.
+func scale(m *raster.Image, width, height int) (*raster.Image, error) {
 	if width == m.Width() && height == m.Height() {
 		return Quarter(m, 0)
 	}
-	page := scalePage(m, width, height)
+	page := ScalePage(m, width, height)
 	m, err := m.Direct(false, false)
 	if err != nil {
 		return nil, err
@@ -104,6 +114,9 @@ func Scale(m *raster.Image, width, height int) (*raster.Image, error) {
 					gamma = unit * sums[alpha]
 				}
 				store(target[x*n:x*n+n], sums, gamma, colors, alpha)
+				for i := max(colors, alpha+1); i < n; i++ { // These are the masks.
+					target[x*n+i] = sample(sums[i])
+				}
 			}
 		}
 	})
@@ -131,7 +144,9 @@ func addRow(line []float64, row []float32, weight float64, n, colors, alpha int)
 		for i, v := range row[:colors] {
 			line[i] += float64(weight * (opacity * float64(v)))
 		}
-		line[alpha] += float64(weight * float64(row[alpha]))
+		for i, v := range row[alpha:n] { // The masks are after the alpha channel.
+			line[alpha+i] += float64(weight * float64(v))
+		}
 	}
 }
 

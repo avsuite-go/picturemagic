@@ -127,8 +127,8 @@ func (s *light) moments() Moments {
 // epsilon prevents a division by a very small number.
 const epsilon = 1e-12
 
-// Shape describes the light in a channel with an ellipse, and with numbers that do not change if the shapes in the image turn.
-type Shape struct {
+// Ellipse describes the light in a channel with an ellipse, and with numbers that do not change if the shapes in the image turn.
+type Ellipse struct {
 	Center       raster.Point // The center of the light.
 	Axes         raster.Point // The length of half of the long axis and of the short axis.
 	Angle        float64      // The angle of the long axis, in degrees.
@@ -137,41 +137,41 @@ type Shape struct {
 	Invariants   [8]float64   // The numbers of [Moments.Hu], and one more number.
 }
 
-// Shapes calculates the shape of some channels.
+// Ellipses calculates the ellipse of some channels.
 //
 // Parameters:
 //   - m: the image.
 //   - channels: the positions of the channels in a pixel.
 //
-// The second result is the shape of all channels together.
-func Shapes(m *raster.Image, channels []int) (list []Shape, all Shape) {
-	list = make([]Shape, len(channels))
+// The second result is the ellipse of all channels together.
+func Ellipses(m *raster.Image, channels []int) (list []Ellipse, all Ellipse) {
+	list = make([]Ellipse, len(channels))
 	points := centers(m, channels)
 	parallel.Tasks(len(channels)+1, func(i int) {
 		if i < len(channels) {
 			s := add(m, channels[i:i+1], points[i:i+1])
-			list[i] = s.shape(points[i])
+			list[i] = s.ellipse(points[i])
 			return
 		}
 		s := add(m, channels, points)
 		s.divide(float64(max(len(channels), 1)))
-		all = s.shape(center(m, channels))
+		all = s.ellipse(center(m, channels))
 	})
 	return list, all
 }
 
-// Dark returns the shape of a channel without light.
-func Dark() Shape {
+// Dark returns the ellipse of a channel without light.
+func Dark() Ellipse {
 	var s light
-	return s.shape(raster.Point{})
+	return s.ellipse(raster.Point{})
 }
 
-// shape calculates the ellipse and the numbers for the sums.
+// ellipse calculates the ellipse and the numbers for the sums.
 //
 // Parameters:
 //   - center: the center of the light.
-func (s *light) shape(center raster.Point) Shape {
-	r := Shape{Center: center}
+func (s *light) ellipse(center raster.Point) Ellipse {
+	r := Ellipse{Center: center}
 	scale := 2 * number.Reciprocal(s.total)
 	sum, difference := s.m20+s.m02, s.m20-s.m02
 	root := math.Sqrt(float64(4*s.m11*s.m11) + float64(difference*difference))

@@ -70,7 +70,7 @@ func BenchmarkVision(b *testing.B) {
 	m := synthetic(b, 1000, 256)
 	b.Run("shapes", func(b *testing.B) {
 		for b.Loop() {
-			Shapes(m, []int{0, 1, 2})
+			Ellipses(m, []int{0, 1, 2})
 		}
 	})
 	b.Run("features", func(b *testing.B) {

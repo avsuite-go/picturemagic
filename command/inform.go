@@ -405,7 +405,7 @@ func (r *report) moments() {
 		return
 	}
 	scale := math.Pow(2, float64(r.Depth)) - 1
-	write := func(name string, s statistics.Shape) {
+	write := func(name string, s statistics.Ellipse) {
 		r.line(2, name, "")
 		r.line(3, "Centroid", "%s,%s", r.long(s.Center.X), r.long(s.Center.Y))
 		r.line(3, "Ellipse Semi-Major/Minor axis", "%s,%s", r.long(s.Axes.X), r.long(s.Axes.Y))

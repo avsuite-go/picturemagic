@@ -16,11 +16,14 @@
 package operators
 
 import (
+	"fmt"
 	"math"
+	"strings"
 
 	"github.com/avsuite-go/picturemagic/command"
 	"github.com/avsuite-go/picturemagic/effects"
 	"github.com/avsuite-go/picturemagic/geometry"
+	"github.com/avsuite-go/picturemagic/internal/number"
 	"github.com/avsuite-go/picturemagic/raster"
 	"github.com/avsuite-go/picturemagic/transform"
 )
@@ -95,6 +98,7 @@ func init() {
 	register("enhance", func(c *command.Call, p *command.Picture) (*raster.Image, error) {
 		return effects.Enhance(p.Image, effectOptions(c, p))
 	})
+	register("guided-filter", guidedFilter)
 	register("local-contrast", func(c *command.Call, p *command.Picture) (*raster.Image, error) {
 		v, flags := geometry.Parse(c.Arg())
 		if !flags.Has(geometry.HasWidth) {
@@ -109,7 +113,7 @@ func init() {
 	register("selective-blur", selectiveBlur)
 	register("shade", shade)
 	register("shadow", shadow)
-	register("vignette", vignette)
+	command.Register("vignette", command.Handler{Image: command.Fresh(vignette)})
 	register("wavelet-denoise", waveletDenoise)
 }
 
@@ -243,4 +247,42 @@ func waveletDenoise(c *command.Call, p *command.Picture) (*raster.Image, error) 
 	}
 	factor := percent(flags, raster.Max)
 	return effects.WaveletDenoise(p.Image, v.Rho*factor, v.Sigma*factor)
+}
+
+// guidedFilter makes the image smooth. The argument is the radius, the strength and the factor for a faster calculation, such as
+// "4x0.01x2". The setting "guided-filter:guide" has the name of an image with the edges.
+func guidedFilter(c *command.Call, p *command.Picture) (*raster.Image, error) {
+	v, flags := geometry.Parse(c.Arg())
+	if !flags.Has(geometry.HasWidth) {
+		return nil, c.Invalid(c.Arg())
+	}
+	if !flags.Has(geometry.HasHeight) {
+		v.Sigma = 0.01
+	}
+	if !flags.Has(geometry.HasX) {
+		v.Xi = 1
+		if parts := strings.FieldsFunc(c.Arg(), func(r rune) bool { return r == 'x' || r == 'X' }); len(parts) > 2 {
+			v.Xi, _ = number.Parse(parts[2])
+		}
+	}
+	if !(v.Xi >= 1) {
+		v.Xi = 1
+	}
+	factor := min(v.Xi, float64(max(p.Width(), p.Height())))
+	o := effects.GuidedOptions{Radius: v.Rho, Epsilon: v.Sigma, Subsampling: int(factor + 0.5)}
+	if name, found := c.Settings.Get("guided-filter:guide"); found {
+		images, err := c.Read(name)
+		if err != nil {
+			return nil, err
+		}
+		o.Guide = images[0].Image
+	}
+	if text, found := c.Setting(p, "guided-filter:mode"); found {
+		mode, known := effects.ParseGuideMode(text)
+		if !known {
+			c.Warn(fmt.Errorf("invalid argument for option 'guided-filter:mode=%s'", text))
+		}
+		o.Mode = mode
+	}
+	return effects.GuidedFilter(p.Image, p.Selection, o)
 }

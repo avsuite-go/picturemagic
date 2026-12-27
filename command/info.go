@@ -34,6 +34,7 @@ The program does the options in their order. Read the images before you change t
 
 // init registers the options that show information about the program.
 func init() {
+	Register("noop", Handler{Run: func(*Call) error { return nil }})
 	Register("version", Handler{Run: func(c *Call) error {
 		_, err := fmt.Fprintln(c.Stdout, "Version:", Version)
 		return err
@@ -87,6 +88,9 @@ func listFormats(w io.Writer) {
 	}
 	fmt.Fprintf(w, "   Format  Mode  Description\n%s\n", rule)
 	for _, f := range format.All() {
+		if f.Hidden {
+			continue
+		}
 		mode := mark(f.CanRead(), "r") + mark(f.Encode != nil, "w") + mark(!f.Single, "+")
 		fmt.Fprintf(w, "%9s  %s   %s\n", f.Name, mode, f.Description)
 	}

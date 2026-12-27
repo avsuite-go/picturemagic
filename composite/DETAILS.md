@@ -40,6 +40,9 @@ one time. The formats PATTERN and TILE use it.
 
 An operation must use `Image.Offsets` or `Image.Changes` to find the channels that it changes. They include the mode.
 
+The write mask of the canvas protects its pixels. `Copy` and `Intensity` do not use the pixels that the read mask of the source hides. Refer
+to [the details of `raster`](../raster/DETAILS.md).
+
 These differences from the C program stay:
 
 - `Remove` deletes the alpha channel if the background color is opaque. The C program keeps the channel if the user wrote the color
@@ -69,6 +72,7 @@ The file `pairs.go` has two functions that are not methods. The tool `composite`
 
 - `Hide` puts a watermark in the low bits of the samples. The highest bit of the watermark goes to the lowest bit of the image. The next
   bits follow, until all pixels have data.
+- `Reveal` reads the watermark. It is the format `STEGANO`. `Hide` and `Reveal` get the position of each bit from `eachPlace`.
 - `Anaglyph` joins two images for glasses with one red and one cyan side. The alpha value of the result is the mean of the two images. In
   the C program, this value is calculated but not stored, and the result is transparent.
 

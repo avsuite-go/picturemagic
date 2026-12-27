@@ -114,8 +114,8 @@ func TestMix(t *testing.T) {
 func TestErrors(t *testing.T) {
 	m := reftest.Noise(t, 3, 2, raster.SRGB)
 	for text, want := range map[string]error{
-		"zz": ErrUnknown, "red,,blue": ErrUnknown, "red>blue": ErrUnknown, "red=>": ErrUnknown, "red=>meta": ErrUnknown, "99": ErrUnknown,
-		"alpha": ErrMissing, "k": ErrMissing, "index": ErrMissing, "-1": ErrUnknown, "nan": ErrUnknown, "red<=>50": ErrUnknown,
+		"zz": ErrUnknown, "red,,blue": ErrUnknown, "red>blue": ErrUnknown, "red=>": ErrUnknown, "red=>meta": errors.ErrUnsupported, "99": ErrUnknown,
+		"alpha": ErrMissing, "k": ErrMissing, "index": ErrMissing, "-1": ErrUnknown, "nan": ErrUnknown, "red<=>50": ErrMissing,
 	} {
 		if _, err := Mix([]*raster.Image{m}, text); !errors.Is(err, want) {
 			t.Errorf("%q gives %v", text, err)

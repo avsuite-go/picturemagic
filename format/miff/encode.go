@@ -171,11 +171,7 @@ func (w *writer) header(number, count int) {
 	if m.Gamma != 0 {
 		line("gamma=%.6g", m.Gamma)
 	}
-	c := m.Chromaticities
-	if c == nil && m.Space == raster.SRGB {
-		c = &raster.SRGBPrimaries
-	}
-	if c != nil && c.White.X != 0 {
+	if c := m.Primaries(); c.White.X != 0 {
 		line("red-primary=%.6g,%.6g green-primary=%.6g,%.6g blue-primary=%.6g,%.6g",
 			c.Red.X, c.Red.Y, c.Green.X, c.Green.Y, c.Blue.X, c.Blue.Y)
 		line("white-point=%.6g,%.6g", c.White.X, c.White.Y)

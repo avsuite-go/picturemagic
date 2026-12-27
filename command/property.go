@@ -26,6 +26,7 @@ import (
 	"github.com/avsuite-go/picturemagic/format"
 	"github.com/avsuite-go/picturemagic/geometry"
 	"github.com/avsuite-go/picturemagic/internal/number"
+	"github.com/avsuite-go/picturemagic/profile"
 	"github.com/avsuite-go/picturemagic/raster"
 	"github.com/avsuite-go/picturemagic/statistics"
 	"github.com/avsuite-go/picturemagic/transform"
@@ -116,7 +117,13 @@ var properties = map[string]property{
 		if p.Has(raster.Alpha) {
 			alpha = "a"
 		}
-		return strings.ToLower(fmt.Sprintf("%v%s %d.0", p.Space, alpha, len(p.Channels())))
+		count := len(p.Channels())
+		for _, mask := range [][]float32{p.ReadMask, p.WriteMask} {
+			if mask != nil {
+				count++
+			}
+		}
+		return strings.ToLower(fmt.Sprintf("%v%s %d.0", p.Space, alpha, count))
 	},
 	"colors":     letters['k'],
 	"colorspace": func(_ *Session, p *Picture) string { return p.Space.String() },
@@ -153,6 +160,11 @@ var properties = map[string]property{
 	},
 	"printsize.y": func(s *Session, p *Picture) string {
 		return number.Format(reciprocal(p.Resolution.Y)*float64(p.Height()), s.Precision())
+	},
+	"profile:icc": func(_ *Session, p *Picture) string {
+		texts := profile.Texts(&p.Metadata)
+		text, _ := texts.Get("icc:description")
+		return text
 	},
 	"profiles": func(_ *Session, p *Picture) string {
 		var names []string

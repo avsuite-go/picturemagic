@@ -46,8 +46,8 @@ type Format struct {
 	// Detect tells if a file has this format. The parameter is the start of the file. It is nil if only the name of the file
 	// can tell this.
 	Detect func(start []byte) bool
-	// ByName tells that a file with this format has the same start as files with a different format. If the caller gives the name
-	// of this format, it has priority.
+	// ByName tells that a file with this format can have the same start as a file with the format whose name is [Format.Module]. If
+	// the caller gives the name of this format, it then has priority.
 	ByName bool
 	// PrefixOnly tells that the extension of a file does not select the format. Only the text before a colon does this, as in "xc:red".
 	PrefixOnly bool
@@ -56,6 +56,8 @@ type Format struct {
 	// HostOrder tells that the images have the byte order of the processor, because the format does not select one. The port always
 	// uses little endian, and then the results do not depend on the computer.
 	HostOrder bool
+	// Hidden tells that the list of the formats does not show the format, because it has no pixels.
+	Hidden bool
 	// Generate makes images from the text after the name, such as "red" for "xc:red". It is nil if the format has files.
 	Generate func(text string, o *DecodeOptions) ([]*raster.Image, error)
 	// Decode reads all images of a file. It is nil if the port cannot read the format.
@@ -84,6 +86,8 @@ type DecodeOptions struct {
 	// Open reads the images of a different file, for formats such as "tile:a.png". Its parameter is a file argument. The value nil tells
 	// that the caller does not permit this.
 	Open func(name string) ([]*raster.Image, error)
+	// IPTC is the IPTC profile that the format APP1JPEG puts in the file.
+	IPTC []byte
 
 	used int64 // The number of bytes that the images of the file use.
 }
@@ -137,16 +141,17 @@ func All() []*Format {
 //   - data: the file.
 //   - name: the name of the format that the caller expects, or an empty string.
 func Detect(data []byte, name string) (*Format, error) {
-	if f := Find(name); f != nil && f.ByName && f.Detect(data) {
-		return f, nil
-	}
+	named := Find(name)
 	for _, f := range All() {
-		if f.Detect != nil && !f.ByName && f.Detect(data) {
+		if f.Detect != nil && f.Detect(data) {
+			if named != nil && named.ByName && named.Module == f.Name {
+				return named, nil
+			}
 			return f, nil
 		}
 	}
-	if f := Find(name); f != nil {
-		return f, nil
+	if named != nil {
+		return named, nil
 	}
 	return nil, fmt.Errorf("%q: %w", name, ErrUnknown)
 }
@@ -169,7 +174,7 @@ func Decode(data []byte, name string, o *DecodeOptions) ([]*raster.Image, error)
 func prepare(o *DecodeOptions) *DecodeOptions {
 	options := DecodeOptions{}
 	if o != nil {
-		options.Limits, options.Defines, options.Open = o.Limits, o.Defines, o.Open
+		options.Limits, options.Defines, options.Open, options.IPTC = o.Limits, o.Defines, o.Open, o.IPTC
 	}
 	if options.Limits == nil {
 		options.Limits = &DefaultLimits
@@ -194,7 +199,9 @@ func (f *Format) Read(data []byte, o *DecodeOptions) ([]*raster.Image, error) {
 		o = &DecodeOptions{}
 	}
 	f.setOrder(images)
+	file := &raster.File{Format: f.Name}
 	for _, m := range images {
+		m.File = file
 		metadata.Load(m, !Disabled(&o.Defines, "exif:sync-image"), !Disabled(&o.Defines, "tiff:sync-image"))
 	}
 	return images, nil

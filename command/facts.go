@@ -172,10 +172,10 @@ func (f *facts) offsets(all bool) []int {
 }
 
 // shapes calculates the shape of the light in the selected channels. The second result is the shape of all channels together.
-func (f *facts) shapes() (func(raster.Channel) statistics.Shape, statistics.Shape) {
+func (f *facts) shapes() (func(raster.Channel) statistics.Ellipse, statistics.Ellipse) {
 	offsets := f.offsets(false)
-	list, all := statistics.Shapes(f.Image, offsets)
-	return func(c raster.Channel) statistics.Shape {
+	list, all := statistics.Ellipses(f.Image, offsets)
+	return func(c raster.Channel) statistics.Ellipse {
 		for i, offset := range offsets {
 			if f.Channels()[offset] == c {
 				return list[i]

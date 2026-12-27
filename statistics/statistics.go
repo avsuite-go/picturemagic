@@ -53,12 +53,13 @@ type Statistics struct {
 	Overall  Values    // The mean of the channels. Depth, Min and Max are for the samples of all channels.
 }
 
-// Of returns the statistics of an image. If the selection has no channel of the image, the values are 0, but the range is empty.
+// Of returns the statistics of an image. It uses only the pixels that the read mask accepts. If the selection has no channel of the image, the values are 0, but the range is empty.
 //
 // Parameters:
 //   - m: the image.
 //   - selection: the channels to measure.
 func Of(m *raster.Image, selection raster.Selection) Statistics {
+	m = m.Visible()
 	var s Statistics
 	s.Overall = Values{Depth: 1, Min: math.MaxFloat64, Max: -math.MaxFloat64}
 	for i, c := range m.Channels() {
@@ -92,6 +93,9 @@ type row struct {
 //   - m: the image.
 //   - channel: the position of the channel in a pixel.
 func measure(m *raster.Image, channel int) Values {
+	if m.Width() == 0 { // The read mask accepts no pixel.
+		return Values{Depth: 1, Min: math.MaxFloat64, Max: -math.MaxFloat64}
+	}
 	rows, low, high, mean := total(m, channel)
 	count := float64(m.Width()) * float64(m.Height())
 	v := Values{Depth: depthOf(m, channel), Min: float64(low), Max: float64(high)}
@@ -105,11 +109,15 @@ func measure(m *raster.Image, channel int) Values {
 	return v
 }
 
-// MeanOf returns the mean of the samples of one channel.
+// MeanOf returns the mean of the samples of one channel. It uses only the pixels that the read mask accepts. If there are none, the
+// result is 0.
 //
 // Parameters:
 //   - channel: the position of the channel in a pixel.
 func MeanOf(m *raster.Image, channel int) float64 {
+	if m = m.Visible(); m.Width() == 0 {
+		return 0
+	}
 	_, _, _, mean := total(m, channel)
 	return mean
 }
@@ -218,7 +226,7 @@ func (v *Values) distribution(m *raster.Image, channel int, count float64) {
 	v.Median = float64(members[middle])
 }
 
-// Range returns the lowest and the highest sample.
+// Range returns the lowest and the highest sample. As in ImageMagick, the read mask has no effect.
 //
 // Parameters:
 //   - m: the image.

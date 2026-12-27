@@ -33,12 +33,12 @@ func Flop(m *raster.Image) (*raster.Image, error) { return turn{mirrorX: true}.a
 
 // Transpose returns the image with its rows as columns. The pixel at the top left stays there.
 func Transpose(m *raster.Image) (*raster.Image, error) {
-	return turn{swap: true}.apply(m, scalePage(m, m.Height(), m.Width()))
+	return turn{swap: true}.apply(m, ScalePage(m, m.Height(), m.Width()))
 }
 
 // Transverse returns the image with its rows as columns. The pixel at the top right stays there.
 func Transverse(m *raster.Image) (*raster.Image, error) {
-	return turn{true, true, true}.apply(m, scalePage(m, m.Height(), m.Width()))
+	return turn{true, true, true}.apply(m, ScalePage(m, m.Height(), m.Width()))
 }
 
 // Quarter turns the image clockwise in steps of 90 degrees.
@@ -80,6 +80,11 @@ func AutoOrient(m *raster.Image) (*raster.Image, error) {
 //   - m: the image.
 //   - page: the page of the image before the turn.
 func (t turn) apply(m *raster.Image, page raster.Page) (*raster.Image, error) {
+	return m.Together(func(m *raster.Image) (*raster.Image, error) { return t.move(m, page) })
+}
+
+// move does the work of [turn.apply] for an image without separate masks.
+func (t turn) move(m *raster.Image, page raster.Page) (*raster.Image, error) {
 	width, height := m.Width(), m.Height()
 	if t.swap {
 		width, height = height, width

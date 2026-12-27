@@ -110,7 +110,8 @@ type search struct {
 
 // prepare reads the images for [search.simple].
 func (s *search) prepare() error {
-	if metrics[s.metric].simple == nil || s.large.Page.X != 0 || s.large.Page.Y != 0 {
+	if metrics[s.metric].simple == nil || s.large.Page.X != 0 || s.large.Page.Y != 0 ||
+		s.large.ReadMask != nil || s.small.ReadMask != nil {
 		return nil
 	}
 	p, err := newPair(s.large, s.small, s.Options)

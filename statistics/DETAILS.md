@@ -81,7 +81,7 @@ channel of a color image.
 
 ## Shape, texture and outline
 
-`statistics.Shapes` describes the light in a channel with an ellipse and with numbers that do not change if the image turns. `MomentsOf`
+`statistics.Ellipses` describes the light in a channel with an ellipse and with numbers that do not change if the image turns. `MomentsOf`
 gives the values for the perceptual hash.
 
 `statistics.FeaturesOf` counts how frequently two intensities are neighbors. ImageMagick uses a table with one row and one column for

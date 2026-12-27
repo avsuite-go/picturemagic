@@ -270,7 +270,7 @@ func render(m *raster.Image, positions mapping, f *frame, area geometry.Rect, st
 	if err != nil {
 		return nil, err
 	}
-	result.Page = scalePage(m, area.Width, area.Height)
+	result.Page = ScalePage(m, area.Width, area.Height)
 	result.Page.X, result.Page.Y = area.X, area.Y
 
 	n := s.n

@@ -30,6 +30,11 @@ import (
 //   - width, height: the new size in pixels.
 //   - options: the filter and its settings.
 func Resize(m *raster.Image, width, height int, options FilterOptions) (*raster.Image, error) {
+	return m.Together(func(m *raster.Image) (*raster.Image, error) { return resize(m, width, height, options) })
+}
+
+// resize does the work of [Resize] for an image without separate masks.
+func resize(m *raster.Image, width, height int, options FilterOptions) (*raster.Image, error) {
 	if width == m.Width() && height == m.Height() && options.Filter == FilterUnknown {
 		return Quarter(m, 0)
 	}
@@ -44,7 +49,7 @@ func Resize(m *raster.Image, width, height int, options FilterOptions) (*raster.
 		}
 	}
 	k := newKernel(options, false)
-	page := scalePage(m, width, height)
+	page := ScalePage(m, width, height)
 
 	// The order of the two steps has an effect on the rounding, thus it is the same as in ImageMagick.
 	var err error
@@ -182,6 +187,25 @@ func copied(m *raster.Image, channels raster.Selection) []int {
 	return places
 }
 
+// keepNearest gives the pixels that an operation can change the samples of the nearest pixels of the input. ImageMagick does this if
+// the image has a write mask, thus such an area does not become smooth.
+//
+// Parameters:
+//   - target: a row of the result.
+//   - m: an image with the channels of the row.
+//   - nearest: returns the pixel of the input for a column.
+func keepNearest(target []float32, m *raster.Image, nearest func(x int) []float32) {
+	mask, n := m.Offset(raster.MaskWrite), len(m.Channels())
+	if mask < 0 {
+		return
+	}
+	for x := 0; len(target) >= n; x, target = x+1, target[n:] {
+		if p := nearest(x); p[mask] <= raster.Max/2 {
+			copy(target[:n], p)
+		}
+	}
+}
+
 // resizeRows changes the number of columns.
 //
 // Parameters:
@@ -206,6 +230,7 @@ func resizeRows(m *raster.Image, width int, factor float64, k *kernel, channels 
 					target[x*n+i] = source[w.nearest*n+i]
 				}
 			}
+			keepNearest(target, m, func(x int) []float32 { return source[mixes[x].nearest*n:] })
 		}
 	})
 	return result, nil
@@ -354,6 +379,8 @@ func resizeColumns(m *raster.Image, height int, factor float64, k *kernel, chann
 					target[i] = source[i]
 				}
 			}
+			source := m.Row(w.nearest)
+			keepNearest(target, m, func(x int) []float32 { return source[x*n:] })
 		}
 	})
 	return result, nil
