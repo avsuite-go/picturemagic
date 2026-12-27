@@ -56,11 +56,11 @@ These are the times for an image with 1920 × 1080 pixels on 4 processors.
 | `Wave`, `Swirl`, `Spread` | 42 to 54 |
 | `Paint` with radius 2 | 45 |
 | `RotationalBlur` with 5 degrees | 83 |
-| `MotionBlur` with sigma 5 | 100 |
+| `MotionBlur` with sigma 5 | 32 |
 | `WaveletDenoise` | 120 |
 | `Kuwahara` with radius 3 | 130 |
 | `Shadow` | 170 |
-| `LocalContrast` with radius 10 | 210 |
+| `LocalContrast` with radius 10 | 23 |
 | `Charcoal` | 240 |
 | `Magnify` of 960 × 540 pixels | 16 to 76 |
 | `GuidedFilter`, for each radius | 150 to 380 |
