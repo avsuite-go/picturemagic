@@ -143,6 +143,26 @@ func TestInk(t *testing.T) {
 	}
 }
 
+// TestUnique compares the order of the different colors with the C program.
+func TestUnique(t *testing.T) {
+	magick := reftest.Find(t)
+	images := reftest.Kinds(t, 20, 15)
+	images["cmyk"] = reftest.Noise(t, 20, 15, raster.CMYK)
+	images["few"] = reftest.Noise(t, 20, 15, raster.SRGB, raster.Alpha)
+	for i, v := range images["few"].Pix {
+		images["few"].Pix[i] = float32(int(v/6554)) * 20 // Many colors have the same position in the tree.
+	}
+	for name, m := range images {
+		t.Run(name, func(t *testing.T) {
+			got, err := Unique(m)
+			if err != nil {
+				t.Fatal(err)
+			}
+			reftest.Same(t, []*raster.Image{got}, magick.Apply(t, m, "-unique-colors"), 0)
+		})
+	}
+}
+
 // BenchmarkImage measures an image with 8 bits and one million pixels.
 func BenchmarkImage(b *testing.B) {
 	noise := reftest.Noise(b, 1000, 1000, raster.SRGB)

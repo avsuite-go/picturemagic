@@ -328,14 +328,14 @@ func decodeJBIG(b *Block, dst, src []byte) error {
 	}
 	d := jbigDecoder{width: b.Width, twoRows: h.Options&jbigTwoRows != 0, typical: h.Options&jbigTypical != 0}
 	d.reset()
-	for y := 0; y < min(rows, int(h.Height)); {
+	for y := 0; uint32(y) < min(uint32(rows), h.Height); {
 		stripe, rest, err := nextStripe(src, &h)
 		if err != nil {
 			return err
 		}
 		src = rest
 		d.start(stripe.data)
-		for i := 0; i < int(h.StripeRows) && y < min(rows, int(h.Height)); i, y = i+1, y+1 {
+		for i := 0; i < int(h.StripeRows) && uint32(y) < min(uint32(rows), h.Height); i, y = i+1, y+1 {
 			if i == stripe.moveRow {
 				d.distance = stripe.distance
 			}

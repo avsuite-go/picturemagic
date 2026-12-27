@@ -29,7 +29,7 @@ Other packages use `Sampler` to get the color at any position with the same meth
 The number of bits has an effect on the result:
 
 - `equations.go` calculates with 64 bits of precision, because the C program uses the type `long double`.
-- `sinCos` gives the nearest possible sine and cosine. The functions of the package `math` can have an error in the last bit. Such an
+- `number.SinCos` gives the nearest possible sine and cosine. The functions of the package `math` can have an error in the last bit. Such an
   error can select a different weight.
 
 `transform.Shear` and a rotation of a CMYK image do not convert the background. The C program also uses its components directly.

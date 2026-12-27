@@ -241,6 +241,15 @@ func encodeHSL(p pixel) pixel {
 	return pixel{x: circle(p, top, c), y: c * number.Reciprocal(double), z: light}
 }
 
+// HSL returns the hue, the saturation and the lightness of a color, from 0 to 1.
+//
+// Parameters:
+//   - red, green, blue: the samples of SRGB, from 0 to [raster.Max].
+func HSL(red, green, blue float64) (hue, saturation, lightness float64) {
+	p := encodeHSL(pixel{x: red, y: green, z: blue})
+	return p.x, p.y, p.z
+}
+
 // decodeHSL changes hue, saturation and lightness to SRGB.
 func decodeHSL(p pixel) pixel {
 	double := 2 * p.z

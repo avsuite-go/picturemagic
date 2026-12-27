@@ -18,6 +18,7 @@
 package operators
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/avsuite-go/picturemagic/colors"
@@ -60,13 +61,14 @@ func colorspace(c *command.Call, p *command.Picture) (*raster.Image, error) {
 
 // conversion returns the settings for changes of the color space.
 func conversion(c *command.Call) colors.Options {
+	return colors.Options{Illuminant: illuminant(c.Settings.Text("color:illuminant"))}
+}
+
+// illuminant returns the color of white with a name. The usual one is D65.
+func illuminant(text string) colors.Illuminant {
 	names := []string{"D65", "A", "B", "C", "D50", "D55", "D75", "E", "F2", "F7", "F11"}
-	for i, name := range names {
-		if strings.EqualFold(c.Settings.Text("color:illuminant"), name) {
-			return colors.Options{Illuminant: colors.Illuminant(i)}
-		}
-	}
-	return colors.Options{}
+	i := slices.IndexFunc(names, func(name string) bool { return strings.EqualFold(name, text) })
+	return colors.Illuminant(max(i, 0))
 }
 
 // dither returns the method of the option -dither.

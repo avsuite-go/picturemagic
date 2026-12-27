@@ -86,11 +86,33 @@ func (s Selection) Synced() bool { return s == 0 || s&Synced != 0 }
 // Has tells if an operation changes a channel. The result is always false for [Index].
 func (s Selection) Has(c Channel) bool { return c != Index && (s == 0 || s&(1<<c) != 0) }
 
+// Changes tells if an operation changes a channel of the image. The mode [AlphaCopy] protects the alpha channel.
+//
+// Parameters:
+//   - s: the selection of the user.
+//   - c: the channel.
+func (m *Image) Changes(s Selection, c Channel) bool {
+	return s.Has(c) && (c != Alpha || m.AlphaMode != AlphaCopy)
+}
+
+// IsOpaque tells if no pixel of the image is transparent.
+func (m *Image) IsOpaque() bool {
+	if !m.Has(Alpha) {
+		return true
+	}
+	for i, n := m.Offset(Alpha), len(m.channels); i < len(m.Pix); i += n {
+		if m.Pix[i] != Max {
+			return false
+		}
+	}
+	return true
+}
+
 // Offsets returns the positions in a pixel of the channels that an operation changes.
 func (m *Image) Offsets(s Selection) []int {
 	var offsets []int
 	for i, c := range m.channels {
-		if s.Has(c) {
+		if m.Changes(s, c) {
 			offsets = append(offsets, i)
 		}
 	}

@@ -168,6 +168,18 @@ func prepare(m *raster.Image, width, height int, repeats bool) (source, result *
 	return m, result, err
 }
 
+// copied returns the positions of the channels that do not get a mean of pixels, but the sample of the nearest pixel.
+func copied(m *raster.Image) []int {
+	var places []int
+	if m.Has(raster.Index) {
+		places = append(places, m.Offset(raster.Index))
+	}
+	if m.Has(raster.Alpha) && m.AlphaMode == raster.AlphaCopy {
+		places = append(places, m.Offset(raster.Alpha))
+	}
+	return places
+}
+
 // resizeRows changes the number of columns.
 //
 // Parameters:
@@ -181,16 +193,15 @@ func resizeRows(m *raster.Image, width int, factor float64, k *kernel) (*raster.
 		return nil, err
 	}
 	mixRow := rowMixer(m)
-	n, index := len(m.Channels()), m.Offset(raster.Index)
+	n, still := len(m.Channels()), copied(m)
 	parallel.Rows(result.Height(), func(first, last int) {
 		for y := first; y < last; y++ {
 			source, target := m.Row(y), result.Row(y)
 			mixRow(target, source, mixes)
-			if index < 0 {
-				continue
-			}
-			for x, w := range mixes {
-				target[x*n+index] = source[w.nearest*n+index]
+			for _, i := range still {
+				for x, w := range mixes {
+					target[x*n+i] = source[w.nearest*n+i]
+				}
 			}
 		}
 	})
@@ -320,7 +331,7 @@ func resizeColumns(m *raster.Image, height int, factor float64, k *kernel) (*ras
 	if err != nil {
 		return nil, err
 	}
-	n, index := len(m.Channels()), m.Offset(raster.Index)
+	n, still := len(m.Channels()), copied(m)
 	parallel.Rows(height, func(first, last int) {
 		sums, gammas := make([]float64, m.Width()*n), make([]float64, m.Width())
 		for y := first; y < last; y++ {
@@ -333,9 +344,9 @@ func resizeColumns(m *raster.Image, height int, factor float64, k *kernel) (*ras
 			mixRows(sums, gammas, m, w.taps)
 			target := result.Row(y)
 			storeRow(target, sums, gammas, m)
-			if index >= 0 {
+			for _, first := range still {
 				source := m.Row(w.nearest)
-				for i := index; i < len(target); i += n {
+				for i := first; i < len(target); i += n {
 					target[i] = source[i]
 				}
 			}

@@ -9,9 +9,8 @@
 // "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the License for the specific
 // language governing permissions and limitations under the License.
 
-// Command ledger maintains the file internal/ledger/ledger.csv. Run it in the top directory of the repository.
+// Command ledger maintains the file internal/ledger/parts.csv. Run it in the top directory of the repository.
 //
-//	go run ./internal/tools/ledger sort                    corrects the order of the lines
 //	go run ./internal/tools/ledger summary                 prints the number of parts in each state
 //	go run ./internal/tools/ledger update PROGRAM SOURCE   gets the parts from the C program and its source code
 package main
@@ -29,13 +28,13 @@ import (
 	"github.com/avsuite-go/picturemagic/internal/ledger"
 )
 
-const path = "internal/ledger/ledger.csv"
+const path = "internal/ledger/parts.csv"
 
 // kinds has the lists of the C program that are in the ledger, in addition to the formats.
 var kinds = []string{"command", "colorspace", "compose", "distort", "evaluate", "filter", "function", "interpolate", "kernel",
 	"layers", "metric", "morphology", "noise", "statistic", "virtual-pixel"}
 
-// main runs one of the three functions.
+// main runs one of the two functions.
 func main() {
 	log.SetFlags(0)
 	entries, err := ledger.Read()
@@ -46,7 +45,6 @@ func main() {
 	case len(args) == 1 && args[0] == "summary":
 		summary(entries)
 		return
-	case len(args) == 1 && args[0] == "sort":
 	case len(args) == 3 && args[0] == "update":
 		current, err := parts(args[1], args[2])
 		if err != nil {
@@ -54,7 +52,7 @@ func main() {
 		}
 		entries = ledger.Merge(entries, current)
 	default:
-		log.Fatal("usage: ledger sort | summary | update PROGRAM SOURCE")
+		log.Fatal("usage: ledger summary | update PROGRAM SOURCE")
 	}
 	if err := os.WriteFile(path, ledger.Write(entries), 0o644); err != nil {
 		log.Fatal(err)
