@@ -146,6 +146,9 @@ type decoder struct {
 	texts       []text
 	textSize    int // The number of bytes of all texts.
 
+	frames   *frames // The frames of an APNG file, or nil if the format is PNG or MNG.
+	included bool    // The image from the chunks IDAT is the first frame.
+
 	shared            *shared      // The chunks of the animation, or nil for a PNG file.
 	defaultBackground raster.Color // The background of an image in an animation without a chunk for it.
 }
@@ -203,6 +206,9 @@ func (d *decoder) chunks(s *format.Source) error {
 			if d.colorType == typePalette && d.palette == nil {
 				return fmt.Errorf("there is no palette: %w", format.ErrCorrupt)
 			}
+			if d.pixels == nil && d.frames != nil {
+				d.included = len(d.frames.list) > 0
+			}
 			if !finished {
 				d.pixels = append(d.pixels, c.data)
 			}
@@ -229,6 +235,11 @@ func (d *decoder) chunks(s *format.Source) error {
 //   - c: the chunk.
 //   - late: tells that the chunk is after the pixels.
 func (d *decoder) ancillary(c chunk, late bool) error {
+	if d.frames != nil && (c.name == "acTL" || c.name == "fcTL" || c.name == "fdAT") {
+		if err := d.frames.add(d, c); err != nil {
+			return err
+		}
+	}
 	switch c.name {
 	case "iTXt", "orNT", "vpAg", "caNv", "acTL", "exIf":
 		// ImageMagick examines these chunks itself. It ignores a wrong checksum.

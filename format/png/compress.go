@@ -32,10 +32,9 @@ const (
 	partSize    = 1 << 15 // The number of bytes in a chunk IDAT.
 )
 
-// rowWriter compresses the rows of a file and writes the chunks IDAT.
+// rowWriter compresses the rows of a file.
 type rowWriter struct {
 	*header
-	w        io.Writer
 	level    int
 	adaptive bool          // Use the best filter for each row. If not, the rows have no filter.
 	packer   func() packer // Returns a function for one goroutine.
@@ -75,10 +74,18 @@ func (r *rowWriter) segments() (list []*segment) {
 	return list
 }
 
-// write writes all rows.
-func (r *rowWriter) write() error {
-	out := &partWriter{w: r.w}
-	out.Write([]byte{0x78, 0x9c}) // The header of zlib: a window with 32768 bytes.
+// write writes all rows as chunks IDAT.
+func (r *rowWriter) write(w io.Writer) error {
+	out := &partWriter{w: w}
+	if err := r.compress(out); err != nil {
+		return err
+	}
+	return out.close()
+}
+
+// compress writes all rows as data in the format of zlib.
+func (r *rowWriter) compress(out io.Writer) error {
+	out.Write([]byte{0x78, 0x9c}) // The header: a window with 32768 bytes. The other calls also give an error of the destination.
 	list, checksum := r.segments(), adler32.New()
 	workers := runtime.GOMAXPROCS(0)
 	var window []byte
@@ -91,15 +98,14 @@ func (r *rowWriter) write() error {
 		}
 		inParallel(group, func(i int, s *segment) { s.compress(r.level, start+i == len(list)-1) })
 		for _, s := range group {
-			out.Write(s.packed)
+			if _, err := out.Write(s.packed); err != nil {
+				return err
+			}
 			*s = segment{} // The next segments can use the memory.
 		}
-		if out.err != nil {
-			return out.err
-		}
 	}
-	out.Write(checksum.Sum(nil))
-	return out.close()
+	_, err := out.Write(checksum.Sum(nil))
+	return err
 }
 
 // inParallel calls a function for all segments at the same time.
