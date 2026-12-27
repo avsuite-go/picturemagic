@@ -48,16 +48,20 @@ type Channel struct {
 
 // Statistics has the results for an image.
 type Statistics struct {
-	Channels []Channel // All channels without [raster.Index], in the order of the image.
+	Channels []Channel // The selected channels in the order of the image. [raster.Index] is not there.
 	Overall  Values    // The mean of the channels. Depth, Min and Max are for the samples of all channels.
 }
 
-// Of returns the statistics of an image.
-func Of(m *raster.Image) Statistics {
+// Of returns the statistics of an image. If the selection has no channel of the image, the values are 0, but the range is empty.
+//
+// Parameters:
+//   - m: the image.
+//   - selection: the channels to measure.
+func Of(m *raster.Image, selection raster.Selection) Statistics {
 	var s Statistics
-	s.Overall = Values{Depth: 1, Min: math.Inf(1), Max: math.Inf(-1)}
+	s.Overall = Values{Depth: 1, Min: math.MaxFloat64, Max: -math.MaxFloat64}
 	for i, c := range m.Channels() {
-		if c != raster.Index {
+		if selection.Has(c) {
 			s.Channels = append(s.Channels, Channel{Channel: c, Values: measure(m, i)})
 		}
 	}
@@ -190,11 +194,15 @@ func (v *Values) distribution(m *raster.Image, channel int, count float64) {
 	v.Median = float64(members[middle])
 }
 
-// Range returns the lowest and the highest sample of all channels.
-func Range(m *raster.Image) (low, high float64) {
-	low, high = math.Inf(1), math.Inf(-1)
+// Range returns the lowest and the highest sample.
+//
+// Parameters:
+//   - m: the image.
+//   - selection: the channels to measure.
+func Range(m *raster.Image, selection raster.Selection) (low, high float64) {
+	low, high = math.MaxFloat64, -math.MaxFloat64
 	for i, c := range m.Channels() {
-		if c == raster.Index {
+		if !selection.Has(c) {
 			continue
 		}
 		for j := i; j < len(m.Pix); j += len(m.Channels()) {
@@ -206,11 +214,16 @@ func Range(m *raster.Image) (low, high float64) {
 
 // Depth returns the number of bits that can store all samples of an image without a change. For an image with a palette and without
 // alpha, it is the number for the colors in the palette.
-func Depth(m *raster.Image) int {
+//
+// Parameters:
+//   - m: the image.
+//   - selection: the channels to examine.
+func Depth(m *raster.Image, selection raster.Selection) int {
 	if m.Has(raster.Index) && !m.Has(raster.Alpha) {
 		depth := 1
 		for _, c := range m.Palette {
-			for depth < 16 && !(fits(c.Red, depth) && fits(c.Green, depth) && fits(c.Blue, depth)) {
+			for depth < 16 && !((fits(c.Red, depth) || !selection.Has(raster.Red)) && (fits(c.Green, depth) || !selection.Has(raster.Green)) &&
+				(fits(c.Blue, depth) || !selection.Has(raster.Blue))) {
 				depth++
 			}
 		}
@@ -218,7 +231,7 @@ func Depth(m *raster.Image) int {
 	}
 	var channels []int
 	for i, c := range m.Channels() {
-		if c != raster.Index {
+		if selection.Has(c) {
 			channels = append(channels, i)
 		}
 	}

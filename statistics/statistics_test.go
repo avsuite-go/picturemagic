@@ -26,9 +26,9 @@ const pattern = "%[bit-depth] %k %[type] %# %[min] %[max] %[mean] %[median] %[st
 
 // describe returns the texts and the numbers of an image in the order of pattern.
 func describe(m *raster.Image) (texts [4]string, numbers [8]float64) {
-	v := Of(m).Overall
-	low, high := Range(m)
-	return [4]string{fmt.Sprint(Depth(m)), fmt.Sprint(Colors(m)), Type(m).String(), Signature(m)},
+	v := Of(m, 0).Overall
+	low, high := Range(m, 0)
+	return [4]string{fmt.Sprint(Depth(m, 0)), fmt.Sprint(Colors(m)), Type(m).String(), Signature(m, 0)},
 		[8]float64{low, high, v.Mean, v.Median, v.Deviation, v.Entropy, v.Skewness, v.Kurtosis}
 }
 
@@ -45,11 +45,11 @@ func images(t testing.TB) map[string]*raster.Image {
 	for _, depth := range []int{1, 2, 3, 5, 8} {
 		m := reftest.Noise(t, 40, 30, raster.SRGB, raster.Alpha)
 		limit := raster.DepthMax(depth)
-		m.Map(func(v float32) float32 { return raster.FromRange(raster.ToRange(v, limit), limit) })
+		m.Map(0, func(v float32) float32 { return raster.FromRange(raster.ToRange(v, limit), limit) })
 		all[fmt.Sprint("depth ", depth)] = m
 	}
 	flat := reftest.Noise(t, 5, 4, raster.SRGB)
-	flat.Map(func(float32) float32 { return 1234.56 })
+	flat.Map(0, func(float32) float32 { return 1234.56 })
 	all["one color"] = flat
 	return all
 }
@@ -75,6 +75,22 @@ func TestReference(t *testing.T) {
 	}
 }
 
+// TestSelection measures only some channels.
+func TestSelection(t *testing.T) {
+	m := reftest.Noise(t, 5, 4, raster.SRGB, raster.Alpha)
+	selection := raster.Select(raster.Green, raster.Alpha)
+	all, some := Of(m, 0), Of(m, selection)
+	if len(some.Channels) != 2 || some.Channels[0] != all.Channels[1] || some.Channels[1] != all.Channels[3] {
+		t.Errorf("the statistics are %+v", some)
+	}
+	if low, high := Range(m, selection); low != some.Overall.Min || high != some.Overall.Max {
+		t.Errorf("the range is %v to %v", low, high)
+	}
+	if Signature(m, selection) == Signature(m, 0) {
+		t.Error("the signature does not use the selection")
+	}
+}
+
 // TestPalette examines images with a palette, because the C program cannot get them from the other test.
 func TestPalette(t *testing.T) {
 	m, err := raster.New(2, 1, raster.SRGB, raster.Index)
@@ -83,13 +99,13 @@ func TestPalette(t *testing.T) {
 	}
 	copy(m.Pix, []float32{raster.Max, 0, 0, 0, 0, 0, 0, 1})
 	m.Palette = []raster.Color{{Red: raster.Max}, {}, {Blue: 257}}
-	if d := Depth(m); d != 8 {
+	if d := Depth(m, 0); d != 8 {
 		t.Errorf("the depth of the palette is %d", d)
 	}
 	if kind := Type(m); kind != raster.Paletted {
 		t.Errorf("the type is %v", kind)
 	}
-	s := Of(m)
+	s := Of(m, 0)
 	if len(s.Channels) != 3 || s.Channels[0].Entropy != 1 || s.Overall.Entropy != 1.0/3 || s.Overall.Depth != 1 {
 		t.Errorf("the statistics are %+v", s)
 	}
@@ -130,10 +146,10 @@ func TestInk(t *testing.T) {
 // BenchmarkImage measures an image with 8 bits and one million pixels.
 func BenchmarkImage(b *testing.B) {
 	noise := reftest.Noise(b, 1000, 1000, raster.SRGB)
-	noise.Map(func(v float32) float32 { return raster.From8(raster.To8(v)) })
+	noise.Map(0, func(v float32) float32 { return raster.From8(raster.To8(v)) })
 	for name, f := range map[string]func(){
-		"Of": func() { Of(noise) }, "Depth": func() { Depth(noise) }, "Colors": func() { Colors(noise) },
-		"Signature": func() { Signature(noise) }, "Type": func() { Type(noise) },
+		"Of": func() { Of(noise, 0) }, "Depth": func() { Depth(noise, 0) }, "Colors": func() { Colors(noise) },
+		"Signature": func() { Signature(noise, 0) }, "Type": func() { Type(noise) },
 	} {
 		b.Run(name, func(b *testing.B) {
 			b.SetBytes(int64(4 * len(noise.Pix)))

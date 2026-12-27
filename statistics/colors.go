@@ -147,14 +147,18 @@ func Type(m *raster.Image) raster.Type {
 }
 
 // Signature returns the SHA-256 value of the samples. Images with equal samples and channels have the same signature.
-func Signature(m *raster.Image) string {
+//
+// Parameters:
+//   - m: the image.
+//   - selection: the channels to use.
+func Signature(m *raster.Image, selection raster.Selection) string {
 	sum := sha256.New()
 	channels := m.Channels()
 	buffer := make([]byte, 0, 4*len(m.Row(0)))
 	for y := range m.Height() {
 		buffer = buffer[:0]
 		for i, v := range m.Row(y) {
-			if channels[i%len(channels)] != raster.Index {
+			if selection.Has(channels[i%len(channels)]) {
 				buffer = binary.LittleEndian.AppendUint32(buffer, math.Float32bits(float32((1.0/raster.Max)*float64(v))))
 			}
 		}

@@ -10,6 +10,8 @@ split lists of images, and show information. The command line follows the rules 
 ```sh
 go install ./cmd/picmagic
 picmagic photo.ppm -colors 16 photo.pam
+picmagic identify photo.pam
+picmagic mogrify -resize 50% *.ppm
 ```
 
 - The results are the same as those of ImageMagick 7.1.2-39. The tests compare them.

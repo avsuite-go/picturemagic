@@ -129,22 +129,22 @@ func (r *report) samples() {
 		endian = "LSB"
 	}
 	r.line(1, "Endianness", "%s", endian)
-	if depth := statistics.Depth(r.Image); depth != r.Depth {
+	if depth := statistics.Depth(r.Image, r.Selection); depth != r.Depth {
 		r.line(1, "Depth", "%d/%d-bit", r.Depth, depth)
 	} else {
 		r.line(1, "Depth", "%d-bit", depth)
 	}
 	r.line(1, "Channels", "%d.0", len(r.Channels()))
-	s := statistics.Of(r.Image)
-	names := r.channelNames(s.Channels)
+	s := statistics.Of(r.Image, r.Selection)
+	channels := r.named(s.Channels)
 	r.line(1, "Channel depth", "")
-	for i, name := range names {
-		r.line(2, name, "%d-bit", s.Channels[min(i, len(s.Channels)-1)].Depth)
+	for _, c := range channels {
+		r.line(2, c.name, "%d-bit", c.Depth)
 	}
 	r.line(1, "Channel statistics", "")
 	r.line(2, "Pixels", "%d", r.Width()*r.Height())
-	for i, name := range names {
-		r.values(name, s.Channels[min(i, len(s.Channels)-1)].Values)
+	for _, c := range channels {
+		r.values(c.name, c.Values)
 	}
 	if !r.Space.IsGray() {
 		r.line(1, "Image statistics", "")
@@ -155,26 +155,35 @@ func (r *report) samples() {
 	}
 }
 
-// channelNames returns the names of the channels. As in ImageMagick, a color space without special names shows alpha two times. The
-// last name is then for the last channel again.
-func (r *report) channelNames(channels []statistics.Channel) []string {
-	var names []string
+// namedValues has the statistics of a channel and its name.
+type namedValues struct {
+	name string
+	statistics.Values
+}
+
+// named gives names to the channels. As in ImageMagick, a color space without special names shows alpha two times.
+func (r *report) named(channels []statistics.Channel) []namedValues {
+	names := []string{"Red", "Green", "Blue", "Black"}
 	switch {
 	case r.Space.IsGray():
 		names = []string{"Gray"}
 	case r.Space == raster.CMYK:
 		names = []string{"Cyan", "Magenta", "Yellow", "Black"}
-	case r.Space == raster.SRGB || r.Space == raster.RGB:
-		names = []string{"Red", "Green", "Blue"}
-	default:
-		for i := range channels {
-			names = append(names, fmt.Sprint("Channel ", i))
+	case r.Space != raster.SRGB && r.Space != raster.RGB:
+		names = nil
+	}
+	var result []namedValues
+	for _, c := range channels {
+		if names == nil {
+			result = append(result, namedValues{fmt.Sprint("Channel ", r.Offset(c.Channel)), c.Values})
+		}
+		if c.Channel == raster.Alpha {
+			result = append(result, namedValues{"Alpha", c.Values})
+		} else if names != nil {
+			result = append(result, namedValues{names[c.Channel], c.Values})
 		}
 	}
-	if r.Has(raster.Alpha) {
-		names = append(names, "Alpha")
-	}
-	return names
+	return result
 }
 
 // values writes the statistics of one channel. The first number of a line agrees with the depth of the image. The number in
@@ -334,7 +343,7 @@ func (r *report) tables() {
 		}
 	}
 	properties := r.Properties.Clone()
-	properties.Set("signature", statistics.Signature(r.Image))
+	properties.Set("signature", statistics.Signature(r.Image, r.Selection))
 	list("Properties", properties)
 	list("Artifacts", r.Artifacts)
 	list("Registry", r.registry)

@@ -96,7 +96,7 @@ var letters = map[byte]property{
 	'W': func(_ *Session, p *Picture) string { return strconv.Itoa(p.Page.Width) },
 	'X': func(_ *Session, p *Picture) string { return fmt.Sprintf("%+d", p.Page.X) },
 	'Y': func(_ *Session, p *Picture) string { return fmt.Sprintf("%+d", p.Page.Y) },
-	'#': func(_ *Session, p *Picture) string { return statistics.Signature(p.Image) },
+	'#': func(_ *Session, p *Picture) string { return statistics.Signature(p.Image, p.Selection) },
 	'@': func(_ *Session, p *Picture) string {
 		r := bounds(p)
 		return fmt.Sprintf("%dx%d%+d%+d", r.Width, r.Height, r.X, r.Y)
@@ -106,7 +106,7 @@ var letters = map[byte]property{
 // properties has the escapes with a name, such as "%[colorspace]".
 var properties = map[string]property{
 	"basename":  letters['t'],
-	"bit-depth": func(_ *Session, p *Picture) string { return strconv.Itoa(statistics.Depth(p.Image)) },
+	"bit-depth": func(_ *Session, p *Picture) string { return strconv.Itoa(statistics.Depth(p.Image, p.Selection)) },
 	"bounding-box": func(_ *Session, p *Picture) string {
 		r := bounds(p)
 		return fmt.Sprintf("%d,%d %d,%d", r.X, r.Y, r.X+r.Width, r.Y+r.Height)
@@ -182,19 +182,19 @@ var properties = map[string]property{
 //   - part: selects the value.
 func measured(part func(statistics.Values) float64) property {
 	return func(s *Session, p *Picture) string {
-		return number.Format(part(statistics.Of(p.Image).Overall), s.Precision())
+		return number.Format(part(statistics.Of(p.Image, p.Selection).Overall), s.Precision())
 	}
 }
 
 // lowest returns the lowest sample of an image.
 func lowest(s *Session, p *Picture) string {
-	low, _ := statistics.Range(p.Image)
+	low, _ := statistics.Range(p.Image, p.Selection)
 	return number.Format(low, s.Precision())
 }
 
 // highest returns the highest sample of an image.
 func highest(s *Session, p *Picture) string {
-	_, high := statistics.Range(p.Image)
+	_, high := statistics.Range(p.Image, p.Selection)
 	return number.Format(high, s.Precision())
 }
 

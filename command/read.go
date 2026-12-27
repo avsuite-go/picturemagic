@@ -56,7 +56,11 @@ func init() {
 func (s *Session) Read(name string) ([]*Picture, error) {
 	first := max(int(s.Settings.Number("scene", 0)), 0)
 	n := splitName(name)
-	if filled := s.fillName(nil, name, first); filled == name || !isScenes(n.part) {
+	filled := s.fillName(nil, name, first)
+	if filled != name && exists(n.path) {
+		filled = name // The part such as "%d" is really in the name of the file.
+	}
+	if filled == name || !isScenes(n.part) {
 		return s.readFile(name, filled)
 	}
 	numbers, err := selectScenes(n.part, math.MaxInt32, 1)
@@ -129,7 +133,7 @@ func (s *Session) readFile(source, name string) ([]*Picture, error) {
 			return nil, err
 		}
 	}
-	if s.Verbose() {
+	if s.Verbose() && !s.silent {
 		for i, p := range pictures {
 			fmt.Fprintln(s.Stderr, s.describe(p, i, len(pictures)))
 		}

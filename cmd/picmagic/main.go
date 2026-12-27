@@ -14,6 +14,8 @@
 //	picmagic INPUT… OPTION… OUTPUT
 //	picmagic -list LIST
 //	picmagic -version
+//	picmagic identify FILE…
+//	picmagic mogrify OPTION… FILE…
 //
 // The program does the options in the order of the command line. The last argument is the file to write. See the package command for
 // the rules.
@@ -46,16 +48,26 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	if err == nil {
 		return 0
 	}
-	fmt.Fprintf(stderr, "%s: %v\n", command.Name, err)
+	if !errors.Is(err, command.ErrFailed) {
+		fmt.Fprintf(stderr, "%s: %v\n", command.Name, err)
+	}
 	if _, fatal := errors.AsType[command.FatalError](err); fatal {
 		return 11
 	}
 	return 1
 }
 
-// start does the arguments that show information about the program, or a full command line.
+// start does the arguments that show information about the program, the arguments for a tool such as "identify", or a full command
+// line.
 func start(s *command.Session, args []string) error {
-	first := ""
+	run, usage := s.Run, command.Usage
+	if len(args) > 0 {
+		if t := command.FindTool(args[0]); t != nil {
+			args, usage = args[1:], t.Usage
+			run = func(args []string) error { return t.Run(s, args) }
+		}
+	}
+	first, tool := "", usage != command.Usage
 	if len(args) > 0 {
 		first = strings.ToLower(args[0])
 	}
@@ -63,13 +75,13 @@ func start(s *command.Session, args []string) error {
 	case len(args) == 1 && (first == "-version" || first == "--version"):
 		return s.Do("-version")
 	case len(args) == 1 && (first == "-help" || first == "--help" || first == "-usage"):
-		_, err := io.WriteString(s.Stdout, command.Usage)
+		_, err := io.WriteString(s.Stdout, usage)
 		return err
-	case len(args) < 2:
-		io.WriteString(s.Stderr, command.Usage)
+	case len(args) == 0 || len(args) == 1 && !tool:
+		io.WriteString(s.Stderr, usage)
 		return fmt.Errorf("invalid argument '%s'", strings.Join(args, " "))
 	case len(args) == 2 && first == "-list":
 		return s.Do(first, args[1])
 	}
-	return s.Run(args)
+	return run(args)
 }
