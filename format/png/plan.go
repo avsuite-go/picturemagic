@@ -33,10 +33,11 @@ type plan struct {
 // makePlan selects the smallest type and depth that do not lose data, or those that the user wants.
 //
 // Parameters:
-//   - r: the reader for the pixels.
+//   - readers: the readers for the pixels. The images have the same size and the same channels.
 //   - s: the settings.
 //   - depth: the number of bits that is sufficient for the samples, 8 or 16.
-func makePlan(r *pixelReader, s *settings, depth int) (*plan, error) {
+func makePlan(readers []*pixelReader, s *settings, depth int) (*plan, error) {
+	r := readers[0]
 	p := &plan{header: header{width: r.m.Width(), height: r.m.Height(), interlaced: s.interlaced}}
 	if s.depth != 0 {
 		depth = s.depth
@@ -50,7 +51,7 @@ func makePlan(r *pixelReader, s *settings, depth int) (*plan, error) {
 		p.setBackground(r.m)
 		return p, nil
 	}
-	c := countColors(r)
+	c := countColors(readers...)
 	if s.excluded["trns"] && c.notOpaque() > 0 { // Only an alpha channel can then keep the transparent pixels.
 		c.palette = false
 		want = typeGrayAlpha
