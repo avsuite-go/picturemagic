@@ -74,6 +74,8 @@ var lines = [][]string{
 	{"pair.pam", "-set", "comment", "%s", "out%[comment].pam"}, {"red.ppm", "-verbose", "pair.pam", "out.pam"}, {"red.ppm", "pgm:out"},
 	{"red.ppm", "-write", "out.pgm", "-format", "%i|%M|%m", "info:out.txt"}, {"red.ppm", "-exit"}, {"red.ppm", "null:"},
 	{"-size", "4x3", "xc:rgba(10,20,30,0.5)", "-background", "blue", "canvas:", "out.pam"},
+	// The images of an animation.
+	{"red.ppm", "(", "gray.pgm", "-repage", "+1+1", "-set", "dispose", "background", ")", "pair.pam", "-coalesce", "out%d.pam"},
 	// The percent escapes.
 	{"red.ppm", "-format", "%b %B %c %d %e %f %g %h %i %k %l %m %n %o %p %q %r %s %t %u %w %x %y %z", "info:"},
 	{"red.ppm", "-format", "%A %C %D %G %H %M %N %O %P %Q %S %T %U %W %X %Y %%", "info:"}, {"pair.pam", "-format", "%n %p %s %A %k %N|", "info:"},
