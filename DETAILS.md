@@ -32,6 +32,9 @@ on amd64. To prevent this, put an explicit conversion around the product: `float
 compression. An operation makes its result with `Image.NewLike`, which copies this information. It then changes the parts that are
 no longer correct, such as the page after a crop.
 
+`Image.Direct` removes the palette and adds an alpha channel or color channels. Use it for an operation that makes new colors.
+`Image.NewFilled` makes an image with one color. `raster.Matcher` has the rule of ImageMagick for colors that are almost equal.
+
 ## Color spaces
 
 `colors.Convert` changes an image to a different color space, and `colors.ConvertColor` changes one color. Both go through sRGB, as
