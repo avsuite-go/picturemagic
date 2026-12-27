@@ -1,0 +1,3 @@
+kind,name,state,tolerance,note
+format,PSB,partial,,Without the additional channels of a file
+format,PSD,partial,,Without the additional channels of a file

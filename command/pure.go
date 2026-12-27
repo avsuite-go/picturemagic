@@ -159,6 +159,7 @@ func define(c *Call) error {
 func page(c *Call) error {
 	if c.Plus() {
 		c.Settings.Delete("page")
+		c.Settings.newPage = ""
 		return nil
 	}
 	var r geometry.Rect
@@ -169,5 +170,6 @@ func page(c *Call) error {
 		text += fmt.Sprintf("%+d%+d", r.X, r.Y)
 	}
 	c.Settings.Set("page", text)
+	c.Settings.newPage = text
 	return nil
 }
