@@ -57,6 +57,7 @@ const (
 	tagMinSample         = 340
 	tagMaxSample         = 341
 	tagJPEGTables        = 347
+	tagLercParameters    = 50674
 	tagYCbCrCoefficients = 529
 	tagYCbCrSubsampling  = 530
 	tagReferenceBlack    = 532

@@ -76,6 +76,7 @@ var compressions = map[codec.Method]raster.Compression{
 	codec.OldDeflate: raster.CompressionZip,
 	codec.JPEG:       raster.CompressionJPEG,
 	codec.WebP:       raster.CompressionWebP,
+	codec.LERC:       raster.CompressionLERC,
 	codec.LZMA:       raster.CompressionLZMA,
 	codec.Zstd:       raster.CompressionZstd,
 }

@@ -8,6 +8,7 @@ smaller copies of the image. GROUP4 has only the compressed data of a facsimile,
 | Part | Function |
 |---|---|
 | `internal/ifd` | Reads and writes the directories and the tags. |
+| `internal/lerc` | The compression LERC. |
 | `internal/codec` | The compressions and the predictors. A table connects the number of a method to its functions. |
 | `page.go` | Changes a directory to a checked description of the image. |
 | `decode.go`, `pixels.go`, `ycbcr.go` | Read the strips or the tiles, and change the bytes to samples. |
@@ -20,10 +21,10 @@ The reader and the writer do the work for the blocks (strips or tiles) in parall
 
 | Method | Read | Write |
 |---|---|---|
-| None, PackBits, LZW, Deflate, LZMA, Zstandard, JPEG, WebP | Yes | Yes |
+| None, PackBits, LZW, Deflate, LZMA, Zstandard, JPEG, WebP, LERC | Yes | Yes |
 | Group 3 and Group 4 facsimile | Yes | Yes |
 | RLE facsimile (two methods), old LZW, NeXT, ThunderScan, PixarLog, SGILog, SGILog24 | Yes | No |
-| Old JPEG (method 6), LERC, JBIG | No | No |
+| Old JPEG (method 6), JBIG | No | No |
 
 Deflate, LZMA and Zstandard use the Go modules `klauspost/compress` and `ulikunitz/xz`. JPEG and WebP use the modules of
 `avsuite-go/imagelibs`.
@@ -31,6 +32,16 @@ Deflate, LZMA and Zstandard use the Go modules `klauspost/compress` and `ulikuni
 JPEG has 8 bits for each sample, and the reader also accepts 12 bits. The setting `tiff:jpeg-tables-mode` selects the tables that
 are only one time in the file: 1 for quantization, 2 for Huffman, 3 for the two (default), and 0 for none. WebP has three or four
 samples of 8 bits. From a quality of 100, WebP has no loss.
+
+LERC is in the package `internal/lerc`, a port of the C++ library of Esri. The samples can have 8, 16, 32 or 64 bits. The writer has
+no loss, and its files are identical to those of the C++ library. The reader accepts the versions 2 to 6, and also Deflate or
+Zstandard around the data. It does not read these data, which libtiff does not write:
+
+- Version 1.
+- Floating-point numbers with Huffman codes, from version 6.
+
+If the alpha channel has only the values 0 and 255, LERC stores it as a mask. Then the file does not have the colors of the
+transparent pixels.
 
 ## Parts that are missing
 
@@ -66,6 +77,8 @@ Writer:
 
 - For tiles with samples that do not use full bytes, the C program writes damaged rows.
 - For floating-point samples with the high byte first, the C program writes damaged data with LZW, Deflate and Zstandard.
+- For floating-point samples with the high byte first, LERC in the C program loses some samples. The port gives an error if this
+  occurs.
 - For a depth of 64 bits, the port writes integers with 32 bits. The C program cannot read its own files.
 - With the setting `quantum:format=floating-point`, the port writes the colors of a palette image, and not the indexes.
 - The compressed bytes can be different, because other libraries make them. The data for GROUP4 are identical.
@@ -95,6 +108,7 @@ Group 4, it is black and white.
 | Group 4 | 8 ms | 28 ms |
 | JPEG | 15 ms | 17 ms |
 | WebP, with loss | 7 ms | 92 ms |
+| LERC | 18 ms | 48 ms |
 
 Run the benchmarks with `go test -run '^$' -bench . ./format/tiff/...`.
 

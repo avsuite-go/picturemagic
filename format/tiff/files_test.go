@@ -55,6 +55,7 @@ type source struct {
 	extras        []uint64
 	more          func(w *ifd.Writer, d *ifd.Directory) // Adds or replaces tags.
 	jpeg          codec.JPEGOptions
+	lerc          codec.LERCOptions
 	pixels        []byte // The contents of each strip, or nil for random samples.
 }
 
@@ -94,7 +95,7 @@ func (s source) add(w *ifd.Writer, random *rand.Rand) {
 		rowBytes = (width + s.subX - 1) / s.subX * (s.subX*s.subY + 2) // The bytes of subY rows.
 	}
 	block := codec.Block{
-		Method: s.method, Predictor: s.predictor, Level: 5 + s.level, JPEG: s.jpeg, Width: width, Samples: samples, Bits: s.bits, Float: s.float,
+		Method: s.method, Predictor: s.predictor, Level: 5 + s.level, JPEG: s.jpeg, LERC: s.lerc, Width: width, Samples: samples, Bits: s.bits, Float: s.float,
 		RowBytes: rowBytes / s.subY, BigEndian: s.bigEndian, Reversed: s.reversed,
 	}
 	var offsets, counts []uint64
@@ -302,6 +303,17 @@ func files(t testing.TB) []file {
 			add("WebP lossless "+k.name, s)
 		}
 	}
+	for _, k := range colorKinds {
+		s := source{photometric: k.photometric, samples: k.samples, extras: k.extras, rows: 16, method: codec.LERC}
+		s.lerc.Alpha = len(k.extras) > 0 && k.extras[len(k.extras)-1] == 2
+		for _, bits := range []int{8, 16, 32} {
+			s.bits, s.bigEndian = bits, bits == 16
+			add(fmt.Sprintf("LERC %s %d", k.name, bits), s)
+		}
+		s.bits, s.bigEndian, s.float = 32, false, true
+		add("LERC float "+k.name, s)
+	}
+	add("LERC double", source{photometric: 1, samples: 1, bits: 64, float: true, method: codec.LERC, tileWidth: 32})
 	add("JPEG tables", source{
 		photometric: 2, samples: 3, bits: 8, rows: 8, method: codec.JPEG, reversed: true,
 		jpeg: codec.JPEGOptions{Quality: 60, CommonQuantTables: true, CommonHuffmanTables: true},

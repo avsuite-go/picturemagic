@@ -58,6 +58,7 @@ type Block struct {
 	Predictor int // 1 for no predictor, 2 for differences of integers, or 3 for differences of floating-point numbers.
 	Level     int // The level for the writers of Deflate, LZMA and Zstd, or the quality for WebP.
 	JPEG      JPEGOptions
+	LERC      LERCOptions
 
 	Width    int  // The number of pixels in a row.
 	Samples  int  // The number of samples of a pixel in the block.
@@ -105,6 +106,7 @@ var codecs = map[Method]*codec{
 	Fax4:        {decode: decodeFax, encode: encodeFax, ordered: true},
 	JPEG:        {decode: decodeJPEG, encode: encodeJPEG, growth: 2000, native: true, fixed: true},
 	WebP:        {decode: decodeWebP, encode: encodeWebP},
+	LERC:        {decode: decodeLERC, encode: encodeLERC},
 	NeXT:        {decode: decodeNeXT},
 	ThunderScan: {decode: decodeThunder, growth: 32},
 	PixarLog:    {decode: decodePixarLog, growth: 2200, native: true},
@@ -118,7 +120,7 @@ func find(m Method) (*codec, error) {
 		return c, nil
 	}
 	name := map[Method]string{
-		OldJPEG: "old JPEG", JBIG: "JBIG", LERC: "LERC",
+		OldJPEG: "old JPEG", JBIG: "JBIG",
 	}[m]
 	if name == "" {
 		name = "number " + fmt.Sprint(uint16(m))

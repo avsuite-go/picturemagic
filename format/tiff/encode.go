@@ -91,6 +91,7 @@ var methods = map[raster.Compression]codec.Method{
 	raster.CompressionFax: codec.Fax3, raster.CompressionGroup4: codec.Fax4, raster.CompressionLZW: codec.LZW,
 	raster.CompressionRLE: codec.PackBits, raster.CompressionZip: codec.Deflate, raster.CompressionLZMA: codec.LZMA,
 	raster.CompressionZstd: codec.Zstd, raster.CompressionJPEG: codec.JPEG, raster.CompressionWebP: codec.WebP,
+	raster.CompressionLERC: codec.LERC,
 }
 
 // prepare selects how the file stores an image. It can also convert the image.
@@ -111,7 +112,7 @@ func (e *encoder) prepare(m *raster.Image) error {
 		compression = m.Compression
 	}
 	switch compression {
-	case raster.CompressionLERC, raster.CompressionJBIG1:
+	case raster.CompressionJBIG1:
 		return fmt.Errorf("the compression %v: %w", compression, format.ErrUnsupported)
 	}
 	e.method = codec.None
@@ -353,7 +354,8 @@ func (e *encoder) write(index, count int) error {
 	n := blocks * (e.samples() / e.blockSamples())
 	packed, failures := make([][]byte, n), make([]error, n)
 	block := e.block()
-	if e.method == codec.JPEG {
+	switch e.method {
+	case codec.JPEG:
 		tables, err := block.JPEGTables()
 		if err != nil {
 			return err
@@ -361,6 +363,8 @@ func (e *encoder) write(index, count int) error {
 		if tables != nil {
 			d.Set(tagJPEGTables, ifd.Undefined, len(tables), tables)
 		}
+	case codec.LERC:
+		e.file.SetIntegers(d, tagLercParameters, ifd.Long, codec.LERCVersion, uint64(block.LERC.Extra))
 	}
 	pack := e.packer()
 	parallel.Tasks(n, func(i int) {
@@ -521,6 +525,10 @@ func (e *encoder) block() *codec.Block {
 		JPEG: codec.JPEGOptions{
 			YCbCr: e.photometric == photoYCbCr, Quality: quality,
 			CommonQuantTables: common&quantTables != 0, CommonHuffmanTables: common&huffmanTables != 0,
+		},
+		LERC: codec.LERCOptions{
+			Alpha:  !e.separate && e.image.Has(raster.Alpha) && e.extra == extraUnassociated,
+			Signed: e.format == formatSigned,
 		},
 		Method: e.method, Predictor: e.predictor, Level: level,
 		Width: e.blockWidth, Samples: e.blockSamples(), Bits: e.bits, Float: e.format == formatFloat, RowBytes: e.rowBytes(),

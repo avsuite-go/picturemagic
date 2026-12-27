@@ -178,6 +178,8 @@ var writerSettings = []string{
 	"TIFF compress=none", "TIFF compress=rle", "TIFF compress=lzw", "TIFF compress=zip", "TIFF compress=lzma", "TIFF compress=zstd",
 	"TIFF compress=jpeg", "TIFF compress=jpeg quality=30", "TIFF compress=jpeg tiff:jpeg-tables-mode=0",
 	"TIFF compress=jpeg tiff:jpeg-tables-mode=1 interlace=plane", "TIFF compress=jpeg tiff:tile-geometry=32x48",
+	"TIFF compress=lerc", "TIFF compress=lerc interlace=plane", "TIFF compress=lerc quantum:format=signed",
+	"TIFF compress=lerc tiff:endian=msb tiff:alpha=associated",
 	"TIFF compress=webp", "TIFF compress=webp quality=100",
 	"TIFF compress=fax", "TIFF compress=group4",
 	"TIFF interlace=plane", "TIFF compress=lzw interlace=plane",
@@ -191,14 +193,15 @@ var writerSettings = []string{
 
 // differentWriter has the settings for which the C program gives a different result. The file DETAILS.md has the reasons.
 var differentWriter = map[string]bool{
-	"gray alpha TIFF compress=jpeg tiff:tile-geometry=32x48": true,
-	"RGB alpha TIFF compress=jpeg tiff:tile-geometry=32x48":  true,
-	"CMYK TIFF compress=jpeg tiff:tile-geometry=32x48":       true,
-	"metadata TIFF compress=jpeg tiff:tile-geometry=32x48":   true,
-	"metadata TIFF compress=fax":                             true,
-	"palette PTIF tiff:tile-geometry=32x32":                  true,
-	"palette TIFF quantum:format=floating-point":             true,
-	"RGB float TIFF tiff:endian=msb compress=lzw":            true,
+	"gray alpha TIFF compress=jpeg tiff:tile-geometry=32x48":             true,
+	"RGB alpha TIFF compress=jpeg tiff:tile-geometry=32x48":              true,
+	"CMYK TIFF compress=jpeg tiff:tile-geometry=32x48":                   true,
+	"metadata TIFF compress=jpeg tiff:tile-geometry=32x48":               true,
+	"metadata TIFF compress=fax":                                         true,
+	"palette PTIF tiff:tile-geometry=32x32":                              true,
+	"palette TIFF quantum:format=floating-point":                         true,
+	"RGB float TIFF tiff:endian=msb compress=lzw":                        true,
+	"RGB float TIFF compress=lerc tiff:endian=msb tiff:alpha=associated": true,
 }
 
 // tags returns a text for each tag of a file. It leaves out the positions and the sizes of the strips, because these depend on the
@@ -492,7 +495,7 @@ func TestLimits(t *testing.T) {
 // TestEncodeErrors makes sure that the writer refuses the settings that are not possible.
 func TestEncodeErrors(t *testing.T) {
 	m := scene(t, 20, 20, 0, raster.SRGB)
-	for _, setting := range []string{"TIFF compress=lerc", "TIFF compress=webp quantum:format=floating-point"} {
+	for _, setting := range []string{"TIFF compress=lerc quantum:format=floating-point", "TIFF compress=webp quantum:format=floating-point"} {
 		c := newCase(setting)
 		if err := format.Encode(io.Discard, []*raster.Image{m}, c.format, &c.options); err == nil {
 			t.Errorf("%s: there is no error", setting)
@@ -527,7 +530,7 @@ func FuzzDecode(f *testing.F) {
 }
 
 // benchmarkCases has the settings for the benchmarks.
-var benchmarkCases = []string{"none", "rle", "lzw", "zip", "zstd", "jpeg", "webp", "group4"}
+var benchmarkCases = []string{"none", "rle", "lzw", "zip", "zstd", "jpeg", "webp", "lerc", "group4"}
 
 // benchmark calls a function for an image with two million pixels and each compression.
 //

@@ -151,6 +151,11 @@ func (p *page) block() *codec.Block {
 	if t := p.dir.Find(tagJPEGTables); t != nil {
 		b.JPEG.Tables = t.Data
 	}
+	if t := p.dir.Find(tagLercParameters); t != nil {
+		extra, _ := t.Integer(1)
+		b.LERC.Extra = uint32(extra)
+	}
+	b.LERC.Alpha = !p.separate && len(p.extras) > 0 && p.extras[len(p.extras)-1] == extraUnassociated
 	if p.isLog() {
 		b.Bits, b.Float = 8, false
 	}

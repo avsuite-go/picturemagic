@@ -237,7 +237,7 @@ format,PS2,todo,w,,
 format,PS3,todo,w,,
 format,PSB,todo,rw,,
 format,PSD,todo,rw,,
-format,PTIF,partial,rw,,Without the compressions LERC and JBIG and old JPEG and without the layers of Photoshop
+format,PTIF,partial,rw,,Without the compressions JBIG and old JPEG and without the layers of Photoshop
 format,PWP,todo,r,,
 format,QOI,todo,rw,,
 format,R,partial,rw,,Without -interlace partition
@@ -279,9 +279,9 @@ format,SVGZ,todo,w,,
 format,TEXT,todo,r,,
 format,TGA,todo,rw,,
 format,THUMBNAIL,todo,w,,
-format,TIF,partial,rw,,Without the compressions LERC and JBIG and old JPEG and without the layers of Photoshop
-format,TIFF,partial,rw,,Without the compressions LERC and JBIG and old JPEG and without the layers of Photoshop
-format,TIFF64,partial,rw,,Without the compressions LERC and JBIG and old JPEG and without the layers of Photoshop
+format,TIF,partial,rw,,Without the compressions JBIG and old JPEG and without the layers of Photoshop
+format,TIFF,partial,rw,,Without the compressions JBIG and old JPEG and without the layers of Photoshop
+format,TIFF64,partial,rw,,Without the compressions JBIG and old JPEG and without the layers of Photoshop
 format,TILE,todo,r,,
 format,TIM,todo,r,,
 format,TM2,todo,r,,
