@@ -136,9 +136,7 @@ func (t *compareTool) run(args []string) error {
 //   - text: the names of the options without their signs, with spaces between them.
 func optionNames(text string) func(name string) bool {
 	names := strings.Fields(text)
-	return func(name string) bool {
-		return command.FindOption(name) != nil && slices.Contains(names, strings.ToLower(name[1:]))
-	}
+	return func(name string) bool { return slices.Contains(names, strings.ToLower(name[1:])) }
 }
 
 // option does the options that only this tool has.

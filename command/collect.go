@@ -37,8 +37,23 @@ type Collection struct {
 	Permitted func(name string) bool // Tells if the tool has an option.
 	// Own does the options that only this tool has. It tells if it knows the option. If not, the option has its usual function.
 	Own        func(o *Option, args []string) (bool, error)
-	Arguments  map[string]int // The number of arguments for the options for which this number is not usual. The names have a sign.
-	ListsFirst bool           // Do the operations for the full list before the operations for single images.
+	Arguments  map[string]int          // The number of arguments for the options for which this number is not usual. The names have a sign.
+	Read       func(name string) error // Reads a file in place of the option -read. It can be nil.
+	ListsFirst bool                    // Do the operations for the full list before the operations for single images.
+}
+
+// find returns the option with a name, or nil.
+func (c *Collection) find(name string) *Option {
+	o := FindOption(name)
+	if n, special := c.Arguments[strings.ToLower(name)]; special {
+		changed := Option{Name: strings.ToLower(name)}
+		if o != nil {
+			changed = *o
+		}
+		changed.Args = n
+		return &changed
+	}
+	return o
 }
 
 // collector reads the images for a tool that needs all images before its work, such as "compare". The options that change images wait in
@@ -84,11 +99,9 @@ func (s *Session) Collect(args []string, tool Collection) (bool, error) {
 		case !tool.Permitted(name):
 			err = fmt.Errorf("unrecognized option '%s'", name)
 		default:
-			o := FindOption(name)
-			if n, special := tool.Arguments[o.Name]; special {
-				changed := *o
-				changed.Args = n
-				o = &changed
+			o := tool.find(name)
+			if o == nil {
+				return false, fmt.Errorf("unrecognized option '%s'", name)
 			}
 			if len(args) < o.Args {
 				return false, fmt.Errorf("missing required argument '%s'", name)
@@ -146,6 +159,9 @@ func (c *collector) add(name string) error {
 		}
 	}
 	c.changes = false
+	if c.Collection.Read != nil {
+		return c.Collection.Read(name)
+	}
 	return c.Do("-read", name)
 }
 
