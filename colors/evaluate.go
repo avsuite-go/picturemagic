@@ -232,6 +232,23 @@ func Evaluate(m *raster.Image, operator Operator, value float64, o EvaluateOptio
 	})
 }
 
+// IsNoise tells if the operator adds noise.
+func (o Operator) IsNoise() bool { return o >= OpGaussianNoise && o <= OpUniformNoise }
+
+// Calculation returns the function of an operator for one sample and one number. The function does not limit the result. Several
+// goroutines must not use the same function.
+//
+// Parameters:
+//   - operator: the calculation.
+//   - seed: the number for the noise operators. Refer to [NoiseOptions].
+func Calculation(operator Operator, seed *uint64) func(p, v float64) float64 {
+	if noise, known := noises[operator]; known {
+		random := newGenerator(seed)
+		return func(p, v float64) float64 { return random.noise(p, noise, v) }
+	}
+	return operators[operator].calculate
+}
+
 // Gamma changes the brightness of the colors between black and white.
 //
 // Parameters:
