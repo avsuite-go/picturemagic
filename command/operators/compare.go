@@ -55,6 +55,21 @@ func compareImages(c *command.Call, images []*command.Picture) ([]*command.Pictu
 	if err != nil {
 		return nil, err
 	}
+	m, err := highlight(c, p, first, second, r, o)
+	if err != nil {
+		return nil, err
+	}
+	return []*command.Picture{m}, nil
+}
+
+// highlight returns the image with the differences. Its property "distortion" is the distance.
+//
+// Parameters:
+//   - p: the first image. It can have its own settings.
+//   - first, second: the images for the comparison.
+//   - r: the distance.
+//   - o: the settings.
+func highlight(c *command.Call, p *command.Picture, first, second compare.Side, r compare.Result, o compare.Options) (*command.Picture, error) {
 	style := compare.Style{
 		Different: colorSetting(c, p, "compare:highlight-color", compare.Red),
 		Equal:     colorSetting(c, p, "compare:lowlight-color", compare.White),
@@ -68,7 +83,7 @@ func compareImages(c *command.Call, images []*command.Picture) ([]*command.Pictu
 		return nil, err
 	}
 	m.Properties.Set("distortion", number.Format(r.Overall, c.Precision()))
-	return []*command.Picture{p.With(m)}, nil
+	return p.With(m), nil
 }
 
 // comparison returns the settings for the metrics.

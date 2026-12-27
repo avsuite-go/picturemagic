@@ -54,7 +54,7 @@ var profileTags = []struct {
 	name string
 }{
 	{tagICC, "icc"}, {tagPhotoshop, "8bim"}, {tagIPTC, "iptc"}, {tagXMP, "xmp"},
-	{tagMicroscope, "tiff:34118"}, {tagPhotoshopLayers, "tiff:37724"},
+	{tagMicroscope, "tiff:34118"}, {tagPhotoshopLayers, layersProfile},
 }
 
 // photometricNames has the values of the property "tiff:photometric".
@@ -279,7 +279,7 @@ func (e *encoder) setProfiles(d *ifd.Directory) {
 	for _, p := range profileTags {
 		data, _ := e.image.Profiles.Get(p.name)
 		if len(data) == 0 || p.id == tagPhotoshopLayers {
-			continue
+			continue // The layers of the file that the caller read can be different from those of the image.
 		}
 		switch p.id {
 		case tagIPTC:
@@ -291,6 +291,9 @@ func (e *encoder) setProfiles(d *ifd.Directory) {
 		default:
 			d.Set(p.id, ifd.Undefined, len(data), data)
 		}
+	}
+	if e.layers != nil {
+		d.Set(tagPhotoshopLayers, ifd.Undefined, len(e.layers), e.layers)
 	}
 }
 

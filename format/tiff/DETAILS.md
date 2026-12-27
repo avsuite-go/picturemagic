@@ -13,6 +13,7 @@ smaller copies of the image. GROUP4 has only the compressed data of a facsimile,
 | `page.go` | Changes a directory to a checked description of the image. |
 | `decode.go`, `pixels.go`, `ycbcr.go` | Read the strips or the tiles, and change the bytes to samples. |
 | `encode.go`, `pack.go`, `pyramid.go` | Select the tags, change the samples to bytes, and write the blocks. |
+| `layers.go` | Layers of Photoshop. |
 | `metadata.go`, `exif.go` | Properties, profiles, Exif and GPS. |
 
 The reader and the writer do the work for the blocks (strips or tiles) in parallel, with `parallel.Tasks`.
@@ -48,9 +49,19 @@ with one resolution and one plane, which are the only ones that libtiff writes. 
 a previous row. As in libtiff, the bits of the data are in the opposite order if the tag for the order of the bits has its default
 value. There is no writer, because the C program also cannot write JBIG data in a TIFF file.
 
+## Layers of Photoshop
+
+A file with one image can have layers of Photoshop in the tag 37724. The reader puts the layers after the image, if the setting
+`tiff:ignore-layers` is not there. With the setting `tiff:write-layers=true`, the writer uses the first image as the full picture, and
+the other images as its layers. The file `layers.go` connects this package to `format/psd`, which has the format of the layers.
+
+The picture and the layers have the same color space, depth and palette. JPEG and WebP cannot have a palette, and layers for JPEG
+have 8 bits. The writer gives an error for layers with floating-point samples. PTIF files have no layers. If the
+reader finds an error in the layers, it gives only the picture.
+
 ## Parts that are missing
 
-- The reader and the writer do not use the layers of Photoshop (`tiff:write-layers`).
+- Old JPEG compression (method 6).
 - The reader does not send files of cameras, such as DNG, to a different reader.
 - The number of bits must be the same for all samples of a pixel. Integers with 64 bits are not possible. The C program does not
   read them.
@@ -76,6 +87,7 @@ Reader:
 - For YCbCr, the port also reads blocks of 1×4 and 2×4 pixels. For tiles with blocks of 4×4 pixels, the C program reads incorrect
   data at the right side of the image.
 - The setting `tiff:ignore-tags` applies to all tags. In the C program, it has no effect on the tags that libtiff knows.
+- The C program inverts the inks in the layers of CMYK files.
 - If data are damaged, the port gives an error. The C program sometimes gives a part of the image.
 
 Writer:
@@ -85,6 +97,9 @@ Writer:
 - For floating-point samples with the high byte first, LERC in the C program loses some samples. The port gives an error if this
   occurs.
 - For a depth of 64 bits, the port writes integers with 32 bits. The C program cannot read its own files.
+- If the full picture is gray, the C program removes the colors of the layers. The port writes a color file.
+- With RLE compression, the C program writes layers that no program can read.
+- For layers with JPEG compression and more than 8 bits, the C program writes an incorrect number of bits.
 - With the setting `quantum:format=floating-point`, the port writes the colors of a palette image, and not the indexes.
 - The compressed bytes can be different, because other libraries make them. The data for GROUP4 are identical.
 
