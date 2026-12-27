@@ -33,7 +33,7 @@ func convolve(p *pass) func() worker {
 	for len(cells)%group != 0 {
 		cells = append(cells, cell{}) // The value 0 does not change the sum.
 	}
-	if p.in.Has(raster.Alpha) {
+	if p.in.Has(raster.Alpha) && p.in.AlphaMode == raster.AlphaBlend {
 		return func() worker { return p.blend(cells) }
 	}
 	return func() worker {

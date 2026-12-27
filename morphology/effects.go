@@ -56,7 +56,7 @@ func GaussianBlur(m *raster.Image, radius, sigma float64, o Options) (*raster.Im
 
 // Sharpen makes the edges in the image stronger. Refer to [Blur] for the parameters.
 func Sharpen(m *raster.Image, radius, sigma float64, o Options) (*raster.Image, error) {
-	k, err := emptySquare(optimalWidth(radius, sigma, true))
+	k, err := emptySquare(OptimalWidth(radius, sigma, true))
 	if err != nil {
 		return nil, err
 	}
@@ -74,7 +74,7 @@ func Sharpen(m *raster.Image, radius, sigma float64, o Options) (*raster.Image, 
 //   - radius: the number of pixels on each side, or 0 if the function must calculate it.
 //   - o: the settings.
 func Edge(m *raster.Image, radius float64, o Options) (*raster.Image, error) {
-	k, err := emptySquare(optimalWidth(radius, 0.5, false))
+	k, err := emptySquare(OptimalWidth(radius, 0.5, false))
 	if err != nil {
 		return nil, err
 	}
@@ -86,7 +86,7 @@ func Edge(m *raster.Image, radius float64, o Options) (*raster.Image, error) {
 // Emboss shows the edges as if light came from one side. The result uses the full range of the samples. Refer to [Blur] for the
 // parameters.
 func Emboss(m *raster.Image, radius, sigma float64, o Options) (*raster.Image, error) {
-	k, err := emptySquare(optimalWidth(radius, sigma, false))
+	k, err := emptySquare(OptimalWidth(radius, sigma, false))
 	if err != nil {
 		return nil, err
 	}
@@ -126,7 +126,7 @@ func Unsharp(m *raster.Image, radius, sigma, gain, threshold float64, o Options)
 	type pair struct{ from, to int }
 	var pairs []pair
 	for to, channel := range result.Channels() {
-		if from := m.Offset(channel); from >= 0 && o.Channels.Has(channel) {
+		if from := m.Offset(channel); from >= 0 && m.Changes(o.Channels, channel) {
 			pairs = append(pairs, pair{from, to})
 		}
 	}
@@ -170,7 +170,7 @@ func bell(sigma float64) func(u, v int) float64 {
 		sigma = epsilon
 	}
 	return func(u, v int) float64 {
-		return exp(-float64(u*u+v*v)/(2*sigma*sigma)) / (2 * math.Pi * sigma * sigma)
+		return number.Exp(-float64(u*u+v*v)/(2*sigma*sigma)) / (2 * math.Pi * sigma * sigma)
 	}
 }
 

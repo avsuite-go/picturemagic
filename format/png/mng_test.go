@@ -216,7 +216,8 @@ func TestEncodeAnimation(t *testing.T) {
 			for i, p := range parts {
 				images[i] = p.image(t)
 			}
-			for _, c := range []writerCase{{}, {options: format.EncodeOptions{Interlace: raster.InterlacePNG, Quality: 98}}} {
+			for _, c := range []writerCase{{}, {options: format.EncodeOptions{Interlace: raster.InterlacePNG, Quality: 98}},
+				{options: format.EncodeOptions{Compression: raster.CompressionJPEG, Quality: 60}}} {
 				want, err := magick.TryEncodeList(images, "MNG", append(c.args(), "-define", "mng:need-cacheoff=1")...)
 				if err != nil {
 					t.Fatal(err)
@@ -262,7 +263,7 @@ func TestDamagedAnimation(t *testing.T) {
 		"no palette":                 {animate(1, inner(12, 10, typePalette, piece("PLTE"))), format.ErrCorrupt},
 		"short image header":         {animate(1, piece("IHDR", 1, 2)), format.ErrCorrupt},
 		"object 256":                 {animate(0, piece("DEFI", 1, 0)), format.ErrUnsupported},
-		"JNG":                        {animate(0, piece("JHDR")), format.ErrUnsupported},
+		"JNG":                        {animate(0, piece("JHDR", 1)), format.ErrCorrupt},
 		"magnification of an object": {animate(0, piece("MAGN", 0, 1)), format.ErrUnsupported},
 		"magnification method":       {animate(0, piece("MAGN", 0, 0, 0, 0, 6)), format.ErrUnsupported},
 		"large magnification": {animate(1, piece("MAGN", 0, 0, 0, 0, 1, 255, 255), inner(12, 10, typeRGB), piece("LOOP", 0, 0, 0, 9, 9),
@@ -275,10 +276,8 @@ func TestDamagedAnimation(t *testing.T) {
 		}
 	}
 	m := part{width: 2, height: 2, animation: raster.Animation{Dispose: raster.DisposePrevious}}.image(t)
-	for name, o := range map[string]*format.EncodeOptions{"previous": {}, "JPEG": {Compression: raster.CompressionJPEG}} {
-		if err := format.Encode(io.Discard, []*raster.Image{m}, "MNG", o); !errors.Is(err, format.ErrUnsupported) {
-			t.Errorf("%s: the error is %v", name, err)
-		}
+	if err := format.Encode(io.Discard, []*raster.Image{m}, "MNG", nil); !errors.Is(err, format.ErrUnsupported) {
+		t.Errorf("previous: the error is %v", err)
 	}
 }
 

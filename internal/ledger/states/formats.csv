@@ -35,7 +35,7 @@ format,K,partial,,Without -interlace partition
 format,M,partial,,Without -interlace partition
 format,MAP,done,,
 format,MIFF,partial,,The writer has no BZip. Without LZMA and meta channels and montage lists
-format,MNG,partial,,Without JNG images and delta images; objects above 255 and MAGN for objects other than 0 give an error
+format,MNG,partial,,Without delta images; objects above 255 and MAGN for objects other than 0 give an error
 format,MONO,done,,
 format,MPO,partial,,The EXIF data do not change the orientation and the resolution. No gain maps of Ultra HDR
 format,NULL,done,,

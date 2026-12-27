@@ -152,3 +152,44 @@ func ParseInteger(text string) int {
 	}
 	return int(v)
 }
+
+// Exp returns the power of e, correct to the last bit in almost all cases. The function of the package math can have an error in the last
+// bit, and the weights would then be different from those of the C program.
+func Exp(x float64) float64 {
+	if !(x > -700 && x < 700) {
+		return math.Exp(x)
+	}
+	// The rest is x-n·ln(2), as the sum of two numbers. The first part of ln(2) has zeros at the end, thus the product is exact.
+	const ln2High, ln2Low = 6.93147180369123816490e-01, 1.90821492927058770002e-10
+	n := math.Round(x / math.Ln2)
+	high := x - float64(n*ln2High)
+	low := float64(-n * ln2Low)
+	sum := high + low
+	low -= sum - high
+	high = sum
+	// Calculate the polynomial 1+r(1+r/2(1+r/3(…))) with sums of two numbers.
+	a, b := 1.0, 0.0
+	for i := 24.0; i > 0; i-- {
+		product := a * high
+		rest := math.FMA(a, high, -product) + float64(a*low) + float64(b*high)
+		quotient := product / i
+		rest = (math.FMA(-quotient, i, product) + rest) / i
+		a = 1 + quotient
+		b = quotient - (a - 1) + rest
+	}
+	return math.Ldexp(a+b, int(n))
+}
+
+// Hypot returns the length of the vector (x,y), correct to the last bit in almost all cases. The function of the package math has larger
+// errors than the C library.
+func Hypot(x, y float64) float64 {
+	h := math.Sqrt(float64(x*x) + float64(y*y))
+	if !(h > 1e-140 && h < 1e140) {
+		return math.Hypot(x, y)
+	}
+	// Calculate the errors of the squares, and then do one step of the method of Newton.
+	xx, yy, hh := x*x, y*y, h*h
+	small, large := min(xx, yy), max(xx, yy)
+	rest := (hh - large) - small + math.FMA(h, h, -hh) - math.FMA(x, x, -xx) - math.FMA(y, y, -yy)
+	return h - rest/(2*h)
+}
