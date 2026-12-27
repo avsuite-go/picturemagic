@@ -67,7 +67,8 @@ func (p Program) SameMetadata(t testing.TB, got *raster.Image, file []byte, form
 	switch {
 	case got.Chromaticities != nil:
 		c = *got.Chromaticities
-	case got.Space != raster.SRGB: // The C program has no values, but the port has nil for the usual values.
+	case got.Space.IsGray(), got.Space == raster.RGB, got.Space == raster.XYZ, got.Space == raster.XyY:
+		// The C program has no values, but the port has nil for the usual values.
 		c = raster.Primaries{}
 	}
 	w := want.Chromaticity
