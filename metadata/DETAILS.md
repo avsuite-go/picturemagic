@@ -35,19 +35,18 @@ has the smallest number of the resource, the largest number, and then one of the
 | `8BIM:1999,2998:#1` | The first path, as an SVG image. |
 | `8BIM:1999,2998:face` | The path with the name `face`. |
 | `8BIM:1999,2998:#1`, the end of the line, and `PS` | The first path, as a PostScript procedure. |
-| `8BIM:1005,1005` | The bytes of a different resource, until the first byte 0. |
+| `8BIM:1036,1036` | The bytes of a different resource, until the first byte 0. |
 
 - `knots` reads the records of a path. `syntax` has the parts that are different for the two languages. A new language needs only a new
   value of this type.
-- `-clip` and `-clip-path` draw the SVG image with the package `draw`, and use it as the write mask. The path then also becomes a property
-  of the image. A later change of the size has no effect on this property, but the port gives the mask the size of the image. This is also
-  the rule of ImageMagick.
+- `-clip` and `-clip-path` read the SVG image with the package `format/svg`, and use it as the write mask. The path then also becomes a
+  property of the image. A later change of the size has no effect on this property, but the port gives the mask the size of the image. This
+  is also the rule of ImageMagick.
 - `MovePaths` changes the paths after `-extent` and `-trim`. As in ImageMagick, `-crop` does not change them.
 - The names in the profile use the character set Mac OS Roman. ImageMagick does not find a name with some of the characters of this set,
   such as `™`, or a name with a letter such as `Ä` that the user writes as `ä`. The port finds these names.
-- Without a library for XML, the C program cannot use `-clip`. The program for the tests does not have this library. Thus the tests give
-  the path to the option `-draw` of the C program. A program with the library gave the same results as the port for 700 paths with random
-  curves, damaged data, and different sizes.
+- The tests compare `-clip` and `-clip-path` with the C program, and thus this program needs its library for XML. 700 paths with random
+  curves, damaged data and different sizes also gave the same results.
 
 ## Measured speed
 

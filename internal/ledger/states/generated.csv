@@ -15,5 +15,5 @@ command,+features,done,,
 command,+moments,done,,
 command,-features,done,,
 command,-moments,done,,
-format,JSON,partial,,Without clipping paths
-format,YAML,partial,,Without clipping paths
+format,JSON,done,,
+format,YAML,done,,

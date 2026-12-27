@@ -16,11 +16,26 @@ package kernel
 
 import "iter"
 
+// Level tells how a version uses the processor. A higher level is faster.
+type Level uint8
+
+// These are the levels.
+const (
+	Plain    Level = iota // Go code.
+	Vector                // Go code with the vector package.
+	Assembly              // Assembly.
+	levels
+)
+
+// String returns the name of the level for tests and benchmarks.
+func (l Level) String() string { return [levels]string{"plain", "vector", "assembly"}[l] }
+
 // Table has the versions of one function. F is the type of the function. Add versions only in init functions.
 type Table[F any] struct {
-	Best  F // The version to use.
-	names []string
-	list  []F
+	Best F // The version to use.
+
+	best     Level
+	versions [levels]*F // A level without a version is nil.
 }
 
 // New makes a table.
@@ -28,26 +43,31 @@ type Table[F any] struct {
 // Parameters:
 //   - plain: the version in plain Go code.
 func New[F any](plain F) *Table[F] {
-	return &Table[F]{Best: plain, names: []string{"plain"}, list: []F{plain}}
+	return &Table[F]{Best: plain, versions: [levels]*F{Plain: &plain}}
 }
 
-// Add adds a version, which is then the best one.
+// Add adds a version. The version with the highest level is the best one. The sequence of the calls has no effect, because Go calls
+// the init functions in the sequence of the file names.
 //
 // Parameters:
-//   - name: the name for tests and benchmarks.
+//   - level: the level of the version.
 //   - f: the function.
 //   - supported: tells if the processor can use the function. If not, Add does nothing.
-func (t *Table[F]) Add(name string, f F, supported bool) {
-	if supported {
-		t.Best, t.names, t.list = f, append(t.names, name), append(t.list, f)
+func (t *Table[F]) Add(level Level, f F, supported bool) {
+	if !supported {
+		return
+	}
+	t.versions[level] = &f
+	if level >= t.best {
+		t.Best, t.best = f, level
 	}
 }
 
-// All returns the names and the functions of all versions that the processor can use. The plain version is the first one.
-func (t *Table[F]) All() iter.Seq2[string, F] {
-	return func(yield func(string, F) bool) {
-		for i, f := range t.list {
-			if !yield(t.names[i], f) {
+// All returns all versions that the processor can use. The plain version is the first one.
+func (t *Table[F]) All() iter.Seq2[Level, F] {
+	return func(yield func(Level, F) bool) {
+		for level, f := range t.versions {
+			if f != nil && !yield(Level(level), *f) {
 				return
 			}
 		}

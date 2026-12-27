@@ -28,6 +28,7 @@ import (
 
 	"github.com/avsuite-go/picturemagic/colors"
 	"github.com/avsuite-go/picturemagic/format"
+	"github.com/avsuite-go/picturemagic/metadata"
 	"github.com/avsuite-go/picturemagic/raster"
 	"github.com/avsuite-go/picturemagic/statistics"
 )
@@ -301,8 +302,14 @@ func (r *report) table(title string, table raster.Properties) {
 	}
 }
 
-// tables writes the properties of the image.
-func (r *report) tables() { r.table("Properties", r.properties()) }
+// tables writes the properties of the image. As in ImageMagick, the clipping path is one of them.
+func (r *report) tables() {
+	properties := r.properties()
+	if path, found := r.clippingPath(); found {
+		properties.Set(metadata.ClippingPath+firstPath, path)
+	}
+	r.table("Properties", properties)
+}
 
 // others writes the texts that are not a part of the image.
 func (r *report) others() {
@@ -463,8 +470,11 @@ func (r *report) features() {
 	}
 }
 
-// outline writes the smallest shapes around the object in the image, if the user selected this.
+// outline writes the clipping path. It also writes the smallest shapes around the object in the image, if the user selected this.
 func (r *report) outline() {
+	if path, found := r.clippingPath(); found {
+		r.line(1, "Clipping path", "\n%s", path)
+	}
 	if text, _ := r.identifyOption("convex-hull"); !isTrue(text) {
 		return
 	}

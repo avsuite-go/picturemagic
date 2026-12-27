@@ -23,6 +23,7 @@ import (
 
 	"github.com/avsuite-go/picturemagic/colors"
 	"github.com/avsuite-go/picturemagic/internal/parallel"
+	"github.com/avsuite-go/picturemagic/internal/rows"
 	"github.com/avsuite-go/picturemagic/morphology"
 	"github.com/avsuite-go/picturemagic/raster"
 	"github.com/avsuite-go/picturemagic/transform"
@@ -263,28 +264,31 @@ func LocalContrast(m *raster.Image, radius, strength float64, o Options) (*raste
 
 	// The weights increase from 1 to width+1 and then decrease to 1.
 	total := float64(float32((width + 1) * (width + 1)))
-	weight := func(i int) float64 { return float64(min(i, 2*width-i) + 1) }
+	weights := make([]float64, 2*width+1)
+	for i := range weights {
+		weights[i] = float64(min(i, 2*width-i) + 1)
+	}
 	parallel.Rows(m.Height(), func(y, end int) {
 		sums, line := make([]float64, m.Width()), make([]float32, m.Width()+2*width)
+		from := make([][]float32, len(weights))
 		for ; y < end; y++ {
-			clear(sums)
-			for i := range 2*width + 1 {
-				k := weight(i)
-				for x, v := range lights.row(y - width + i) {
-					sums[x] += float64(k * float64(v))
-				}
+			for i := range from {
+				from[i] = lights.row(y - width + i)
 			}
+			clear(sums)
+			rows.MixSamples.Best(sums, from, weights)
 			for x := range line {
 				line[x] = float32(sums[mirror(x-width, m.Width())] / total)
 			}
+			for i := range from {
+				from[i] = line[i:]
+			}
+			clear(sums)
+			rows.MixSamples.Best(sums, from, weights)
 			row, center := result.Row(y), lights.row(y)
 			for x := range m.Width() {
-				sum := 0.0
-				for i, v := range line[x : x+2*width+1] {
-					sum += float64(weight(i) * float64(v))
-				}
 				light := float64(center[x])
-				factor := (light + float64((light-sum/total)*(strength/100))) / light
+				factor := (light + float64((light-sums[x]/total)*(strength/100))) / light
 				for _, i := range offsets {
 					row[x*n+i] = raster.Sample(float64(row[x*n+i]) * factor)
 				}
