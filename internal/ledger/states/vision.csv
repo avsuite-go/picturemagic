@@ -11,3 +11,13 @@ command,-morph,done,,
 command,-poly,done,,
 command,-shuffle,done,,
 command,-sparse-color,done,,
+command,-copy,done,,
+command,-guided-filter,done,,
+command,-script,done,,
+command,-exit,done,,
+command,-noop,done,,
+command,-process,done,,Only analyze. ImageMagick loads other operations from binary files
+command,-bench,done,,
+command,-concurrent,done,,
+command,-duration,done,,
+command,+duration,done,,No effect

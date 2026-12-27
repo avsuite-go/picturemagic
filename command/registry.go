@@ -111,6 +111,9 @@ func (o *Option) handler() Handler {
 
 // Supported tells if the port has all functions for the option.
 func (o *Option) Supported() bool {
+	if o.Flags&Special != 0 {
+		return true // [Session.Run] and [Session.Script] do such an option without a [Handler].
+	}
 	h := o.handler()
 	for _, part := range []struct {
 		flag  Flags
