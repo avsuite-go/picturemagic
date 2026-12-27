@@ -90,10 +90,16 @@ func measureDistance(m *raster.Image, k *Kernel, keepAlpha bool, o *Options) (*r
 		s.row(y, below, -1)
 	}
 	if keepAlpha { // If the image has no alpha channel, its brightness becomes the alpha channel.
-		if out.Has(raster.Alpha) && !o.Channels.Has(raster.Alpha) { // ImageMagick makes the image opaque in this case.
+		// ImageMagick makes the image opaque if alpha is not the opacity of the colors, or if the user did not select it.
+		if out.Has(raster.Alpha) && (out.AlphaMode != raster.AlphaBlend || !o.Channels.Has(raster.Alpha)) {
 			out.Map(raster.Select(raster.Alpha), func(float32) float32 { return raster.Max })
 		}
-		return composite.Draw(out, m, composite.CopyAlpha, composite.Options{Area: composite.SourceArea, Channels: o.Channels})
+		out.AlphaMode = raster.AlphaBlend
+		out, err = composite.Draw(out, m, composite.CopyAlpha, composite.Options{Area: composite.SourceArea, Channels: o.Channels})
+		if err != nil {
+			return nil, err
+		}
+		out.AlphaMode = raster.AlphaCopy
 	}
 	return out, nil
 }

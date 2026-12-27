@@ -48,6 +48,10 @@ func init() {
 	command.Register("geometry", command.Handler{Image: place})
 	command.Register("flatten", command.Handler{List: merge(layers.FirstPage)})
 	command.Register("mosaic", command.Handler{List: merge(layers.WidePage)})
+	command.Register("append", command.Handler{List: appendImages})
+	command.Register("smush", command.Handler{List: smush})
+	register("border", border)
+	register("frame", frame)
 	command.Register("layers", command.Handler{List: func(c *command.Call, pictures []*command.Picture) ([]*command.Picture, error) {
 		name, known := command.MatchName("layers", c.Arg())
 		if !known {
@@ -270,11 +274,11 @@ func colored(m *raster.Image) (*raster.Image, error) {
 	return m.Arrange(raster.SRGB)
 }
 
-// layerList returns the images with their methods.
-func layerList(pictures []*command.Picture) []layers.Layer {
+// layerList returns the images with their methods and their gravity.
+func layerList(c *command.Call, pictures []*command.Picture) []layers.Layer {
 	list := make([]layers.Layer, len(pictures))
 	for i, p := range pictures {
-		list[i] = layers.Layer{Image: p.Image, Method: composeMethod(p.Attributes.Get("compose"))}
+		list[i] = layers.Layer{Image: p.Image, Method: composeMethod(p.Attributes.Get("compose")), Gravity: gravity(c, p)}
 	}
 	return list
 }
@@ -285,7 +289,7 @@ func layerList(pictures []*command.Picture) []layers.Layer {
 //   - bounds: the size of the canvas.
 func merge(bounds layers.Bounds) func(*command.Call, []*command.Picture) ([]*command.Picture, error) {
 	return func(c *command.Call, pictures []*command.Picture) ([]*command.Picture, error) {
-		m, err := layers.Merge(layerList(pictures), bounds, composition(c, pictures[0]))
+		m, err := layers.Merge(layerList(c, pictures), bounds, composition(c, pictures[0]))
 		if err != nil {
 			return nil, err
 		}
@@ -296,7 +300,7 @@ func merge(bounds layers.Bounds) func(*command.Call, []*command.Picture) ([]*com
 // trimBounds changes the pages of the images to the smallest page.
 func trimBounds(c *command.Call, pictures []*command.Picture) ([]*command.Picture, error) {
 	results := make([]*command.Picture, len(pictures))
-	for i, page := range layers.TrimBounds(layerList(pictures)) {
+	for i, page := range layers.TrimBounds(layerList(c, pictures)) {
 		results[i] = pictures[i].Clone()
 		results[i].Page = page
 	}
@@ -346,4 +350,57 @@ func pageSize(m *raster.Image) (width, height int) {
 		height = m.Height()
 	}
 	return width, height
+}
+
+// border puts an area with one color around an image.
+func border(c *command.Call, p *command.Picture) (*raster.Image, error) {
+	r, _, err := onPage(c, p)
+	if err != nil {
+		return nil, err
+	}
+	return layers.AddBorder(p.Image, r.Width, r.Height, borderColor(c, p), composeMethod(c.Settings.Get("compose")), composition(c, p))
+}
+
+// frame puts a frame with two edges around an image.
+func frame(c *command.Call, p *command.Picture) (*raster.Image, error) {
+	r, _, err := onPage(c, p)
+	if err != nil {
+		return nil, err
+	}
+	f := layers.Frame{Width: r.Width, Height: r.Height, Outer: r.X, Inner: r.Y, Inside: borderColor(c, p),
+		Color: raster.Color{Red: 0xbdbd, Green: 0xbdbd, Blue: 0xbdbd, Alpha: raster.Max}}
+	if color := colorOf(c, p, "mattecolor"); color != nil {
+		f.Color = *color
+	}
+	return layers.AddFrame(p.Image, f, composeMethod(c.Settings.Get("compose")), composition(c, p))
+}
+
+// borderColor returns the color of a border, which is light gray if the user does not set it.
+func borderColor(c *command.Call, p *command.Picture) raster.Color {
+	if color := colorOf(c, p, "bordercolor"); color != nil {
+		return *color
+	}
+	return raster.Color{Red: 0xdfdf, Green: 0xdfdf, Blue: 0xdfdf, Alpha: raster.Max}
+}
+
+// appendImages puts all images side by side. The option "+append" goes from the left to the right.
+func appendImages(c *command.Call, pictures []*command.Picture) ([]*command.Picture, error) {
+	m, err := layers.Append(layerList(c, pictures), layers.Direction(c.Plus()))
+	if err != nil {
+		return nil, err
+	}
+	return []*command.Picture{pictures[0].With(m)}, nil
+}
+
+// smush is the same as [appendImages], but the images move together until they touch.
+func smush(c *command.Call, pictures []*command.Picture) ([]*command.Picture, error) {
+	if !geometry.IsValid(c.Arg()) {
+		return nil, c.Invalid(c.Arg())
+	}
+	o := composition(c, pictures[0])
+	m, err := layers.Smush(layerList(c, pictures), layers.Direction(c.Plus()), command.ParseInteger(c.Arg()), o.Virtual, o)
+	if err != nil {
+		return nil, err
+	}
+	return []*command.Picture{pictures[0].With(m)}, nil
 }

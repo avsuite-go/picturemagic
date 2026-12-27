@@ -104,3 +104,11 @@ func ToRange(v float32, limit uint64) uint64 {
 	}
 	return uint64(scaled)
 }
+
+// Sample changes the result of a calculation to a sample. The function does not limit the range. A number without a value becomes 0.
+func Sample(v float64) float32 {
+	if v != v {
+		return 0
+	}
+	return float32(v)
+}

@@ -33,7 +33,10 @@ const neighbors = `-blur 0x1|-blur 1|-blur 2x0.8|-blur x2|-blur 0|-blur 0x0|-blu
 -morphology Hit-And-Miss Edges|-morphology HMT Corners|-morphology Thinning:-1 Skeleton|-morphology Thicken:3 LineEnds|-morphology Distance Euclidean|
 -morphology Correlate:2 3x1:0.2,0.3,0.4|-morphology smooth Octagon|-morphology EdgeOut Plus|-morphology Edge Cross|-morphology BottomHat Disk:1|-morphology CloseI Disk:1|
 -intensity Brightness -morphology DilateI Disk:1|-define morphology:compose=Plus -morphology Dilate Disk:1;Plus:2|-define morphology:compose=None -morphology HMT Corners|
--define morphology:compose=Darken -morphology Edge Disk:1;Plus:2|-define morphology:compose=zork -morphology Dilate Disk:1;Plus:2|-define morphology:showkernel=1 -morphology Dilate Disk`
+-define morphology:compose=Darken -morphology Edge Disk:1;Plus:2|-define morphology:compose=zork -morphology Dilate Disk:1;Plus:2|-define morphology:showkernel=1 -morphology Dilate Disk|
+-alpha copy -blur 0x1|-alpha discrete -blur 0x1|-alpha associate -blur 0x1|-alpha deactivate -blur 0x1|-alpha discrete -unsharp 0x1|-alpha copy -morphology Dilate Disk:1|
+-alpha discrete -morphology Dilate Disk:1|-alpha deactivate -morphology Edge Disk:1|-alpha discrete -morphology HMT Corners|-alpha deactivate -morphology Distance Chebyshev|
+-alpha deactivate -morphology Voronoi Chebyshev|-alpha discrete -morphology Voronoi Chebyshev|-morphology Voronoi Chebyshev -blur 0x1`
 
 // neighborLines returns the command lines for [neighbors]. The result has the samples of each image.
 func neighborLines() [][]string {

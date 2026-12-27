@@ -32,7 +32,7 @@ func contents(t testing.TB, file []byte) (list []string) {
 	t.Helper()
 	s := format.NewSource(file)
 	animated := bytes.HasPrefix(file, []byte(animationSignature))
-	if string(s.Next(len(signature))) != signature && !animated {
+	if start := string(s.Next(len(signature))); start != signature && start != jngSignature && !animated {
 		t.Fatalf("there is no signature: %.40q", file)
 	}
 	var pixels []byte
@@ -51,6 +51,12 @@ func contents(t testing.TB, file []byte) (list []string) {
 			pixels = append(pixels, data...)
 			continue
 		case "IEND":
+			if pixels == nil { // This is a JNG image without an alpha channel in the format PNG.
+				if list = append(list, "IEND"); !animated {
+					return list
+				}
+				continue
+			}
 			all := inflate(pixels, 1<<30)
 			if all == nil {
 				t.Fatal("the pixels are damaged")
