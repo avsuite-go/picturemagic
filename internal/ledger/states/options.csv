@@ -1,6 +1,6 @@
 kind,name,state,tolerance,note
 command,+adjoin,done,,
-command,+antialias,partial,,Only the setting. No operation uses it
+command,+antialias,partial,,Only for shapes
 command,+attenuate,done,,
 command,+authenticate,partial,,Only the setting. No operation uses it
 command,+background,done,,
@@ -80,15 +80,15 @@ command,+seed,done,,
 command,+set,done,,
 command,+sigmoidal-contrast,done,,
 command,+size,done,,
-command,+stroke,partial,,Only the setting. No operation uses it
-command,+strokewidth,partial,,Only the setting. No operation uses it
+command,+stroke,done,,
+command,+strokewidth,done,,
 command,+style,partial,,Only the setting. No operation uses it
 command,+swap,done,,
 command,+synchronize,partial,,Only the setting. No operation uses it
 command,+taint,partial,,Only the setting. No operation uses it
 command,+texture,partial,,Only the setting. No operation uses it
 command,+threshold,done,,
-command,+tile,partial,,Only the setting. No operation uses it
+command,+tile,partial,,Not all operations that use it are there
 command,+tint,done,,
 command,+transparent,done,,
 command,+transparent-color,done,,
@@ -104,7 +104,7 @@ command,+write,done,,
 command,-adaptive-resize,done,,
 command,-adjoin,done,,
 command,-alpha,done,,
-command,-antialias,partial,,Only the setting. No operation uses it
+command,-antialias,partial,,Only for shapes
 command,-attenuate,done,,
 command,-authenticate,partial,,Only the setting. No operation uses it
 command,-auto-gamma,done,,
@@ -255,8 +255,8 @@ command,-sort-pixels,done,,
 command,-splice,done,,
 command,-statistic,done,,
 command,-strip,done,,
-command,-stroke,partial,,Only the setting. No operation uses it
-command,-strokewidth,partial,,Only the setting. No operation uses it
+command,-stroke,done,,
+command,-strokewidth,done,,
 command,-style,partial,,Only the setting. No operation uses it
 command,-swap,done,,
 command,-synchronize,partial,,Only the setting. No operation uses it
@@ -264,7 +264,7 @@ command,-taint,partial,,Only the setting. No operation uses it
 command,-texture,partial,,Only the setting. No operation uses it
 command,-threshold,done,,
 command,-thumbnail,partial,,Does not write the property software
-command,-tile,partial,,Only the setting. No operation uses it
+command,-tile,partial,,Not all operations that use it are there
 command,-tint,done,,
 command,-transparent,done,,
 command,-transparent-color,done,,

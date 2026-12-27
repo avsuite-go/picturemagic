@@ -25,10 +25,17 @@ type Settings struct {
 	// newPage is the value of the option -page for the images that the program reads. The property "page" is only for the images that
 	// are already in the list, and [Session.sync] deletes it after the first use.
 	newPage string
+
+	// Fill and Stroke are the tiles that replace the colors with the same names in a drawing, or nil.
+	Fill, Stroke *raster.Image
 }
 
 // Clone returns a separate copy.
-func (s *Settings) Clone() Settings { return Settings{s.Properties.Clone(), s.newPage} }
+func (s *Settings) Clone() Settings {
+	c := *s
+	c.Properties = s.Properties.Clone()
+	return c
+}
 
 // Text returns a setting, or an empty text if the setting is not there.
 func (s *Settings) Text(name string) string {

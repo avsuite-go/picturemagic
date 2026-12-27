@@ -4,6 +4,7 @@
 | --- | --- |
 | `Commands` | Does the commands of a text in the language MVG. The option `-draw` and the formats MVG and SVG use this language. |
 | `Floodfill` | Gives a new color to an area. It is the option `-floodfill`. |
+| `ReadSettings` | Makes the settings of a drawing from the settings of the command line. |
 
 ## Structure
 
@@ -57,6 +58,7 @@ have a difference in the last bit.
 - ImageMagick cannot turn an image by exactly 90 degrees with the command `image`, and gives an error. The port can.
 - A shape has a smaller limit for its number of points. ImageMagick permits 2²⁶ points.
 - The command `image` gives an error if the caller does not set `Settings.Read`. Thus a drawing cannot read files without permission.
+- The name of an image can start only with the formats `data:`, `inline:` and `mpr:`. This is the same as in ImageMagick.
 - The command `text` needs `Settings.Typesetter`. This package has no fonts.
 - After an error, the image has the results of the commands before the error. This is the same as in ImageMagick.
 
