@@ -10,6 +10,9 @@ This software is based in part on the work of the Independent JPEG Group.
 
 Portions of this software are copyright © 2026 The FreeType Project (https://freetype.org). All rights reserved.
 
+The vector and assembly functions are in the modules `magick` and `base` of https://github.com/avsuite-go/kernels. The ImageMagick License
+applies to `magick`, and the Mozilla Public License 2.0 applies to `base`. The source code of `base` is available at that address.
+
 PictureMagic also includes software from these projects.
 
 libtiff 4.5.1 (the directory format/tiff):

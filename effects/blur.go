@@ -19,9 +19,9 @@ import (
 	"math"
 	"slices"
 
+	"github.com/avsuite-go/kernels/magick/rows"
 	"github.com/avsuite-go/picturemagic/internal/number"
 	"github.com/avsuite-go/picturemagic/internal/parallel"
-	"github.com/avsuite-go/picturemagic/internal/rows"
 	"github.com/avsuite-go/picturemagic/raster"
 	"github.com/avsuite-go/picturemagic/transform"
 )

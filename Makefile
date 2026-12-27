@@ -18,4 +18,4 @@ test:
 
 # Measure all versions of the functions that use most of the time.
 bench:
-	go test -run '^$$' -bench . ./internal/rows
+	go test -run '^$$' -bench . github.com/avsuite-go/kernels/magick/rows

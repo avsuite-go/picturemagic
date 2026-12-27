@@ -24,7 +24,7 @@ uses the original image, and `composite.Draw` puts the results together.
 
 ## Calculations
 
-- **Convolution**: The functions in `internal/rows` add the rows. They have versions with vectors and in assembly. The sequence of the additions is the
+- **Convolution**: The functions in `magick/rows` of the repository `kernels` add the rows. They have versions with vectors and in assembly. The sequence of the additions is the
   same as in ImageMagick, because a different sequence changes the last bits. If the image has an alpha channel, each weight is multiplied by alpha.
 - **Dilate and erode**: The method of ImageMagick finds the groups of adjacent values in each row of the kernel. A table contains the
   smallest samples for 1, 2, 4, 8 and more adjacent pixels. Two entries of the table give the result for a group with any length. The

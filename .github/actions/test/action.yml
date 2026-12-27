@@ -35,6 +35,6 @@ runs:
     - shell: bash
       run: |
         GOEXPERIMENT=nosimd go build ./cmd/picmagic
-        GOEXPERIMENT=nosimd go test ./internal/rows ./morphology ./transform
-        go test -tags purego ./internal/rows ./morphology ./transform
-        GOEXPERIMENT=nosimd go test -tags purego ./internal/rows ./morphology ./transform
+        GOEXPERIMENT=nosimd go test ./composite ./effects ./morphology ./transform
+        go test -tags purego ./composite ./effects ./morphology ./transform
+        GOEXPERIMENT=nosimd go test -tags purego ./composite ./effects ./morphology ./transform
