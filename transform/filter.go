@@ -18,6 +18,8 @@ package transform
 import (
 	"math"
 	"strings"
+
+	"github.com/avsuite-go/picturemagic/internal/number"
 )
 
 // Filter is a method to calculate a new pixel from the pixels near it.
@@ -255,7 +257,7 @@ func newKernel(options FilterOptions, round bool) *kernel {
 		if v := options.KaiserBeta; v != nil && math.Abs(*v) <= maxKaiserBeta {
 			k.kaiserBeta = *v
 		}
-		k.kaiserUnit = reciprocal(besselI0(k.kaiserBeta))
+		k.kaiserUnit = number.Reciprocal(besselI0(k.kaiserBeta))
 	}
 	if options.Lobes != nil {
 		k.support = float64(max(*options.Lobes, 1))
@@ -280,7 +282,7 @@ func newKernel(options FilterOptions, round bool) *kernel {
 	if v := options.WindowSupport; v != nil && math.Abs(*v) <= math.MaxFloat64 {
 		k.windowSupport = math.Abs(*v)
 	}
-	k.windowScale *= reciprocal(k.windowSupport)
+	k.windowScale *= number.Reciprocal(k.windowSupport)
 	k.sharpOutput = options.SharpOutput && !round && (k.weight == shapeSharp2013 || k.weight == shapeSharp2021)
 	if k.uses(shapeCubic) {
 		from := weight
@@ -304,7 +306,7 @@ func (k *kernel) setGaussian(options FilterOptions) {
 	if v := options.Sigma; v != nil && math.Abs(*v) <= math.MaxFloat64 {
 		sigma = *v
 	}
-	k.gaussian = reciprocal(2 * sigma * sigma)
+	k.gaussian = number.Reciprocal(2 * sigma * sigma)
 	if sigma > 0.5 {
 		k.support *= 2 * sigma
 	}
@@ -357,7 +359,7 @@ func (k *kernel) reach() float64 { return k.support * k.blur }
 // Parameters:
 //   - x: the distance of the pixel. It can be negative.
 func (k *kernel) at(x float64) float64 {
-	x = math.Abs(x) * reciprocal(k.blur)
+	x = math.Abs(x) * number.Reciprocal(k.blur)
 	window := 1.0
 	if k.windowSupport >= epsilon && k.window != shapeBox {
 		window = k.value(k.window, x*k.windowScale)

@@ -102,3 +102,18 @@ func Format(v float64, precision int) string {
 	}
 	return fmt.Sprintf("%.*g", max(precision, 1), v)
 }
+
+// epsilon is the smallest divisor of [Reciprocal].
+const epsilon = 1e-12
+
+// Reciprocal returns 1/v. If v is almost 0, the result is a large number, but not infinite.
+func Reciprocal(v float64) float64 {
+	switch {
+	case v <= -epsilon || v >= epsilon || v != v:
+		return 1 / v
+	case v < 0:
+		return -1 / epsilon
+	default:
+		return 1 / epsilon
+	}
+}

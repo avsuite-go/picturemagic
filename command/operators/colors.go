@@ -35,7 +35,7 @@ func init() {
 		"depth":            depth,
 		"monochrome":       monochrome,
 		"normalize": func(_ *command.Call, p *command.Picture) (*raster.Image, error) {
-			return colors.Normalize(p.Image)
+			return colors.Normalize(p.Image, p.Selection)
 		},
 		"threshold": threshold,
 		"type":      setType,
@@ -184,7 +184,7 @@ func stretch(c *command.Call, p *command.Picture) (*raster.Image, error) {
 	if flags.Has(geometry.Percent) {
 		black, white = black*(pixels/100), white*(pixels/100)
 	}
-	return colors.Stretch(p.Image, black, pixels-white)
+	return colors.Stretch(p.Image, black, pixels-white, p.Selection)
 }
 
 // threshold makes each pixel black or white. The usual limit is half of the full intensity.
@@ -196,5 +196,5 @@ func threshold(c *command.Call, p *command.Picture) (*raster.Image, error) {
 		}
 		limit = command.ParseFuzz(c.Arg())
 	}
-	return colors.Threshold(p.Image, limit)
+	return colors.Threshold(p.Image, limit, p.Selection)
 }

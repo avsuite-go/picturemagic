@@ -15,7 +15,10 @@
 
 package transform
 
-import "github.com/avsuite-go/picturemagic/raster"
+import (
+	"github.com/avsuite-go/picturemagic/internal/number"
+	"github.com/avsuite-go/picturemagic/raster"
+)
 
 // Extent changes the size of the area around an image. New areas get a color, which is also behind transparent pixels of the image.
 //
@@ -60,24 +63,13 @@ func over(target, source []float32, n int) {
 	for ; len(source) >= n; target, source = target[n:], source[n:] {
 		front, back := unit*float64(source[n-1]), unit*float64(target[n-1])
 		alpha := front + back - float64(front*back)
-		scale := reciprocal(alpha)
+		scale := number.Reciprocal(alpha)
 		for i := range n - 1 {
 			color := unit*front*float64(source[i]) + float64(unit*back*float64(target[i])*(1-front))
 			target[i] = float32(raster.Max * scale * color)
 		}
 		target[n-1] = float32(raster.Max * alpha)
 	}
-}
-
-// reciprocal returns 1/v. The result is large but not infinite if v is almost 0.
-func reciprocal(v float64) float64 {
-	switch {
-	case v >= epsilon || v <= -epsilon:
-		return 1 / v
-	case v < 0:
-		return -1 / epsilon
-	}
-	return 1 / epsilon
 }
 
 // Splice puts empty columns and rows into an image, and moves the other parts away.

@@ -18,6 +18,7 @@ package colors
 import (
 	"math"
 
+	"github.com/avsuite-go/picturemagic/internal/number"
 	"github.com/avsuite-go/picturemagic/raster"
 )
 
@@ -237,7 +238,7 @@ func encodeHSL(p pixel) pixel {
 	if !(light <= 0.5) {
 		double = 2 - double
 	}
-	return pixel{x: circle(p, top, c), y: c * reciprocal(double), z: light}
+	return pixel{x: circle(p, top, c), y: c * number.Reciprocal(double), z: light}
 }
 
 // decodeHSL changes hue, saturation and lightness to SRGB.
@@ -258,7 +259,7 @@ func encodeHSV(p pixel) pixel {
 	if c <= 0 {
 		return pixel{z: top}
 	}
-	return pixel{x: circle(p, top, c), y: c * reciprocal(top), z: top}
+	return pixel{x: circle(p, top, c), y: c * number.Reciprocal(top), z: top}
 }
 
 // decodeHSV changes hue, saturation and value to SRGB.

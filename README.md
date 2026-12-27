@@ -5,7 +5,7 @@ do not need a C compiler or other libraries.
 
 **The project is at its start.** It can change images between the PBM, PGM, PPM, PNM, PAM, PFM and PHM formats. Go
 programs can also resize, crop, trim, extend, turn and mirror images. The command line follows the rules of `magick`. It can
-already change colors, join and split lists of images, and show information. PNG, BMP, GIF and TIFF come next.
+already change colors, brightness and contrast, join and split lists of images, and show information. PNG, BMP, GIF and TIFF come next.
 
 ```sh
 go install ./cmd/picmagic
