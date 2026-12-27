@@ -14,7 +14,9 @@ It writes HEIC, HEIF and AVIF. It cannot write AVCI.
 
 ## Try it
 
-Install [Go](https://go.dev/dl) 1.27 or later, and then install the command:
+Download a file with `heic` in its name from the [nightly release](https://github.com/avsuite-go/picturemagic/releases/tag/nightly), and unpack it. There are files for Linux, Windows and macOS.
+
+Or install [Go](https://go.dev/dl) 1.27 or later, and then install the command:
 
 ```
 GOEXPERIMENT=simd go install github.com/avsuite-go/picturemagic/media/cmd/picmagic@latest

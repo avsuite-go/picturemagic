@@ -29,7 +29,9 @@ The tests compare the results with those of ImageMagick 7.1.2-39.
 
 ## Try it
 
-Install [Go](https://go.dev/dl) 1.27 or later, and then install the command:
+Download the [nightly release](https://github.com/avsuite-go/picturemagic/releases/tag/nightly) for Linux, Windows or macOS, and unpack it. It has the newest version that passed all tests.
+
+Or install [Go](https://go.dev/dl) 1.27 or later, and then install the command:
 
 ```
 GOEXPERIMENT=simd go install github.com/avsuite-go/picturemagic/cmd/picmagic@latest
