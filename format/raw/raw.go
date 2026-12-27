@@ -20,6 +20,8 @@
 package raw
 
 import (
+	"strings"
+
 	"github.com/avsuite-go/picturemagic/format"
 	"github.com/avsuite-go/picturemagic/internal/samples"
 	"github.com/avsuite-go/picturemagic/raster"
@@ -79,7 +81,9 @@ func init() {
 		if v.kind == raster.TypeUnknown {
 			v.kind = raster.TrueColor
 		}
-		format.Register(&format.Format{Name: v.name, Description: v.description, Decode: v.decode, Encode: v.encode})
+		// The group has the name without alpha or opacity, such as RGB for RGBA.
+		format.Register(&format.Format{Name: v.name, Module: strings.TrimRight(v.name, "AO"), Description: v.description,
+			Decode: v.decode, Encode: v.encode})
 	}
 	for _, v := range []struct {
 		name, description string
@@ -91,15 +95,15 @@ func init() {
 		{"O", "Raw opacity samples", opacity, false}, {"R", "Raw red samples", red, false}, {"Y", "Raw yellow samples", blue, true},
 	} {
 		s := single{v.component, v.inks}
-		format.Register(&format.Format{Name: v.name, Description: v.description, Decode: s.decode, Encode: s.encode})
+		format.Register(&format.Format{Name: v.name, Module: "RAW", Description: v.description, Decode: s.decode, Encode: s.encode})
 	}
 	format.Register(
 		&format.Format{Name: "BAYER", Description: "Raw mosaiced samples", Decode: decodeBayer, Encode: encodeBayer},
-		&format.Format{Name: "BAYERA", Description: "Raw mosaiced and alpha samples", Decode: decodeBayer, Encode: encodeBayer},
+		&format.Format{Name: "BAYERA", Module: "BAYER", Description: "Raw mosaiced and alpha samples", Decode: decodeBayer, Encode: encodeBayer},
 		&format.Format{Name: "MAP", Description: "Colormap intensities and indices", Single: true, Decode: decodeMap, Encode: encodeMap},
 		&format.Format{Name: "MONO", Description: "Raw bi-level bitmap", Single: true, Decode: decodeMono, Encode: encodeMono},
-		&format.Format{Name: "PAL", Description: "16bit/pixel interleaved YUV", Single: true, Decode: decodeUYVY, Encode: encodeUYVY},
-		&format.Format{Name: "RGB565", Description: "Raw red, green, blue samples in 565 format", Decode: decode565},
+		&format.Format{Name: "PAL", Module: "UYVY", Description: "16bit/pixel interleaved YUV", Single: true, Decode: decodeUYVY, Encode: encodeUYVY},
+		&format.Format{Name: "RGB565", Module: "RGB", Description: "Raw red, green, blue samples in 565 format", Decode: decode565},
 		&format.Format{Name: "UYVY", Description: "16bit/pixel interleaved YUV", Single: true, Decode: decodeUYVY, Encode: encodeUYVY},
 		&format.Format{Name: "YUV", Description: "CCIR 601 4:1:1 or 4:2:2", Single: true, Decode: decodeYUV, Encode: encodeYUV},
 	)
