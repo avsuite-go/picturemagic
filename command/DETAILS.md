@@ -31,8 +31,8 @@ The options `-extract` and `file[50x50]` call the functions of `-crop` and `-res
 
 ## Tools
 
-`identify`, `convert`, `mogrify`, `compare`, `composite` and `stream` are tools with their own rules. The name of the tool is the first argument. `command.RegisterTool`
-adds a tool. `convert` has the usual rules, but it replaces percent escapes only in the options for texts, such as `-set`.
+`identify`, `convert`, `mogrify`, `compare`, `composite`, `stream` and `conjure` are tools with their own rules. The name of the tool is the
+first argument. `command.RegisterTool` adds a tool. `convert` has the usual rules, but it replaces percent escapes only in the options for texts, such as `-set`.
 
 `identify` and `mogrify` work on one file after the other with `Session.files`. All options before the name of a file change its
 images. The operations for the full list come after the operations for single images. An error in one file does not stop the work on
@@ -54,6 +54,19 @@ numbers. The options `-blur` and `-unsharp` do this too, and they also change th
 `stream` writes the samples of each file when it reads the file. Thus an option after a file has no effect on it. The area of `-extract` or
 of a name such as `a.png[50x50+10+10]` is a part of the image, and the tool never changes the size of the image. See the
 [details of the package](../stream/DETAILS.md).
+
+`conjure` does scripts in an XML language. See the [details of the package](msl/DETAILS.md).
+
+## Scripts
+
+`Session.Script` does the options in a file for the option `-script`. The rules for spaces, quotes and `\` are almost those of a shell. A
+comment starts with `#`, or with `:` or `@` in the first column. A script has no output file at its end, thus it uses `-write`. All
+arguments after the name of the script have no effect. If the name of the program ends with `script`, its first argument is a script.
+
+## Measurement of a command line
+
+`-bench N` does the command line N times with one processor, then with two processors, and so on. `-concurrent` does the command lines at
+the same time. After the time of `-duration`, no command line starts. These options are in `cmd/picmagic/benchmark.go`.
 
 ## Security rules and limits
 
@@ -82,9 +95,14 @@ go run ./internal/tools/options PATH_TO_IMAGEMAGICK_SOURCE
 - The skewness of a symmetrical distribution is 0. ImageMagick can show a very small number, such as 1e-20.
 - After an error in one file, `identify` shows the information of the subsequent files. ImageMagick does not show it.
 - `mogrify` and `identify` do not permit parentheses.
+- `identify` shows the message that `-moments` and `-features` have a replacement. ImageMagick shows it only for
+  `magick`.
 - With `-verbose`, `mogrify` shows the name of the new file, and not the name of the temporary file.
 - `composite` writes no file after an error in the composition. ImageMagick writes the unchanged canvas. Thus `composite -distort` operates in
   the port, but it always gives an error in ImageMagick.
+- `-process` has only the operation `analyze`. ImageMagick can also load binary files with other operations.
+- The messages of `-bench` do not have the time of the processor.
+- An error in a script shows the line, but not the column.
 - An unmatched bracket in a percent escape is always an error.
 
 ## Measured speed

@@ -5,7 +5,6 @@ command,+attenuate,done,,
 command,+authenticate,partial,,Only the setting. No operation uses it
 command,+background,done,,
 command,+bias,done,,
-command,+black-point-compensation,partial,,Only the setting. No operation uses it
 command,+blue-primary,done,,
 command,+bordercolor,done,,
 command,+cache,done,,
@@ -32,6 +31,7 @@ command,+duplicate,done,,
 command,+encoding,partial,,Only the setting. No operation uses it
 command,+endian,done,,
 command,+extract,done,,
+command,+features,done,,
 command,+fill,partial,,Not all operations that use it are there
 command,+filter,done,,
 command,+font,partial,,Only the setting. No operation uses it
@@ -55,6 +55,7 @@ command,+label,done,,
 command,+level,done,,
 command,+level-colors,done,,
 command,+loop,done,,
+command,+moments,done,,
 command,+monochrome,done,,
 command,+negate,done,,
 command,+noise,done,,
@@ -113,7 +114,6 @@ command,-auto-orient,done,,
 command,-auto-threshold,done,,
 command,-background,done,,
 command,-bias,done,,
-command,-black-point-compensation,partial,,Only the setting. No operation uses it
 command,-black-threshold,done,,
 command,-blue-primary,done,,
 command,-blur,done,,
@@ -123,7 +123,7 @@ command,-cache,done,,
 command,-caption,done,,
 command,-cdl,done,,
 command,-channel,partial,,Resize and the depth do not use it
-command,-channel-fx,partial,,Without the masks and the channels after alpha
+command,-channel-fx,partial,,Without meta channels
 command,-chop,done,,
 command,-clahe,done,,
 command,-clamp,done,,
@@ -166,6 +166,7 @@ command,-evaluate-sequence,done,,
 command,-extent,done,,
 command,-extract,done,,
 command,-family,partial,,Only the setting. No operation uses it
+command,-features,done,,
 command,-fill,partial,,Not all operations that use it are there
 command,-filter,done,,
 command,-flatten,done,,
@@ -183,7 +184,7 @@ command,-gravity,partial,,Not all operations that use it are there
 command,-grayscale,done,,
 command,-green-primary,done,,
 command,-hald-clut,done,,
-command,-identify,partial,,"Without moments, features, locations and clipping paths"
+command,-identify,partial,,"Without locations and clipping paths"
 command,-illuminant,done,,
 command,-insert,done,,
 command,-intensity,done,,
@@ -204,6 +205,7 @@ command,-list,partial,,Not all lists
 command,-log,partial,,Only the setting. No operation uses it
 command,-loop,done,,
 command,-modulate,done,,
+command,-moments,done,,
 command,-monochrome,done,,
 command,-morphology,done,,
 command,-mosaic,done,,

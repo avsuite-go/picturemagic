@@ -16,9 +16,9 @@
 package operators
 
 import (
+	"errors"
 	"fmt"
 	"strings"
-	"unicode"
 
 	"github.com/avsuite-go/picturemagic/colors"
 	"github.com/avsuite-go/picturemagic/command"
@@ -27,9 +27,6 @@ import (
 	"github.com/avsuite-go/picturemagic/raster"
 	"github.com/avsuite-go/picturemagic/transform"
 )
-
-// maxSpaces is the largest number of color spaces for the metric PHASH.
-const maxSpaces = 6
 
 // init registers the options that compare images.
 func init() {
@@ -41,6 +38,7 @@ func init() {
 		return images, nil
 	}})
 	command.Register("compare", command.Handler{List: compareImages})
+	command.Register("subimage", command.Handler{List: subimage})
 }
 
 // compareImages shows the differences between the first two images. The result is one image with the property "distortion".
@@ -62,6 +60,52 @@ func compareImages(c *command.Call, images []*command.Picture) ([]*command.Pictu
 	return []*command.Picture{m}, nil
 }
 
+// subimage finds the second image in the first image. The result is an image with the value of each position. Its properties tell the best
+// position.
+func subimage(c *command.Call, images []*command.Picture) ([]*command.Picture, error) {
+	if len(images) < 2 {
+		return nil, fmt.Errorf("no such image '%s'", c.Option.Name)
+	}
+	p, small := images[0], images[1]
+	metric := named(c, nil, "metric", "metric", compare.ParseMetric)
+	options := searchOptions(c.Session, p, comparison(c, p))
+	// As in ImageMagick, a metric whose high values are good stops after the first row with a value that is not negative.
+	options.Threshold = new(float64)
+	r, err := compare.Search(side(c, p), side(c, small), metric, options)
+	if errors.Is(err, compare.ErrSmall) {
+		c.Warn(fmt.Errorf("%w '%s'", err, p.File))
+		return images, nil
+	} else if err != nil {
+		return nil, err
+	}
+	result := p.With(r.Map)
+	result.Properties.Set("subimage:similarity", number.Format(r.Value, c.Precision()))
+	result.Properties.Set("subimage:x", fmt.Sprintf("%+d", r.X))
+	result.Properties.Set("subimage:y", fmt.Sprintf("%+d", r.Y))
+	result.Properties.Set("subimage:offset", fmt.Sprintf("%dx%d%+d%+d", small.Width(), small.Height(), r.X, r.Y))
+	return []*command.Picture{result}, nil
+}
+
+// searchOptions returns the settings for the search for a small image.
+//
+// Parameters:
+//   - p: the large image. It can have its own settings.
+//   - o: the settings of the comparison.
+func searchOptions(s *command.Session, p *command.Picture, o compare.Options) compare.SearchOptions {
+	settings := compare.SearchOptions{Options: o, Overlap: compare.UsualOverlap}
+	if text, found := s.Setting(p, "compare:virtual-pixels"); found {
+		settings.InsideOnly = !isTrue(text)
+	}
+	if text, found := s.Setting(p, "compare:subimage-overlap"); found {
+		settings.Overlap, _ = number.Parse(text)
+		if strings.Contains(text, "%") {
+			settings.Overlap /= 100
+		}
+		settings.Overlap = min(max(settings.Overlap, 0), 1)
+	}
+	return settings
+}
+
 // highlight returns the image with the differences. Its property "distortion" is the distance.
 //
 // Parameters:
@@ -73,6 +117,7 @@ func highlight(c *command.Call, p *command.Picture, first, second compare.Side, 
 	style := compare.Style{
 		Different: colorSetting(c, p, "compare:highlight-color", compare.Red),
 		Equal:     colorSetting(c, p, "compare:lowlight-color", compare.White),
+		Hidden:    colorSetting(c, p, "compare:masklight-color", compare.Gray),
 	}
 	style.Method, style.Compose = composeMethod(c.Setting(p, "compose")), composition(c, p)
 	if _, found := c.Setting(p, "compose:clamp"); !found {
@@ -96,19 +141,7 @@ func comparison(c *command.Call, p *command.Picture) compare.Options {
 			*target = *v
 		}
 	}
-	o := compare.Options{Extend: isTrue(extend), Window: &window, Normalize: isTrue(normalize)}
-	if text, found := c.Setting(p, "phash:colorspaces"); found {
-		o.Spaces = []raster.Colorspace{}
-		for name := range strings.FieldsFuncSeq(text, func(r rune) bool { return r == ',' || unicode.IsSpace(r) }) {
-			name, _ = command.MatchName("colorspace", name)
-			space, known := raster.ParseColorspace(name)
-			if !known || len(o.Spaces) == maxSpaces {
-				break
-			}
-			o.Spaces = append(o.Spaces, space)
-		}
-	}
-	return o
+	return compare.Options{Extend: isTrue(extend), Window: &window, Normalize: isTrue(normalize), Spaces: c.HashSpaces(p)}
 }
 
 // side returns an image with its settings for the package compare.

@@ -53,6 +53,8 @@ type Format struct {
 	PrefixOnly bool
 	// Single tells that a file can have only one image. The command line then writes each image to its own file.
 	Single bool
+	// Hidden tells that the list of the formats does not show the format, because it has no pixels.
+	Hidden bool
 	// Generate makes images from the text after the name, such as "red" for "xc:red". It is nil if the format has files.
 	Generate func(text string, o *DecodeOptions) ([]*raster.Image, error)
 	// Decode reads all images of a file. It is nil if the port cannot read the format.
@@ -81,6 +83,8 @@ type DecodeOptions struct {
 	// Open reads the images of a different file, for formats such as "tile:a.png". Its parameter is a file argument. The value nil tells
 	// that the caller does not permit this.
 	Open func(name string) ([]*raster.Image, error)
+	// IPTC is the IPTC profile that the format APP1JPEG puts in the file.
+	IPTC []byte
 
 	used int64 // The number of bytes that the images of the file use.
 }
@@ -176,7 +180,7 @@ func Decode(data []byte, name string, o *DecodeOptions) ([]*raster.Image, error)
 func prepare(o *DecodeOptions) *DecodeOptions {
 	options := DecodeOptions{}
 	if o != nil {
-		options.Limits, options.Defines, options.Open = o.Limits, o.Defines, o.Open
+		options.Limits, options.Defines, options.Open, options.IPTC = o.Limits, o.Defines, o.Open, o.IPTC
 	}
 	if options.Limits == nil {
 		options.Limits = &DefaultLimits

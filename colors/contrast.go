@@ -52,7 +52,7 @@ func power(v, exponent float64) float64 {
 //   - r: the samples that become black and white.
 //   - channels: the channels that change.
 func Level(m *raster.Image, r Range, channels raster.Selection) *raster.Image {
-	m = m.Clone()
+	m = working(m)
 	level(m, r, channels)
 	return m
 }
@@ -60,10 +60,30 @@ func Level(m *raster.Image, r Range, channels raster.Selection) *raster.Image {
 // level does the work of [Level], but changes the image itself.
 func level(m *raster.Image, r Range, channels raster.Selection) {
 	factor, exponent := number.Reciprocal(r.White-r.Black), number.Reciprocal(r.gamma())
-	change(m, channels, func(v float64) float64 {
-		return clamp(store(raster.Max * power(factor*(v-r.Black), exponent)))
-	})
+	changeLimited(m, channels, func(v float64) float64 { return raster.Max * power(factor*(v-r.Black), exponent) })
 }
+
+// changeLimited is the same as [change], but it also limits the samples. ImageMagick does this in a second pass, thus a write mask has
+// an effect after each of them.
+//
+// Parameters:
+//   - m: the image. The function changes it, and uses its write mask.
+//   - channels: the channels that change.
+//   - f: the function.
+func changeLimited(m *raster.Image, channels raster.Selection, f func(float64) float64) {
+	if m.WriteMask == nil {
+		change(m, channels, func(v float64) float64 { return clamp(store(f(v))) })
+		return
+	}
+	for _, pass := range []func(float64) float64{f, clamp} {
+		before := m.Clone()
+		change(m, channels, pass)
+		m.Restore(before, m.WriteMask, channels)
+	}
+}
+
+// working returns a copy of an image for [changeLimited]. The copy has the same masks.
+func working(m *raster.Image) *raster.Image { return m.Clone().SetMasks(m.ReadMask, m.WriteMask) }
 
 // Compress is the opposite of [Level]. It decreases the contrast. Black becomes r.Black, and white becomes r.White.
 //
@@ -92,10 +112,12 @@ func compress(m *raster.Image, r Range, channels raster.Selection) {
 //   - opposite: use [Compress].
 //   - channels: the channels that change.
 func LevelColors(m *raster.Image, black, white raster.Color, opposite bool, channels raster.Selection) (*raster.Image, error) {
-	var err error
-	if m, err = screenLike(m, m.Space.IsGray()); err != nil {
+	read, write := m.ReadMask, m.WriteMask
+	m, err := screenLike(m, m.Space.IsGray())
+	if err != nil {
 		return nil, err
 	}
+	m = m.SetMasks(read, write)
 	low, high := parts(black), parts(white)
 	for _, c := range m.Channels() {
 		if !m.Changes(channels, c) {
@@ -160,7 +182,7 @@ func separately(m *raster.Image, channels raster.Selection, work func(raster.Sel
 //   - m: the image. It does not change.
 //   - channels: the channels that change. If the selection is not the usual one, each channel has its own limits.
 func AutoLevel(m *raster.Image, channels raster.Selection) *raster.Image {
-	m = m.Clone()
+	m = working(m)
 	separately(m, channels, func(s raster.Selection) {
 		low, high, n := math.Inf(1), math.Inf(-1), len(m.Channels())
 		for _, offset := range m.Offsets(s) {
@@ -187,23 +209,22 @@ func AutoLevel(m *raster.Image, channels raster.Selection) *raster.Image {
 //   - m: the image. It does not change.
 //   - channels: the channels that change. If the selection is not the usual one, each channel gets its own change.
 func AutoGamma(m *raster.Image, channels raster.Selection) *raster.Image {
-	m = m.Clone()
+	m = working(m)
 	separately(m, channels, func(s raster.Selection) {
 		exponent := math.Log(mean(m, s)*scale) / math.Log(0.5)
 		factor := number.Reciprocal(exponent)
-		change(m, s, func(v float64) float64 {
-			return clamp(store(raster.Max * power(number.Reciprocal(raster.Max)*v, factor)))
-		})
+		changeLimited(m, s, func(v float64) float64 { return raster.Max * power(number.Reciprocal(raster.Max)*v, factor) })
 	})
 	return m
 }
 
-// mean returns the mean of the samples.
+// mean returns the mean of the samples. It uses only the pixels that the read mask accepts.
 //
 // Parameters:
 //   - m: the image.
 //   - channels: the channels that the function uses.
 func mean(m *raster.Image, channels raster.Selection) float64 {
+	m = m.Visible()
 	n, offsets, total := len(m.Channels()), m.Offsets(channels), 0.0
 	for _, offset := range offsets {
 		// The C program adds numbers with 80 bits. The second number has the part that a sum with 64 bits loses.
@@ -215,7 +236,7 @@ func mean(m *raster.Image, channels raster.Selection) float64 {
 			lost += (sum - (next - rest)) + (v - rest)
 			sum = next
 		}
-		total += (sum + lost) / (float64(m.Width()) * float64(m.Height()))
+		total += (sum + lost) / (float64(max(m.Width(), 1)) * float64(m.Height()))
 	}
 	return total / float64(max(len(offsets), 1))
 }
@@ -227,7 +248,7 @@ func mean(m *raster.Image, channels raster.Selection) float64 {
 //   - black, white: the number of pixels that become black and white.
 //   - channels: the channels that change.
 func LinearStretch(m *raster.Image, black, white float64, channels raster.Selection) *raster.Image {
-	m = m.Clone()
+	m = working(m)
 	counts := histogram(m, Meter(m))
 	low := min(edge(counts, func(sum float64) bool { return sum >= black }, false), raster.Max)
 	high := edge(counts, func(sum float64) bool { return sum >= white }, true)
@@ -397,10 +418,11 @@ func colorSpace(m *raster.Image) raster.Colorspace {
 //   - f: the function that gets the channel, the brightness and the sample.
 func threshold(m *raster.Image, space raster.Colorspace, channels raster.Selection,
 	f func(c raster.Channel, light, v float64) float64) (*raster.Image, error) {
-	m, err := Convert(m, space, Options{})
+	converted, err := Convert(m, space, Options{})
 	if err != nil {
 		return nil, err
 	}
+	m = unmasked(converted)
 	m.Type = raster.TypeUnknown
 	brightness, offsets := Meter(m), m.Offsets(channels)
 	eachPixel(m, func(p []float32) {
@@ -413,7 +435,16 @@ func threshold(m *raster.Image, space raster.Colorspace, channels raster.Selecti
 			p[i] = float32(store(f(m.Channels()[i], light, v)))
 		}
 	})
-	return m, nil
+	return m.Protect(converted, channels)
+}
+
+// unmasked returns an image for the next step of an operation. If the image has a write mask, the result is a copy without it. The
+// function [raster.Image.Protect] can then use the image after the step.
+func unmasked(m *raster.Image) *raster.Image {
+	if m.WriteMask == nil {
+		return m.SetMasks(nil, nil)
+	}
+	return m.Clone()
 }
 
 // eachPixel is the same as [raster.Image.EachPixel].

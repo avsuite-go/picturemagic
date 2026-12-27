@@ -47,6 +47,7 @@ func Replace(m *raster.Image, target, color Spec, o MatchOptions) (*raster.Image
 			return nil, err
 		}
 	}
+	result = unmasked(result)
 	result.Type = raster.TypeUnknown
 	matcher := raster.NewMatcher(result, conform(result, target, o.Convert), o.Fuzz, 0)
 	values, channels := parts(conform(result, color, o.Convert)), result.Channels()
@@ -94,17 +95,19 @@ func conform(m *raster.Image, s Spec, o Options) raster.Color {
 //   - target: the color to find. The function does not convert it to the color space of the image.
 //   - o: the settings. The selected channels and the conversion have no effect.
 func Hide(m *raster.Image, target raster.Color, o MatchOptions) (*raster.Image, error) {
-	result, err := m.Arrange(m.Space, raster.Alpha)
+	blended, err := m.Blended()
 	if err != nil {
 		return nil, err
 	}
+	result := blended.Clone()
+	result.Type = raster.TypeUnknown
 	matcher, alpha := raster.NewMatcher(result, target, o.Fuzz, 0), result.Offset(raster.Alpha)
 	eachPixel(result, func(p []float32) {
 		if matcher.Match(p) != o.Opposite {
 			p[alpha] = 0
 		}
 	})
-	return result, nil
+	return result.Protect(blended, 0)
 }
 
 // ColorThreshold makes the pixels white if all their components are in a range, and all other pixels black.

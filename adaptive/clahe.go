@@ -59,12 +59,19 @@ func Contrast(m *raster.Image, o ContrastOptions) (*raster.Image, error) {
 	if o.Limit != 1 {
 		g.equalize(o.Limit)
 	}
+	before := lab
+	if m.WriteMask != nil {
+		lab = lab.Clone()
+	}
 	light, n := lab.Offset(raster.Red), len(lab.Channels())
 	for y := range lab.Height() {
 		row := lab.Row(y)
 		for x, v := range g.line(top + y)[left : left+lab.Width()] {
 			row[x*n+light] = float32(v)
 		}
+	}
+	if lab, err = lab.Protect(before, 0); err != nil {
+		return nil, err
 	}
 	return colors.Convert(lab, m.Space, colors.Options{})
 }

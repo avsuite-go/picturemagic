@@ -40,6 +40,9 @@ one time. The formats PATTERN and TILE use it.
 
 An operation must use `Image.Offsets` or `Image.Changes` to find the channels that it changes. They include the mode.
 
+The write mask of the canvas protects its pixels. `Copy` and `Intensity` do not use the pixels that the read mask of the source hides. Refer
+to [the details of `raster`](../raster/DETAILS.md).
+
 These differences from the C program stay:
 
 - `Remove` deletes the alpha channel if the background color is opaque. The C program keeps the channel if the user wrote the color

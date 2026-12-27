@@ -52,7 +52,7 @@ func Append(list []Layer, d Direction) (*raster.Image, error) {
 	at := 0
 	for _, layer := range list {
 		x, y := d.position(canvas, layer, at)
-		if canvas, err = composite.Draw(canvas, layer.Image, composite.Copy, composite.Options{X: x, Y: y}); err != nil {
+		if canvas, err = composite.Draw(canvas, layer.SetMasks(nil, nil), composite.Copy, composite.Options{X: x, Y: y}); err != nil {
 			return nil, err
 		}
 		at += d.length(layer.Image)

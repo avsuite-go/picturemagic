@@ -43,10 +43,20 @@ func (m *Image) Direct(alpha, color bool) (*Image, error) {
 	if space == m.Space && alpha == m.Has(Alpha) && !m.Has(Index) && m.Palette == nil {
 		return m, nil
 	}
+	var more []Channel
 	if alpha {
-		return m.Arrange(space, Alpha)
+		more = []Channel{Alpha}
 	}
-	return m.Arrange(space)
+	for _, c := range []Channel{MaskRead, MaskWrite} { // Refer to [Image.Together].
+		if m.Has(c) {
+			more = append(more, c)
+		}
+	}
+	result, err := m.Arrange(space, more...)
+	if err != nil {
+		return nil, err
+	}
+	return result.withMasks(m), nil
 }
 
 // Blended returns an image with an alpha channel that has the mode [AlphaBlend], and without a palette. If the image has no such alpha
@@ -55,23 +65,48 @@ func (m *Image) Direct(alpha, color bool) (*Image, error) {
 // If no change is necessary, the result is the image itself.
 func (m *Image) Blended() (*Image, error) {
 	result, err := m.Direct(true, false)
-	if err != nil || m.AlphaMode == AlphaBlend || !m.Has(Alpha) {
+	if err != nil || m.Has(Alpha) && m.AlphaMode == AlphaBlend || !m.Has(Alpha) && m.WriteMask == nil {
 		return result, err
 	}
 	if result == m {
-		result = m.Clone()
+		result = m.Clone().withMasks(m)
 	}
 	result.AlphaMode = AlphaBlend
-	for i := result.Offset(Alpha); i < len(result.Pix); i += len(result.channels) {
-		result.Pix[i] = Max
-	}
+	result.FillAlpha(Max, !m.Has(Alpha))
 	return result, nil
+}
+
+// WithAlpha returns an image with an alpha channel and without a palette. If the image has no alpha channel, all pixels of the result are
+// opaque. But if the image has a mask, they are transparent, because the operation after this one cannot change all of them.
+func (m *Image) WithAlpha() (*Image, error) {
+	result, err := m.Direct(true, false)
+	if err != nil || m.Has(Alpha) || m.ReadMask == nil && m.WriteMask == nil {
+		return result, err
+	}
+	result.Map(Select(Alpha), func(float32) float32 { return 0 })
+	return result, nil
+}
+
+// FillAlpha gives the same alpha value to all pixels, and changes the image itself. If the image has a write mask, ImageMagick changes
+// only the pixels that the mask protects from other operations.
+//
+// Parameters:
+//   - value: the alpha value.
+//   - isNew: the image did not have an alpha channel before. It is then transparent in the pixels that do not get the value.
+func (m *Image) FillAlpha(value float32, isNew bool) {
+	for i, j := 0, m.Offset(Alpha); j < len(m.Pix); i, j = i+1, j+len(m.channels) {
+		if m.WriteMask == nil || m.WriteMask[i] > Max/2 {
+			m.Pix[j] = value
+		} else if isNew {
+			m.Pix[j] = 0
+		}
+	}
 }
 
 // Arrange returns an image with the same samples but with other channels. It does not convert the samples to the new color space.
 //
 // A gray image gives equal samples to the three color channels. If the gray image is the result, it gets the samples of red. A
-// new alpha channel is opaque. The result has a palette only if it has the channel [Index].
+// new alpha channel is opaque. The result has a palette only if it has the channel [Index]. It has no masks.
 //
 // Parameters:
 //   - space: the color space of the result.
@@ -90,7 +125,7 @@ func (m *Image) Arrange(space Colorspace, more ...Channel) (*Image, error) {
 	// Copy one channel at a time. The offset -1 is for a new alpha channel.
 	n, step := len(m.channels), len(result.channels)
 	r, g, b := m.ColorOffsets()
-	from := [channelCount]int{r, g, b, m.Offset(Black), m.Offset(Alpha), m.Offset(Index)}
+	from := [channelCount]int{r, g, b, m.Offset(Black), m.Offset(Alpha), m.Offset(Index), m.Offset(MaskRead), m.Offset(MaskWrite)}
 	for to, channel := range result.channels {
 		source := from[channel]
 		for i, j := to, source; i < len(result.Pix); i, j = i+step, j+n {

@@ -135,7 +135,7 @@ var lines = [][]string{
 	{"noise.ppm", "-define", "color:illuminant=D50", "-colorspace", "lab", "-set", "colorspace", "srgb", "out.ppm"}, {"noise.ppm", "-set", "colorspace", "gray", "out.ppm"},
 	{"noise.ppm", "-monochrome", "out.pbm"}, {"noise.ppm", "-type", "grayscale", "out.ppm"}, {"noise.ppm", "-depth", "3", "out.ppm"}, {"noise.ppm", "+depth", "out.ppm"},
 	{"noise.ppm", "-normalize", "out.ppm"}, {"noise.ppm", "-contrast-stretch", "5%x10%", "out.ppm"}, {"noise.ppm", "-contrast-stretch", "2", "out.ppm"},
-	{"noise.ppm", "-threshold", "40%", "out.ppm"}, {"noise.ppm", "+threshold", "out.ppm"}, {"noise.ppm", "-remap", "red.ppm", "out.ppm"}, {"noise.ppm", "red.ppm", "+remap", "out.pam"},
+	{"noise.ppm", "-threshold", "40%", "out.ppm"}, {"noise.ppm", "+threshold", "out.ppm"}, {"noise.ppm", "-remap", "red.ppm", "-write", "info:", "out.ppm"}, {"noise.ppm", "red.ppm", "+remap", "out.pam"},
 	// The color tables.
 	{"noise.ppm", "gray.pgm", "-clut", "out.ppm"}, {"noise.ppm", "red.ppm", "gray.pgm", "-clut", "out.ppm"}, {"noise.ppm", "-clut", "out.ppm"},
 	{"gray.pgm", "noise.ppm", "-interpolate", "catrom", "-virtual-pixel", "tile", "-clut", "out.ppm"}, {"noise.ppm", "-hald-clut", "out.ppm"},
@@ -480,6 +480,9 @@ func TestModules(t *testing.T) {
 		}
 	}
 	for _, f := range format.All() {
+		if f.Module == "JBIG" {
+			continue // The reference build does not have the library for this module.
+		}
 		group, found := want[f.Name]
 		if !found {
 			group = f.Name
