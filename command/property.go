@@ -117,7 +117,13 @@ var properties = map[string]property{
 		if p.Has(raster.Alpha) {
 			alpha = "a"
 		}
-		return strings.ToLower(fmt.Sprintf("%v%s %d.0", p.Space, alpha, len(p.Channels())))
+		count := len(p.Channels())
+		for _, mask := range [][]float32{p.ReadMask, p.WriteMask} {
+			if mask != nil {
+				count++
+			}
+		}
+		return strings.ToLower(fmt.Sprintf("%v%s %d.0", p.Space, alpha, count))
 	},
 	"colors":     letters['k'],
 	"colorspace": func(_ *Session, p *Picture) string { return p.Space.String() },

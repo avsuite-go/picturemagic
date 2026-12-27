@@ -111,7 +111,7 @@ func SetAlpha(m *raster.Image, change AlphaChange, channels raster.Selection) (*
 	case AlphaDisassociate:
 		return disassociate(m, channels)
 	case AlphaCopy:
-		m, err := m.Direct(true, false)
+		m, err := m.WithAlpha()
 		if err != nil {
 			return nil, err
 		}
@@ -168,10 +168,11 @@ func dropAlpha(m *raster.Image) (*raster.Image, error) {
 		return nil, err
 	}
 	result.AlphaMode = raster.AlphaBlend
-	return result, nil
+	return result.SetMasks(m.ReadMask, m.WriteMask), nil
 }
 
-// fillAlpha returns a copy of the image with the same alpha value in all pixels.
+// fillAlpha returns a copy of the image with the same alpha value in all pixels. Refer to
+// [raster.Image.FillAlpha] for an image with a write mask.
 //
 // Parameters:
 //   - value: the alpha value.
@@ -181,8 +182,8 @@ func fillAlpha(m *raster.Image, value float32) (*raster.Image, error) {
 		return nil, err
 	}
 	result.AlphaMode = raster.AlphaBlend
-	alpha := result.Offset(raster.Alpha)
-	result.EachPixel(func(p []float32) { p[alpha] = value })
+	result = result.SetMasks(m.ReadMask, m.WriteMask)
+	result.FillAlpha(value, !m.Has(raster.Alpha))
 	return result, nil
 }
 
@@ -198,6 +199,7 @@ func copyDirect(m *raster.Image, channels raster.Selection) (*raster.Image, []in
 	if result == m {
 		result = m.Clone()
 	}
+	result = result.SetMasks(nil, nil) // The caller changes the samples.
 	result.Type = raster.TypeUnknown
 	alpha := result.Offset(raster.Alpha)
 	places := slices.DeleteFunc(result.Offsets(channels), func(i int) bool { return i == alpha })
@@ -279,6 +281,9 @@ func extract(m *raster.Image, channels raster.Selection) (*raster.Image, error) 
 	if alpha < 0 {
 		return result, nil
 	}
+	if result, err = result.Protect(m, channels); err != nil {
+		return nil, err
+	}
 	return dropAlpha(result)
 }
 
@@ -298,6 +303,7 @@ func onBackground(m *raster.Image) (*raster.Image, []float32, error) {
 	if result == m {
 		result = m.Clone()
 	}
+	result = result.SetMasks(nil, nil) // The caller changes the samples.
 	color := transform.Conform(m.Background, m.Space)
 	result.Type = raster.TypeUnknown
 	values := [...]float32{raster.Red: color.Red, raster.Green: color.Green, raster.Blue: color.Blue, raster.Black: color.Black,
@@ -343,6 +349,9 @@ func remove(m *raster.Image) (*raster.Image, error) {
 		}
 		p[alpha] = float32(raster.Max * total)
 	})
+	if result, err = result.Protect(m, 0); err != nil {
+		return nil, err
+	}
 	if m.Background.Alpha == raster.Max {
 		return dropAlpha(result)
 	}

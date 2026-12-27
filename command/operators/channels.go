@@ -64,5 +64,8 @@ func combine(c *command.Call, list []*command.Picture) ([]*command.Picture, erro
 	if err != nil {
 		return nil, err
 	}
+	if m, err = m.Protect(list[0].Image, list[0].Selection); err != nil {
+		return nil, err
+	}
 	return []*command.Picture{list[0].With(m)}, nil
 }

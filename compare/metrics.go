@@ -58,23 +58,24 @@ var metrics = [...]struct {
 	measure  func(p *pair, o *Options) (Result, error) // The function, or nil for a metric with only the sums of the differences.
 	simple   distance                                  // The function for the sums of the differences, if measure is nil.
 	likeness bool                                      // The function returns a larger value for images that are more equal.
+	full     bool                                      // The function divides by the number of all pixels, also with a read mask.
 }{
-	Undefined:                  {"Undefined", nil, rootMeanSquared, false},
-	Absolute:                   {"AE", nil, absolute, false},
-	DotProductCorrelation:      {"DPC", correlation, nil, true},
-	StructuralDissimilarity:    {"DSSIM", unlikeness, nil, false},
-	Fuzz:                       {"Fuzz", nil, fuzz, false},
-	MeanAbsolute:               {"MAE", nil, meanAbsolute, false},
-	MeanPerPixel:               {"MEPP", nil, meanAbsolute, false},
-	MeanSquared:                {"MSE", nil, meanSquared, false},
-	NormalizedCrossCorrelation: {"NCC", correlation, nil, true},
-	PeakAbsolute:               {"PAE", nil, peak, false},
-	DifferentPixels:            {"PDC", nil, differentPixels, false},
-	PhaseCorrelation:           {"PHASE", edges, nil, true},
-	PerceptualHash:             {"PHASH", perceptual, nil, false},
-	PeakSignalToNoise:          {"PSNR", nil, peakSignalToNoise, true},
-	RootMeanSquared:            {"RMSE", nil, rootMeanSquared, false},
-	StructuralSimilarity:       {"SSIM", structure, nil, true},
+	Undefined:                  {"Undefined", nil, rootMeanSquared, false, false},
+	Absolute:                   {"AE", nil, absolute, false, true},
+	DotProductCorrelation:      {"DPC", correlation, nil, true, false},
+	StructuralDissimilarity:    {"DSSIM", unlikeness, nil, false, false},
+	Fuzz:                       {"Fuzz", nil, fuzz, false, false},
+	MeanAbsolute:               {"MAE", nil, meanAbsolute, false, false},
+	MeanPerPixel:               {"MEPP", nil, meanAbsolute, false, false},
+	MeanSquared:                {"MSE", nil, meanSquared, false, false},
+	NormalizedCrossCorrelation: {"NCC", correlation, nil, true, false},
+	PeakAbsolute:               {"PAE", nil, peak, false, false},
+	DifferentPixels:            {"PDC", nil, differentPixels, false, true},
+	PhaseCorrelation:           {"PHASE", edges, nil, true, false},
+	PerceptualHash:             {"PHASH", perceptual, nil, false, false},
+	PeakSignalToNoise:          {"PSNR", nil, peakSignalToNoise, true, false},
+	RootMeanSquared:            {"RMSE", nil, rootMeanSquared, false, false},
+	StructuralSimilarity:       {"SSIM", structure, nil, true, false},
 }
 
 // String returns the name that ImageMagick uses.
@@ -220,6 +221,9 @@ func (m Metric) measure(p *pair, o *Options) (Result, error) {
 	sums := sum(p, func() *errorSums { return &errorSums{channels: make([]errorSum, len(p.channels))} },
 		func(total *errorSums, r *row) { total.addRow(r, p.limit) }, (*errorSums).add)
 	area := float64(p.width) * float64(p.height)
+	if !metrics[m].full {
+		area = p.area()
+	}
 	result := Result{Values: make([]float64, len(p.channels))}
 	all := sums.all()
 	for c := range sums.channels {
