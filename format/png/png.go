@@ -103,7 +103,8 @@ func init() {
 		format.Register(&f)
 	}
 	format.Register(&format.Format{
-		Name: "MNG", Description: "Multiple-image Network Graphics", MIME: "video/x-mng", Decode: decodeAnimation, Encode: encodeAnimation,
+		Name: "MNG", Module: "PNG", Description: "Multiple-image Network Graphics", MIME: "video/x-mng",
+		Decode: decodeAnimation, Encode: encodeAnimation,
 		Detect: func(start []byte) bool { return bytes.HasPrefix(start, []byte(animationSignature)) },
 	})
 }

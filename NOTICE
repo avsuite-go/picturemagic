@@ -6,6 +6,8 @@ PictureMagic is a port of ImageMagick to Go. It includes software that ImageMagi
 
 PictureMagic is not the official ImageMagick project. ImageMagick Studio LLC does not support or approve it.
 
+This software is based in part on the work of the Independent JPEG Group.
+
 The remaining part of this file is the NOTICE file of ImageMagick 7.1.2-39, without changes.
 
 * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * *

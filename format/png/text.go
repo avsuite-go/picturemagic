@@ -17,7 +17,6 @@ package png
 
 import (
 	"bytes"
-	"path"
 	"strings"
 
 	"github.com/avsuite-go/picturemagic/raster"
@@ -122,23 +121,4 @@ func parseRawProfile(value string) []byte {
 		}
 	}
 	return profile
-}
-
-// isMember tells if a name is in a list with commas or spaces. The names in the list can have the wildcards "*" and "?". The
-// character "!" before a name excludes it. The function ignores the case of the letters.
-//
-// Parameters:
-//   - name: the name.
-//   - list: the list.
-func isMember(name, list string) bool {
-	name = strings.ToLower(name)
-	for _, pattern := range strings.FieldsFunc(strings.ToLower(list), func(r rune) bool { return r == ',' || r == ' ' }) {
-		if pattern[0] == '!' && pattern[1:] == name {
-			return false
-		}
-		if found, _ := path.Match(pattern, name); found {
-			return true
-		}
-	}
-	return false
 }

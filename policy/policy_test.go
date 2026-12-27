@@ -120,14 +120,8 @@ func TestLinks(t *testing.T) {
 	}
 }
 
-// TestValues examines the texts for limits and times.
+// TestValues examines the texts for times.
 func TestValues(t *testing.T) {
-	for text, want := range map[string]float64{"8KP": 8000, "512MiB": 512 << 20, "1e3": 1000, "2k": 2000, "3hB": 300, "5B": 5, "7%": 7, "x": 0,
-		"1GB": 1e9, "4Ki": 4096, "2P": 2e15} {
-		if got := Size(text); got != want {
-			t.Errorf("%s is %v", text, got)
-		}
-	}
 	for text, want := range map[string]int64{"90": 90, "2 hours": 7200, "3DAYS": 259200, "-1": 0, "unlimited": Unlimited, "1e30": Unlimited, "1.5 min": 1,
 		"1.5 minutes": 90} {
 		if got := Time.parse(text); got != want {

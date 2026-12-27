@@ -81,7 +81,7 @@ func (l Limit) parse(text string) int64 {
 	case l == Time:
 		return toInteger(duration(text))
 	}
-	return toInteger(Size(text))
+	return toInteger(number.ParseSize(text))
 }
 
 // toInteger changes a number to an integer from 0 to [Unlimited].
@@ -93,26 +93,6 @@ func toInteger(v float64) int64 {
 		return Unlimited
 	}
 	return int64(v)
-}
-
-// Size reads a number with a prefix, such as "512MiB", "8KP" or "1e6". The result is 0 if there is no number.
-func Size(text string) float64 {
-	v, n := number.Parse(text)
-	if n == 0 || n == len(text) {
-		return v
-	}
-	i := strings.IndexByte("KMGTPEZYRQ", text[n])
-	switch {
-	case i >= 0 && strings.HasPrefix(text[n+1:], "i"):
-		return v * math.Pow(1024, float64(i+1))
-	case i >= 0:
-		return v * math.Pow(1000, float64(i+1))
-	case text[n] == 'k':
-		return v * 1000
-	case text[n] == 'h':
-		return v * 100
-	}
-	return v
 }
 
 // periods has the units of time, with their number of seconds.
@@ -215,7 +195,7 @@ func (r *Resources) Set(l Limit, v int64) {
 //   - text: the text.
 func (r *Resources) Parse(l Limit, text string) error {
 	if !strings.EqualFold(text, "unlimited") {
-		v := Size(text)
+		v := number.ParseSize(text)
 		if l == Time {
 			v = duration(text)
 		}

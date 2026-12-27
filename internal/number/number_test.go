@@ -34,3 +34,15 @@ func TestParse(t *testing.T) {
 		t.Errorf("Parse(nano) = %v, %d", value, n)
 	}
 }
+
+// TestParseSize examines the prefixes of a number of bytes.
+func TestParseSize(t *testing.T) {
+	for text, want := range map[string]float64{
+		"": 0, "100": 100, "50%": 50, "1.5KB": 1500, "2k": 2000, "3MB": 3e6, "4 MB": 4, "2KiB": 2048, "1MiB": 1 << 20, "7B": 7, "5m": 5,
+		"8KP": 8000, "512MiB": 512 << 20, "1e3": 1000, "3hB": 300, "7%": 7, "x": 0, "1GB": 1e9, "4Ki": 4096, "2P": 2e15,
+	} {
+		if value := ParseSize(text); value != want {
+			t.Errorf("ParseSize(%q) = %v and not %v", text, value, want)
+		}
+	}
+}

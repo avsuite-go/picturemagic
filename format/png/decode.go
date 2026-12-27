@@ -287,7 +287,7 @@ func (d *decoder) ancillary(c chunk, late bool) error {
 		case "sRGB":
 			d.colors.addStandard(c.data)
 		case "iCCP":
-			if !isMember("ICC", d.skipProfiles) {
+			if !format.IsMember("ICC", d.skipProfiles) {
 				d.colors.addProfile(c.data, d.colorType)
 			}
 		}
@@ -596,7 +596,7 @@ func (d *decoder) setTexts(m *raster.Image) {
 	profiles := 0
 	for _, t := range d.texts {
 		if len(t.key) >= len(rawProfilePrefix) && t.key[:len(rawProfilePrefix)] == rawProfilePrefix {
-			if name := t.key[len(rawProfilePrefix):]; !isMember(name, d.skipProfiles) {
+			if name := t.key[len(rawProfilePrefix):]; !format.IsMember(name, d.skipProfiles) {
 				m.SetProfile(name, parseRawProfile(t.value))
 				profiles++
 			}
