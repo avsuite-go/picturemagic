@@ -137,7 +137,7 @@ format,J2C,rw
 format,J2K,rw
 format,JBG,rw
 format,JBIG,rw
-format,JNG,
+format,JNG,rw
 format,JNX,r
 format,JP2,rw
 format,JPC,rw

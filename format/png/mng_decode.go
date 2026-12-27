@@ -37,6 +37,7 @@ const (
 	simplicityValid        = 1 // The other bits are correct.
 	simplicityFrames       = 2 // There are chunks for the frames and for the positions.
 	simplicityTransparency = 8
+	simplicityJPEG         = 16 // There are JNG images.
 )
 
 const (
@@ -153,7 +154,7 @@ func decodeAnimation(s *format.Source, o *format.DecodeOptions) ([]*raster.Image
 		if c.name == "MEND" {
 			break
 		}
-		if c.name == "IHDR" {
+		if c.name == "IHDR" || c.name == "JHDR" {
 			*s = start
 			err = a.image()
 		} else {
@@ -272,8 +273,8 @@ func (a *animation) chunk(c chunk) error {
 		}
 	case "MAGN":
 		return a.setMagnification(data)
-	case "JHDR", "DHDR", "BASI", "CLON", "PAST", "SHOW":
-		return format.ErrUnsupported // Also ImageMagick has only JHDR, and that only with a library for JPEG.
+	case "DHDR", "BASI", "CLON", "PAST", "SHOW":
+		return format.ErrUnsupported // Also ImageMagick does not have them.
 	default:
 		a.shared.set(c)
 	}
@@ -511,7 +512,12 @@ func (a *animation) image() error {
 	if a.layer != nil {
 		d.defaultBackground, a.layer = a.background, nil
 	}
-	m, err := d.decode(a.Source)
+	var m *raster.Image
+	if h.name == "JHDR" {
+		m, err = d.decodeJNG(a.Source)
+	} else {
+		m, err = d.decode(a.Source)
+	}
 	if err != nil {
 		return err
 	}
