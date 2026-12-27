@@ -21,6 +21,7 @@ import (
 	"math"
 
 	"github.com/avsuite-go/picturemagic/geometry"
+	"github.com/avsuite-go/picturemagic/internal/number"
 	"github.com/avsuite-go/picturemagic/internal/parallel"
 	"github.com/avsuite-go/picturemagic/raster"
 )
@@ -317,7 +318,7 @@ func mixColors(pixel []float64, other []float32, part float64, alpha int) {
 	}
 	front, back = unit*front, unit*back
 	sum := max(min(front+back, 1), 0)
-	scale := reciprocal(sum)
+	scale := number.Reciprocal(sum)
 	for c, v := range other {
 		if c == alpha {
 			pixel[c] = raster.Max * sum

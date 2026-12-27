@@ -86,17 +86,6 @@ const (
 	times     = 215  // The multiplication sign in the character set Latin 1. It separates width and height.
 )
 
-// reciprocal returns 1/x. If x is almost 0, the result is a large number.
-func reciprocal(x float64) float64 {
-	switch {
-	case x < 0 && -x < epsilon:
-		return -1 / epsilon
-	case x >= 0 && x < epsilon:
-		return 1 / epsilon
-	}
-	return 1 / x
-}
-
 // toInt removes the fraction and limits the result to the range of an integer. In the C program, the highest size is larger.
 func toInt(x float64) int {
 	switch {
@@ -291,7 +280,7 @@ func normalize(v Values, flags Flags, ratio bool) (Values, Flags) {
 	if ratio {
 		// "4:2:2" becomes 2x1.
 		if flags.Has(HasHeight) {
-			v.Rho *= reciprocal(v.Sigma)
+			v.Rho *= number.Reciprocal(v.Sigma)
 		}
 		v.Sigma = 1
 		if flags.Has(HasX) && v.Xi == 0 {

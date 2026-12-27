@@ -20,6 +20,7 @@ import (
 	"math"
 
 	"github.com/avsuite-go/picturemagic/geometry"
+	"github.com/avsuite-go/picturemagic/internal/number"
 )
 
 // This file has the mappings that are quotients of polynomials.
@@ -87,7 +88,7 @@ func (a *affine) move(x, y float64) (u, v float64) {
 
 // inverse returns the mapping in the opposite direction.
 func (a *affine) inverse() *affine {
-	d := reciprocal(float64(a[0]*a[4]) - float64(a[1]*a[3]))
+	d := number.Reciprocal(float64(a[0]*a[4]) - float64(a[1]*a[3]))
 	return &affine{
 		d * a[4], d * -a[1], d * (float64(a[1]*a[5]) - float64(a[2]*a[4])),
 		d * -a[3], d * a[0], d * (float64(a[2]*a[3]) - float64(a[0]*a[5])),
@@ -215,7 +216,7 @@ func (m *perspective) at(p place, e *ellipse) (u, v, valid float64) {
 	if valid <= 0 {
 		return 0, 0, valid
 	}
-	scale := reciprocal(r)
+	scale := number.Reciprocal(r)
 	u, v = a*scale, b*scale
 	scale *= scale
 	e.scale(
@@ -228,7 +229,7 @@ func (m *perspective) at(p place, e *ellipse) (u, v, valid float64) {
 // inverse returns the coefficients for the opposite direction.
 func (m *perspective) inverse() [8]float64 {
 	c := &m.c
-	d := reciprocal(float64(c[0]*c[4]) - float64(c[3]*c[1]))
+	d := number.Reciprocal(float64(c[0]*c[4]) - float64(c[3]*c[1]))
 	return [8]float64{
 		d * (c[4] - float64(c[7]*c[5])), d * (float64(c[7]*c[2]) - c[1]), d * (float64(c[1]*c[5]) - float64(c[4]*c[2])),
 		d * (float64(c[6]*c[5]) - c[3]), d * (c[0] - float64(c[6]*c[2])), d * (float64(c[3]*c[2]) - float64(c[0]*c[5])),
@@ -240,7 +241,7 @@ func (m *perspective) inverse() [8]float64 {
 func (m *perspective) fit(f *frame) geometry.Rect {
 	c := m.inverse()
 	return f.corners(func(x, y float64) (float64, float64) {
-		scale := reciprocal(linear(c[6], c[7], 1, x, y))
+		scale := number.Reciprocal(linear(c[6], c[7], 1, x, y))
 		return scale * linear(c[0], c[1], c[2], x, y), scale * linear(c[3], c[4], c[5], x, y)
 	}).area()
 }

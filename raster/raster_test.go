@@ -136,3 +136,23 @@ func TestParseType(t *testing.T) {
 		t.Error("the function accepts a name that is not known")
 	}
 }
+
+// TestParseSelection reads the argument of the option "-channel".
+func TestParseSelection(t *testing.T) {
+	for text, want := range map[string]Selection{
+		"RGB": Select(Red, Green, Blue), "cmyk": Select(Red, Green, Blue, Black), "red,Alpha": Select(Red, Alpha), "default": 0,
+		"All": Select(Red, Green, Blue, Black, Alpha), "RGB,sync": Select(Red, Green, Blue) | Synced, "S": Select(Green),
+	} {
+		if got, ok := ParseSelection(text); !ok || got != want {
+			t.Errorf("%s gives %b, %v", text, got, ok)
+		}
+	}
+	for _, text := range []string{"", "RGX", "red,purple"} {
+		if got, ok := ParseSelection(text); ok {
+			t.Errorf("%q gives %b", text, got)
+		}
+	}
+	if s := Select(Red) | Synced; s.All() || !s.Synced() || !s.Has(Red) || s.Has(Alpha) || Selection(0).Has(Index) {
+		t.Error("the functions of the selection are not correct")
+	}
+}

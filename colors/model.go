@@ -156,18 +156,6 @@ func absolute(encode, decode func(pixel) pixel) model {
 // linear changes a sample of SRGB to linear light from 0 to 1.
 func linear(v float64) float64 { return scale * Decode(v) }
 
-// reciprocal returns 1/v, but not more than 1e12.
-func reciprocal(v float64) float64 {
-	switch {
-	case math.Abs(v) >= epsilon || math.IsNaN(v):
-		return 1 / v
-	case v < 0:
-		return -1 / epsilon
-	default:
-		return 1 / epsilon
-	}
-}
-
 // luma returns the brightness of a color.
 func luma(p pixel) pixel {
 	if p.x == p.y && p.y == p.z {
@@ -190,7 +178,7 @@ func encodeCMYK(p pixel) pixel {
 	}
 	ink := light.each(func(v float64) float64 { return 1 - v })
 	black := smallest(ink.x, ink.y, ink.z)
-	factor := reciprocal(1 - black)
+	factor := number.Reciprocal(1 - black)
 	ink = ink.each(func(v float64) float64 { return factor * (v - black) })
 	ink.black = black
 	return ink.times(raster.Max)
@@ -238,11 +226,11 @@ func film(properties *raster.Properties) model {
 	}
 	white := max(0, min(property(properties, "reference-white", 685), steps))
 	low := min(max(0, min(property(properties, "reference-black", 95), steps)), white)
-	black := math.Pow(10, (low-white)*0.002*reciprocal(gamma))
+	black := math.Pow(10, (low-white)*0.002*number.Reciprocal(gamma))
 
 	// Each table is made on its first use, because a conversion usually needs only one of them.
 	encode := levels(func(i float64) float64 {
-		density := math.Log10(black+float64(i/raster.Max*(1-black))) * reciprocal(0.002*reciprocal(gamma))
+		density := math.Log10(black+float64(i/raster.Max*(1-black))) * number.Reciprocal(0.002*number.Reciprocal(gamma))
 		return clamp(raster.Max * (white + density) / steps)
 	})
 	first, last := math.Trunc(low*raster.Max/steps), math.Trunc(white*raster.Max/steps)
@@ -253,7 +241,7 @@ func film(properties *raster.Properties) model {
 		case i >= last:
 			return raster.Max
 		}
-		return raster.Max * reciprocal(1-black) * (math.Pow(10, (steps*i/raster.Max-white)*0.002*reciprocal(gamma)) - black)
+		return raster.Max * number.Reciprocal(1-black) * (math.Pow(10, (steps*i/raster.Max-white)*0.002*number.Reciprocal(gamma)) - black)
 	})
 	return model{
 		func(p pixel) pixel {

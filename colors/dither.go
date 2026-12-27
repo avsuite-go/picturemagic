@@ -19,6 +19,7 @@ import (
 	"math"
 	"math/bits"
 
+	"github.com/avsuite-go/picturemagic/internal/number"
 	"github.com/avsuite-go/picturemagic/internal/parallel"
 	"github.com/avsuite-go/picturemagic/raster"
 )
@@ -169,7 +170,7 @@ func (d *ditherer) hilbert() {
 	w := walker{ditherer: d, width: d.from.Width(), height: d.from.Height()}
 	weight := 1.0
 	for i := range w.weights {
-		w.weights[i] = 1.0 / queueLength * d.diffusion * reciprocal(weight)
+		w.weights[i] = 1.0 / queueLength * d.diffusion * number.Reciprocal(weight)
 		weight *= math.Exp(math.Log(queueLength) / (queueLength - 1))
 	}
 	if level := bits.Len(uint(max(w.width, w.height) - 1)); level > 0 {
