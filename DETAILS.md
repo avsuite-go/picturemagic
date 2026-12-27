@@ -129,6 +129,12 @@ A pull request tests only the changed packages and the packages that import them
 WebAssembly. CI uses the vector code, and also tests the packages that use them with each of the other levels.
 CI keeps the compiled Go packages and the C program between runs.
 
+The workflow `nightly.yml` replaces the release `nightly` each night at 03:47 UTC. The release has the newest commit of `main` that passed
+the workflow `Main`, in the editions `cmd/picmagic` and `media/cmd/picmagic`. Before the release, the workflow starts the programs on each
+system. It uses actions of the repository `ffmpeg`, which has
+[their description](https://github.com/avsuite-go/ffmpeg/blob/main/DETAILS.md#nightly-releases). They are only build tools, and no code of
+them is in the programs. To use a newer version of these actions, change the commit in the workflow.
+
 ## Licence rules
 
 - A file with ported code starts with the copyright of ImageMagick Studio LLC and the line `Changed: ported to Go from`, with the
