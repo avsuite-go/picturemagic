@@ -12,7 +12,6 @@ Some behavior of ImageMagick is not usual, and the port does the same:
 - OHTA, YCC, Rec601YCbCr, Rec709YCbCr and Log round the samples to 16 bits. The other color spaces do not.
 - An image in CMYK does not use linear light, but one color, such as a background, does.
 - PGM, PFM and PHM files from CMYK contain the samples of the inks. PPM files contain sRGB.
-- `colors.Stretch` and `colors.Threshold` also change the alpha channel.
 - The Floyd-Steinberg method of `colors.SetDepth` gives differences only to the next pixel in the row.
 
 The mathematical functions of C and Go do not round in the same way. For HSI, Lab, Luv, LCH, Jzazbz, Oklab, Oklch and Log, the tests
@@ -26,6 +25,29 @@ alpha channel. The results are identical to those of the C program for all dithe
 
 The result has the channel `raster.Index` with the number of the color, and also the colors themselves. Thus the operations that do
 not know palettes work without a change.
+
+## Operations on values
+
+`colors.Evaluate` and `colors.Apply` calculate each sample with an operator or a function. To add one, add a line to the table
+`operators` or `functions`. The files `contrast.go` and `tone.go` have the other operations. They use the same small set of functions:
+
+- `change` applies a function to each sample and to the palette.
+- `recolor` applies a function to the three color components together.
+- `remap` makes a table from the number of pixels for each brightness.
+- `threshold` compares the brightness of a pixel with a limit.
+
+A `raster.Selection` has the channels that an operation changes. The value 0 is the usual selection, and it includes the alpha channel.
+With the usual selection, `Stretch`, `AutoLevel`, `AutoGamma` and `Threshold` use one calculation for all channels. With a smaller
+selection, each channel gets its own.
+
+Some behavior of ImageMagick is not usual, and the port does the same:
+
+- `LevelColors`, `Modulate`, `Colorize` and `Tint` do not convert the samples or the colors to a different color space.
+- `Colorize`, `AutoLevel` and `AutoGamma` find a channel with its position in the pixel. Thus they change alpha only in CMYK images, if
+  the selection is not the usual one. `Colorize` does this also for the usual selection.
+
+The tests compare more than 5,000 combinations of images, channels and settings with the C program. They permit a difference of 1 part
+in 10,000,000, because the powers and the trigonometric functions of C and Go do not round in the same way.
 
 ## Measured speed
 
@@ -47,5 +69,16 @@ A reduction to 256 colors, with the time of the C program for a similar image:
 | Riemersma | 290 ms | 290 ms |
 | Floyd-Steinberg | 220 ms | 260 ms |
 | None | 180 ms | 360 ms |
+
+Operations on values:
+
+| Operation | Time |
+|---|---|
+| Add, level | 24 ms |
+| Color matrix | 26 ms |
+| Sigmoidal contrast | 32 ms |
+| Modulate with HSL | 35 ms |
+| Equalize | 59 ms |
+| Gamma | 98 ms |
 
 Run the benchmarks with `go test -run '^$' -bench . ./colors`.

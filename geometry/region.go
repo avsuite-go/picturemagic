@@ -20,6 +20,7 @@ import (
 	"math"
 	"strings"
 
+	"github.com/avsuite-go/picturemagic/internal/number"
 	"github.com/avsuite-go/picturemagic/raster"
 )
 
@@ -208,12 +209,12 @@ func percentages(text string) (x, y float64) {
 //   - outside: the result contains the image. If it is false, the image contains the result.
 func proportions(ratio float64, width, height int, outside bool) (int, int) {
 	w, h := float64(width), float64(height)
-	image := w * reciprocal(h)
+	image := w * number.Reciprocal(h)
 	// Only one side changes.
 	if (ratio < image) == outside {
-		return width, toSize(float64(h*image*reciprocal(ratio)) + 0.5)
+		return width, toSize(float64(h*image*number.Reciprocal(ratio)) + 0.5)
 	}
-	return toSize(float64(w*ratio*reciprocal(image)) + 0.5), height
+	return toSize(float64(w*ratio*number.Reciprocal(image)) + 0.5), height
 }
 
 // meta reads a new size and a position for an area.
@@ -236,11 +237,11 @@ func meta(text string, r *Rect) Flags {
 	if flags.Has(AspectRatio) {
 		v, _ := Parse(text)
 		w, h := float64(width), float64(height)
-		image := w * reciprocal(h)
+		image := w * number.Reciprocal(h)
 		if v.Rho >= image {
-			height = toSize(float64(reciprocal(v.Rho)*h*image) + 0.5)
+			height = toSize(float64(number.Reciprocal(v.Rho)*h*image) + 0.5)
 		} else {
-			width = toSize(float64(reciprocal(image)*w*v.Rho) + 0.5)
+			width = toSize(float64(number.Reciprocal(image)*w*v.Rho) + 0.5)
 		}
 		r.Width, r.Height = width, height
 	}
@@ -264,7 +265,7 @@ func meta(text string, r *Rect) Flags {
 		v, _ := Parse(text)
 		w, h := float64(width), float64(height)
 		side := math.Sqrt(v.Rho + math.Sqrt(epsilon))
-		scale := reciprocal(math.Sqrt(w*h) * reciprocal(side))
+		scale := number.Reciprocal(math.Sqrt(w*h) * number.Reciprocal(side))
 		if x, y := w*scale, h*scale; x < float64(r.Width) || y < float64(r.Height) {
 			r.Width, r.Height = toSize(float64(w*scale)+0.5), toSize(float64(h*scale)+0.5)
 		}

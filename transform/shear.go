@@ -19,6 +19,7 @@ import (
 	"fmt"
 	"math"
 
+	"github.com/avsuite-go/picturemagic/internal/number"
 	"github.com/avsuite-go/picturemagic/internal/parallel"
 	"github.com/avsuite-go/picturemagic/raster"
 )
@@ -207,7 +208,7 @@ func mixNeighbors(target []float32, a, b []float64, part float64) {
 	alpha := len(a) - 1
 	front, back := unit*float64((1-part)*a[alpha]), unit*float64(part*b[alpha])
 	sum := max(min(front+back, 1), 0)
-	scale := reciprocal(sum)
+	scale := number.Reciprocal(sum)
 	for c := range alpha {
 		target[c] = sample(scale * (float64(front*a[c]) + float64(back*b[c])))
 	}

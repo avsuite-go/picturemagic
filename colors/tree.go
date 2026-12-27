@@ -19,6 +19,7 @@ import (
 	"math"
 	"slices"
 
+	"github.com/avsuite-go/picturemagic/internal/number"
 	"github.com/avsuite-go/picturemagic/raster"
 )
 
@@ -308,13 +309,13 @@ func (t *tree) palette() []raster.Color {
 
 // mean returns the mean color of the pixels in a node.
 func (t *tree) mean(n *node) raster.Color {
-	part := reciprocal(n.count)
+	part := number.Reciprocal(n.count)
 	c := raster.Color{Alpha: raster.Max}
 	if t.associate {
 		c.Alpha = float32(part * raster.Max * n.total.alpha)
 	}
 	if c.Alpha != raster.Max {
-		part *= reciprocal(scale * float64(c.Alpha))
+		part *= number.Reciprocal(scale * float64(c.Alpha))
 	}
 	part *= raster.Max
 	c.Red, c.Green, c.Blue = float32(part*n.total.red), float32(part*n.total.green), float32(part*n.total.blue)

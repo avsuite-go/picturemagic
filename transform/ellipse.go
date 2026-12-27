@@ -19,6 +19,7 @@ import (
 	"math"
 	"sync"
 
+	"github.com/avsuite-go/picturemagic/internal/number"
 	"github.com/avsuite-go/picturemagic/raster"
 )
 
@@ -161,7 +162,7 @@ func (e *ellipse) scale(ux, uy, vx, vy float64) {
 		return
 	}
 	e.unlimited, e.limitX, e.limitY = false, limitX, limitY
-	scale := lutSize * reciprocal(f)
+	scale := lutSize * number.Reciprocal(f)
 	e.a, e.b, e.c = a*scale, b*scale, c*scale
 }
 
