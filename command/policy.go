@@ -105,11 +105,11 @@ func (s *Session) ReadData(path string) ([]byte, error) {
 	return os.ReadFile(path)
 }
 
-// readList returns the contents of a file that the user gives with "@". The security rules can deny the name with this character.
+// ReadList returns the contents of a file that the user gives with "@". The security rules can deny the name with this character.
 //
 // Parameters:
 //   - path: the name of the file, without "@".
-func (s *Session) readList(path string) ([]byte, error) {
+func (s *Session) ReadList(path string) ([]byte, error) {
 	if err := s.Policy.CheckPath(policy.Read, "@"+path); err != nil {
 		return nil, err
 	}

@@ -60,7 +60,7 @@ const shades = 256
 //   - channels: the channels that change.
 func AutoThreshold(m *raster.Image, method ThresholdMethod, channels raster.Selection) (*raster.Image, error) {
 	var parts [shades]float64
-	light, n := intensity(m), len(m.Channels())
+	light, n := Meter(m), len(m.Channels())
 	for p := m.Pix; len(p) > 0; p = p[n:] {
 		parts[int(min(step(float64(float32(store(light(p)))/257)), shades-1))]++
 	}

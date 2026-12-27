@@ -84,7 +84,7 @@ func Stretch(m *raster.Image, black, white float64, channels raster.Selection) (
 	if result.Type = m.Type; kind.IsGray() {
 		result.Type = raster.Grayscale
 	}
-	light := intensity(result)
+	light := Meter(result)
 	result.Properties.Set("histogram:contrast-stretch", fmt.Sprintf("%.6gx%.6g%%", 100*scale*light(lows), 100*scale*light(highs)))
 	return result, nil
 }
@@ -128,7 +128,7 @@ func remap(m *raster.Image, channels raster.Selection, together bool, table func
 		}
 	}
 	if together {
-		apply(channels, intensity(m))
+		apply(channels, Meter(m))
 		return
 	}
 	for i, c := range m.Channels() {
@@ -152,8 +152,8 @@ func histogram(m *raster.Image, light func(p []float32) float64) *[raster.Max + 
 	return &counts
 }
 
-// intensity returns a function that calculates the brightness of the first pixel in a row. The image selects the method.
-func intensity(m *raster.Image) func(row []float32) float64 {
+// Meter returns a function that calculates the brightness of the first pixel in a row. The image selects the method.
+func Meter(m *raster.Image) func(row []float32) float64 {
 	if len(m.Channels()) == 1 {
 		return func(row []float32) float64 { return float64(row[0]) }
 	}

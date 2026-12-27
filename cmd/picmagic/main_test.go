@@ -67,6 +67,7 @@ var timing = regexp.MustCompile(`[0-9.]+u [0-9]+:[0-9.]+|[0-9]{4}-[0-9]{2}-[0-9]
 // sources are the files for the tests.
 var sources = map[string]string{
 	"correct.cdl": "<a><ColorCorrection><SOPNode><Slope>1.1 0.9</Slope><Offset>0 0.1 -0.1</Offset></SOPNode><SATNode><Saturation>0.7</Saturation></SATNode></ColorCorrection></a>",
+	"kernel.txt":  "3x1: 1 2 1;\n1x3: 1,2,1\n",
 	"red.ppm":     "P3 4 3 255" + strings.Repeat(" 255 0 0", 12),
 	"gray.pgm":    "P2 3 2 255 0 50 100 150 200 255",
 	"noise.ppm":   "P3 4 4 255 200 13 77 9 44 180 91 91 5 250 251 3 0 0 0 128 7 66 31 99 240 17 230 60 88 12 190 140 140 140 5 80 20 222 33 111 70 160 210 255 255 255 45 3 9 180 200 100",
@@ -151,6 +152,15 @@ var lines = [][]string{
 	{"noise.ppm", "-kmeans", "0", "out.ppm"}, {"noise.ppm", "-kmeans", "4x0", "out.ppm"},
 	{"noise.ppm", "-intensity", "mean", "-threshold", "50%", "out.ppm"}, {"noise.ppm", "-intensity", "brightness", "+intensity", "-threshold", "50%", "out.ppm"},
 	{"noise.ppm", "-intensity", "rms", "-auto-threshold", "otsu", "out.ppm"}, {"noise.ppm", "-set", "intensity", "lightness", "-equalize", "out.ppm"},
+	// The operations with several pixels.
+	{"noise.ppm", "-statistic", "median", "3", "out.ppm"}, {"noise.ppm", "-statistic", "nonpeak", "2x3", "out.ppm"}, {"noise.ppm", "-statistic", "rms", "3x0", "out.ppm"},
+	{"noise.ppm", "-virtual-pixel", "tile", "-channel", "G", "-statistic", "standarddeviation", "3x1", "out.ppm"}, {"noise.ppm", "-statistic", "zz", "3", "out.ppm"},
+	{"gray.pgm", "-background", "red", "-virtual-pixel", "background", "-statistic", "mean", "3", "out.pam"}, {"noise.ppm", "-statistic", "mode", "x3", "out.ppm"},
+	{"red.ppm", "-virtual-pixel", "transparent", "-statistic", "maximum", "2", "out.pam"}, {"noise.ppm", "-statistic", "mean", "-3", "out.ppm"},
+	{"noise.ppm", "-colors", "5", "-statistic", "minimum", "2", "out.ppm"}, {"noise.ppm", "-noise", "3", "out.ppm"}, {"noise.ppm", "-noise", "zz", "out.ppm"},
+	{"noise.ppm", "red.ppm", "-evaluate-sequence", "mean", "out.ppm"}, {"gray.pgm", "noise.ppm", "red.ppm", "-evaluate-sequence", "max", "-format", "%f %wx%h", "-write", "info:", "out.ppm"},
+	{"pair.pam", "noise.ppm", "-evaluate-sequence", "median", "out.pam"}, {"noise.ppm", "(", "red.ppm", "-channel", "R", ")", "-evaluate-sequence", "add", "out.ppm"},
+	{"noise.ppm", "-evaluate-sequence", "zz", "out.ppm"}, {"noise.ppm", "gray.pgm", "-seed", "3", "-evaluate-sequence", "gaussiannoise", "out.ppm"},
 	// The operations for the values of the pixels.
 	{"noise.ppm", "-evaluate", "add", "10%", "out.ppm"},
 	{"noise.ppm", "-evaluate", "sin", "3", "out.ppm"},
@@ -252,7 +262,7 @@ func TestReference(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	for _, args := range append(lines, transformLines()...) {
+	for _, args := range slices.Concat(lines, transformLines(), neighborLines()) {
 		var want, got result
 		output, err := program.Try(nil, args...)
 		if e, failed := err.(*exec.ExitError); failed {

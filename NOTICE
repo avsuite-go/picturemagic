@@ -8,6 +8,35 @@ PictureMagic is not the official ImageMagick project. ImageMagick Studio LLC doe
 
 This software is based in part on the work of the Independent JPEG Group.
 
+PictureMagic also includes software from these projects.
+
+libtiff 4.5.1 (the directory format/tiff):
+
+Copyright (c) 1988-1997 Sam Leffler
+Copyright (c) 1991-1997 Silicon Graphics, Inc.
+Copyright (c) 1996 Pixar (pixarlog.go)
+Copyright (c) 1997 Greg Ward Larson (sgilog.go)
+
+Permission to use, copy, modify, distribute, and sell this software and its documentation for any purpose is hereby granted without
+fee, provided that (i) the above copyright notices and this permission notice appear in all copies of the software and related
+documentation, and (ii) the names of Pixar, Sam Leffler, Greg Larson and Silicon Graphics may not be used in any advertising or
+publicity relating to the software without the specific, prior written permission of Pixar, Sam Leffler, Greg Larson and Silicon
+Graphics.
+
+THE SOFTWARE IS PROVIDED "AS-IS" AND WITHOUT WARRANTY OF ANY KIND, EXPRESS, IMPLIED OR OTHERWISE, INCLUDING WITHOUT LIMITATION, ANY
+WARRANTY OF MERCHANTABILITY OR FITNESS FOR A PARTICULAR PURPOSE.
+
+IN NO EVENT SHALL PIXAR, SAM LEFFLER, GREG LARSON OR SILICON GRAPHICS BE LIABLE FOR ANY SPECIAL, INCIDENTAL, INDIRECT OR
+CONSEQUENTIAL DAMAGES OF ANY KIND, OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER OR NOT ADVISED OF
+THE POSSIBILITY OF DAMAGE, AND ON ANY THEORY OF LIABILITY, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS
+SOFTWARE.
+
+PictureMagic also uses these Go modules, which have their own licences:
+
+- github.com/avsuite-go/imagelibs/jpeg (IJG and BSD 3-Clause)
+- github.com/klauspost/compress (BSD 3-Clause, Apache 2.0 and MIT)
+- github.com/ulikunitz/xz (BSD 3-Clause)
+
 The remaining part of this file is the NOTICE file of ImageMagick 7.1.2-39, without changes.
 
 * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * *
