@@ -304,6 +304,9 @@ func (s *Session) encode(w io.Writer, images []*Picture, f *format.Format) error
 	options.Defines.Set("precision", strconv.Itoa(s.Precision()))
 	options.Selection = images[0].Selection
 	options.Quality = max(int(s.Settings.Number("quality", 0)), 0)
+	if source := format.Find(images[0].Format); source != nil && source.MIME != "" {
+		options.Defines.Set("inline:format", source.Name)
+	}
 	list := make([]*raster.Image, len(images))
 	for i, p := range images {
 		list[i] = p.withLayer(&s.Settings.Properties)

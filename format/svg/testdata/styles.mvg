@@ -1,0 +1,41 @@
+push graphic-context
+compliance "SVG"
+fill "black"
+fill-opacity 1
+stroke "none"
+stroke-width 1
+stroke-opacity 1
+fill-rule nonzero
+viewbox 0 0 40 40
+affine 1 0 0 1 0 0
+push class "a"
+fill "yellow"
+stroke "blue"
+pop class
+push class "b, .c"
+stroke-width 3
+stroke-opacity "0.5"
+pop class
+push graphic-context
+class "a"
+push graphic-context
+rectangle 2,2 12,12
+pop graphic-context
+push graphic-context
+class "b"
+rectangle 16,2 26,12
+pop graphic-context
+pop graphic-context
+push graphic-context
+class "b c"
+fill "#123456"
+stroke-width 2
+rectangle 2,16 12,26
+pop graphic-context
+push graphic-context
+fill "none"
+stroke "none"
+stroke-antialias 0
+circle 25,25 25,31
+pop graphic-context
+pop graphic-context

@@ -1,0 +1,40 @@
+push graphic-context
+compliance "SVG"
+fill "black"
+fill-opacity 1
+stroke "none"
+stroke-width 1
+stroke-opacity 1
+fill-rule nonzero
+font-family "Arial, sans-serif"
+viewbox 0 0 80 40
+affine 1 0 0 1 0 0
+push graphic-context
+font-size 12
+text-anchor "middle"
+text 5,10 "One & \"two\" A"
+pop graphic-context
+push graphic-context
+font-style "italic"
+font-size "10px"
+font-family "Times"
+text 5,20 "   a"
+push graphic-context
+font-weight "bold"
+text 8,22 "b < c"
+pop graphic-context
+text 8,22 " d     "
+push graphic-context
+fill "red"
+text 7,30 "e"
+pop graphic-context
+pop graphic-context
+push graphic-context
+translate 0,0
+rotate 20
+decorate underline
+letter-spacing "2"
+kerning "1"
+text 0,0 "x\\y"
+pop graphic-context
+pop graphic-context

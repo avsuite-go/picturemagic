@@ -1,0 +1,38 @@
+push graphic-context
+compliance "SVG"
+fill "black"
+fill-opacity 1
+stroke "none"
+stroke-width 1
+stroke-opacity 1
+fill-rule nonzero
+viewbox 0 0 76 57
+affine 0.38 0 0 0.38 3.8 1.9
+push graphic-context
+rectangle 20,15 57.7953,33.8976
+pop graphic-context
+push graphic-context
+font-size 20
+font-size 20
+rectangle 96,10 96,10
+pop graphic-context
+push graphic-context
+affine 1 0.2 -0.3 1 5 6
+circle 100,75 100,91
+pop graphic-context
+push graphic-context
+compliance "SVG"
+fill "black"
+fill-opacity 1
+stroke "none"
+stroke-width 1
+stroke-opacity 1
+fill-rule nonzero
+viewbox 0 0 60 40
+affine 0.3 0 0 0.266667 3 1.33333
+push graphic-context
+fill "green"
+circle 100,75 100,105
+pop graphic-context
+pop graphic-context
+pop graphic-context

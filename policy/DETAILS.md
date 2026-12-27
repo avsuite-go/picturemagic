@@ -22,7 +22,7 @@ file of the user has no effect if it is less strict than the value of the comput
 | `module` | Permits a group of formats. The program needs the rights `read` and `write` for each operation. |
 | `path` | Permits a file. The rule must permit the name of the user, and also the real name without symbolic links. |
 | `resource` | Sets the highest value of a limit. For `throttle`, it is the lowest value. |
-| `system` | The names `symlink`, `filename:literal` and `precision` have an effect. |
+| `system` | The names `symlink`, `svg`, `filename:literal` and `precision` have an effect. For `svg`, the pattern `external-references` prevents that a drawing reads other files. |
 | `cache`, `delegate`, `filter` | No effect. The program has no such parts. |
 
 The name `-` is for the standard input and output. A file with a list of files has the name `@NAME`, and also its usual name.

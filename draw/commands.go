@@ -17,6 +17,7 @@ package draw
 
 import (
 	"math"
+	"slices"
 	"strings"
 
 	"github.com/avsuite-go/picturemagic/colors"
@@ -200,16 +201,14 @@ func (i *interpreter) word(value *string, names ...string) error {
 		return nil
 	}
 	text = simplify(text)
-	if text == "undefined" {
+	switch {
+	case text == "undefined":
 		text = ""
+	case !slices.Contains(names, text):
+		return ErrSyntax
 	}
-	for _, name := range append(names, "") {
-		if text == name {
-			*value = text
-			return nil
-		}
-	}
-	return ErrSyntax
+	*value = text
+	return nil
 }
 
 // setJagged reads the number 0 for edges without a mixture of colors.
@@ -343,13 +342,10 @@ func ParseWeight(text string) int {
 
 // letterSpacing reads the distance between letters as a multiple of the width of a space.
 func letterSpacing(i *interpreter) error {
-	if !i.IsNumber() {
-		i.Next()
+	v, n := number.Parse(i.Next()) // The number can be in quotation marks.
+	if n == 0 || v == 0 {
+		i.Text.Kerning = 0
 		return nil
-	}
-	v, err := i.amount()
-	if err != nil {
-		return err
 	}
 	if i.Typesetter == nil {
 		return ErrText

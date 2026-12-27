@@ -1,0 +1,76 @@
+push graphic-context
+compliance "SVG"
+fill "black"
+fill-opacity 1
+stroke "none"
+stroke-width 1
+stroke-opacity 1
+fill-rule nonzero
+viewbox 0 0 50 50
+affine 1 0 0 1 0 0
+push defs
+push gradient "l" linear 0,0 50,0
+gradient-units "userSpaceOnUse"
+affine 0.939693 0.34202 -0.34202 0.939693 0 0
+stop-color "red" 0
+stop-color "white" 40%
+stop-color "blue" 1
+pop gradient
+push gradient "r" radial 25,35 22,33 10
+stop-color "gold" 0%
+stop-color "black" 100%
+pop gradient
+push pattern "p" 0,0 6,6
+push graphic-context
+fill "green"
+rectangle 0,0 3,3
+pop graphic-context
+pop pattern
+push clip-path "c"
+push graphic-context
+circle 12,35 12,44
+pop graphic-context
+pop clip-path
+push mask "m"
+push graphic-context
+fill "white"
+rectangle 30,0 40,50
+pop graphic-context
+pop mask
+push symbol "s"
+push graphic-context
+rectangle 1,1 5,5
+pop graphic-context
+pop symbol
+push graphic-context "u"
+fill "fuchsia"
+rectangle 2,2 7,7
+pop graphic-context
+pop defs
+push graphic-context
+fill "url(#l)"
+rectangle 1,1 49,16
+pop graphic-context
+push graphic-context
+fill "url(#r)"
+circle 25,35 25,44
+pop graphic-context
+push graphic-context
+clip-path "url(#c)"
+push graphic-context
+fill "url(#p)"
+rectangle 2,25 22,45
+pop graphic-context
+pop graphic-context
+push graphic-context
+mask "url(#m)"
+push graphic-context
+fill "aqua"
+rectangle 28,20 48,48
+pop graphic-context
+pop graphic-context
+push graphic-context
+translate 30,40
+use "url(#u)"
+pop graphic-context
+pop graphic-context
