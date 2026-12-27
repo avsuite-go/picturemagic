@@ -21,7 +21,6 @@ format,GIF,done,,
 format,GIF87,done,,
 format,GRAY,partial,,Without -interlace partition
 format,GRAYA,partial,,Without -interlace partition
-format,GROUP4,done,,
 format,ICN,done,,
 format,ICO,done,,
 format,ICODIB,done,,
@@ -56,15 +55,11 @@ format,PNG64,partial,,Without the define png:preserve-colormap
 format,PNG8,partial,,Without the define png:preserve-colormap
 format,PNM,done,,
 format,PPM,done,,
-format,PTIF,partial,,Without the compressions JPEG and LERC and JBIG and WebP and without the layers of Photoshop
 format,R,partial,,Without -interlace partition
 format,RGB,partial,,Without -interlace partition
 format,RGB565,partial,,Without -interlace partition
 format,RGBA,partial,,Without -interlace partition
 format,RGBO,partial,,Without -interlace partition
-format,TIF,partial,,Without the compressions JPEG and LERC and JBIG and WebP and without the layers of Photoshop
-format,TIFF,partial,,Without the compressions JPEG and LERC and JBIG and WebP and without the layers of Photoshop
-format,TIFF64,partial,,Without the compressions JPEG and LERC and JBIG and WebP and without the layers of Photoshop
 format,UYVY,done,,
 format,X,excluded,,Needs the X11 window system
 format,XC,done,,
