@@ -39,6 +39,15 @@ the subsequent files.
 `mogrify` writes a temporary file in the same directory, and then gives it the name of the old file. Thus an error does not damage
 the old file.
 
+## Security rules and limits
+
+The program calls `Session.UsePolicy` one time at the start. See the [details of the policy](../policy/DETAILS.md). In this package, use
+these functions:
+
+- `Session.readData` reads a file, and `Session.readList` reads a file that the user gives with `@`. Do not use `os.ReadFile`.
+- `Session.checkWrite` examines the format and the name of a file before the program writes it.
+- `raster.New` returns an error for an image that is larger than the limits. Thus an operation does not have to examine the size.
+
 ## Tables
 
 `options.csv` has all options with their arguments and flags. `names.csv` has the names of values, such as the gravities. A tool makes

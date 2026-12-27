@@ -66,6 +66,9 @@ func (s *Session) Do(name string, args ...string) error {
 	case len(args) < o.Args:
 		return fatal("missing required argument", name)
 	}
+	if err := s.Resources.CheckTime(); err != nil {
+		return err
+	}
 	s.sync()
 	h := o.handler()
 	return s.steps(o, h, args[:o.Args])

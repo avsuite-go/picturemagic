@@ -20,10 +20,12 @@
 | `statistics` | The mean, median, entropy and other values of the samples, the list of the colors, the signature, and the most simple type and depth. |
 | `lookup` | The replacement of colors with colors from a table, which is a second image. |
 | `layers` | Operations for the images of an animation, such as `Coalesce`. |
+| `policy` | The security rules from the file `policy.xml`, and the resource limits. |
 | `command` | The options, their order rules, the settings, the names of files, and the percent escapes. |
 | `command/operators` | Connects the operations of the library to the options. |
 | `cmd/picmagic` | The command-line program. |
 | `internal/parallel` | Divides the rows of an image between the processors. |
+| `internal/glob` | Compares names with patterns, such as `*.{png,gif}`. |
 | `internal/number` | Reads numbers with the rules of the C library. |
 | `internal/reftest` | Compares the port with the C program. |
 | `internal/ledger` | The list of all parts of ImageMagick, and which parts the port has. |
@@ -52,7 +54,8 @@ no longer correct, such as the page after a crop.
 
 ## Add a format
 
-1. Make the package `format/NAME`. Register each name in `init` with a `format.Format`.
+1. Make the package `format/NAME`. Register each name in `init` with a `format.Format`. If several names use one coder of
+   ImageMagick, set `Format.Module` to its name. `magick -list coder` shows it.
 2. In the reader, use `format.Source` for the bytes and `DecodeOptions.NewImage` for the memory. Compare the size of the file with
    the size of the image before you call `NewImage`.
 3. Use `raster.Layout` for samples with full bytes.

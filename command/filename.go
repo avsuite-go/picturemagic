@@ -16,6 +16,7 @@
 package command
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -25,6 +26,8 @@ import (
 
 	"github.com/avsuite-go/picturemagic/format"
 	"github.com/avsuite-go/picturemagic/geometry"
+	"github.com/avsuite-go/picturemagic/internal/glob"
+	"github.com/avsuite-go/picturemagic/policy"
 	"github.com/avsuite-go/picturemagic/raster"
 )
 
@@ -121,7 +124,7 @@ var numberPattern = regexp.MustCompile(`^%[0-9]*[dox]`)
 //   - text: the name.
 //   - number: the number of the scene.
 func (s *Session) fillName(p *Picture, text string, number int) string {
-	if v, _ := s.registry.Get("filename:literal"); isTrue(v) {
+	if v, _ := s.registry.Get("filename:literal"); isTrue(v) || isTrue(s.policyValue("filename:literal")) {
 		return text
 	}
 	var b strings.Builder
@@ -185,22 +188,24 @@ func (s *Session) fileValue(p *Picture, name string) (string, bool) {
 //
 // Parameters:
 //   - text: the argument.
-func expandFiles(text string) []string {
+func (s *Session) expandFiles(text string) ([]string, error) {
 	if text == "" || exists(text) || text[0] == '"' || text[0] == '\'' {
-		return []string{text}
+		return []string{text}, nil
 	}
 	if name, found := strings.CutPrefix(text, "@"); found {
-		if data, err := os.ReadFile(name); err == nil {
-			if files := splitWords(string(data)); len(files) > 0 {
-				return files
-			}
+		data, err := s.readList(name)
+		if errors.Is(err, policy.ErrDenied) {
+			return nil, err
 		}
-		return []string{text}
+		if files := splitWords(string(data)); len(files) > 0 {
+			return files, nil
+		}
+		return []string{text}, nil
 	}
 	n := splitName(text)
 	directory, pattern := filepath.Split(n.path)
 	if slices.Contains([]string{"CAPTION", "LABEL", "PANGO", "VID"}, n.prefix) || !isGlob(pattern) {
-		return []string{text}
+		return []string{text}, nil
 	}
 	place := directory
 	if place == "" {
@@ -209,7 +214,7 @@ func expandFiles(text string) []string {
 	entries, _ := os.ReadDir(place)
 	var files []string
 	for _, e := range entries {
-		if !match(e.Name(), pattern, false) {
+		if !glob.Match(e.Name(), pattern) {
 			continue
 		}
 		name := directory + e.Name()
@@ -228,10 +233,10 @@ func expandFiles(text string) []string {
 		files = append(files, name)
 	}
 	if len(files) == 0 {
-		return []string{text}
+		return []string{text}, nil
 	}
 	slices.SortStableFunc(files, func(a, b string) int { return strings.Compare(strings.ToLower(a), strings.ToLower(b)) })
-	return files
+	return files, nil
 }
 
 // splitWords separates a text at its spaces. Words between quotation marks can have spaces.

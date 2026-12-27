@@ -124,7 +124,10 @@ func (s *Session) files(args []string, permitted func(name string) bool, work fu
 			} else if name == "(" || name == ")" {
 				return fmt.Errorf("parentheses: %w", format.ErrUnsupported)
 			} else {
-				names = expandFiles(name)
+				var err error
+				if names, err = s.expandFiles(name); err != nil {
+					return err
+				}
 			}
 			for _, file := range names {
 				if err := s.file(file, before, work); err != nil {
@@ -257,6 +260,9 @@ func (s *Session) rewrite(name string) error {
 //   - path: the name of the file.
 //   - old: the information of the file.
 func (s *Session) replace(images []*Picture, f *format.Format, path string, old os.FileInfo) error {
+	if err := s.checkWrite(f, path); err != nil {
+		return err
+	}
 	file, err := os.CreateTemp(filepath.Dir(path), filepath.Base(path)+"-*~")
 	if err != nil {
 		return fmt.Errorf("unable to open image '%s': %w", path, reason(err))

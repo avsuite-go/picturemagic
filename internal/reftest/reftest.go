@@ -38,7 +38,16 @@ const Variable = "MAGICK_REFERENCE"
 const Version = "7.1.2-39"
 
 // Program is the C program of ImageMagick.
-type Program struct{ path string }
+type Program struct {
+	path        string
+	environment []string
+}
+
+// With returns the program with more environment variables, such as "NAME=VALUE".
+func (p Program) With(environment ...string) Program {
+	p.environment = slices.Concat(p.environment, environment)
+	return p
+}
 
 // Find returns the C program, or skips the test.
 func Find(t testing.TB) Program {
@@ -47,7 +56,7 @@ func Find(t testing.TB) Program {
 	if path == "" {
 		t.Skip(Variable + " is not set")
 	}
-	p := Program{path}
+	p := Program{path: path}
 	if version := string(p.Run(t, nil, "-version")); !strings.Contains(version, "ImageMagick "+Version+" Q16-HDRI") {
 		t.Fatalf("%s is not ImageMagick %s Q16-HDRI: %s", path, Version, version)
 	}
@@ -62,7 +71,7 @@ func Find(t testing.TB) Program {
 func (p Program) Try(input []byte, args ...string) ([]byte, error) {
 	cmd := exec.Command(p.path, args...)
 	// The configuration of the computer must not change the result.
-	cmd.Env = []string{"HOME=/nonexistent", "LC_ALL=C"}
+	cmd.Env = append([]string{"HOME=/nonexistent", "LC_ALL=C"}, p.environment...)
 	cmd.Stdin = bytes.NewReader(input)
 	return cmd.Output()
 }
