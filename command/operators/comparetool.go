@@ -227,17 +227,7 @@ func (t *compareTool) compare(p, q *command.Picture) (*comparedImages, error) {
 //   - first, second: the images.
 //   - o: the settings of the comparison.
 func (t *compareTool) find(r *comparedImages, first, second compare.Side, o compare.Options) error {
-	settings := compare.SearchOptions{Options: o, Overlap: compare.UsualOverlap}
-	if text, found := t.Setting(r.first, "compare:virtual-pixels"); found {
-		settings.InsideOnly = !isTrue(text)
-	}
-	if text, found := t.Setting(r.first, "compare:subimage-overlap"); found {
-		settings.Overlap, _ = number.Parse(text)
-		if strings.Contains(text, "%") {
-			settings.Overlap /= 100
-		}
-		settings.Overlap = min(max(settings.Overlap, 0), 1)
-	}
+	settings := searchOptions(t.Session, r.first, o)
 	if t.threshold != usualThreshold {
 		settings.Threshold = &t.threshold
 	}

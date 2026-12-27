@@ -12,6 +12,7 @@
 // Command picmagic changes, joins and examines images. It has the options of the program magick of ImageMagick.
 //
 //	picmagic INPUT… OPTION… OUTPUT
+//	picmagic -script FILE
 //	picmagic -list LIST
 //	picmagic -version
 //	picmagic identify FILE…
@@ -27,6 +28,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/avsuite-go/picturemagic/command"
@@ -36,7 +38,15 @@ import (
 )
 
 // main runs the program.
-func main() { os.Exit(run(os.Args[1:], os.Stdin, os.Stdout, os.Stderr)) }
+func main() {
+	args := os.Args[1:]
+	name := strings.TrimSuffix(strings.ToLower(filepath.Base(os.Args[0])), ".exe")
+	// A link to the program with a name such as "picmagic-script" does the options in a file.
+	if strings.HasSuffix(name, "script") && len(args) > 0 && (args[0] == "-" || !strings.HasPrefix(args[0], "-")) {
+		args = append([]string{"-script"}, args...)
+	}
+	os.Exit(run(args, os.Stdin, os.Stdout, os.Stderr))
+}
 
 // run does the work of the program and returns its exit code. The code is the same as that of ImageMagick: 1 for an error in an
 // operation, and 11 for an error in the arguments. A tool can have different codes.
@@ -45,8 +55,16 @@ func main() { os.Exit(run(os.Args[1:], os.Stdin, os.Stdout, os.Stderr)) }
 //   - args: the arguments after the name of the program.
 //   - stdin, stdout, stderr: the streams.
 func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
-	s := command.NewSession(stdin, stdout, stderr)
-	err := start(s, args)
+	rules, err := policy.Load()
+	if err == nil {
+		s := command.NewSession(stdin, stdout, stderr)
+		s.UsePolicy(rules)
+		if b := findBenchmark(args); b.iterations != 1 {
+			err = b.run(s, func(s *command.Session) error { return start(s, args) })
+		} else {
+			err = start(s, args)
+		}
+	}
 	if err == nil {
 		return 0
 	}
@@ -65,12 +83,11 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 
 // start does the arguments that show information about the program, the arguments for a tool such as "identify", or a full command
 // line.
+//
+// Parameters:
+//   - s: a new session with the security rules.
+//   - args: the arguments after the name of the program.
 func start(s *command.Session, args []string) (err error) {
-	rules, err := policy.Load()
-	if err != nil {
-		return err
-	}
-	s.UsePolicy(rules)
 	run, usage := s.Run, command.Usage
 	if len(args) > 0 {
 		if t := command.FindTool(args[0]); t != nil {
