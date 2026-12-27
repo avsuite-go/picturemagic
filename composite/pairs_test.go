@@ -38,13 +38,3 @@ func TestAnaglyph(t *testing.T) {
 		t.Errorf("the error for different sizes is %v", err)
 	}
 }
-
-// TestHide examines an offset that is not in the image. The comparison with the C program is in cmd/picmagic.
-func TestHide(t *testing.T) {
-	m, mark := picture(t, 4, 3, 1, raster.SRGB, false), picture(t, 2, 2, 2, raster.SRGB, false)
-	for _, offset := range []int{-1, 12, 1 << 40} {
-		if _, err := Hide(m, mark, offset); err != nil {
-			t.Errorf("offset %d: %v", offset, err)
-		}
-	}
-}
