@@ -141,11 +141,11 @@ format,JNG,todo,,,
 format,JNX,todo,r,,
 format,JP2,todo,rw,,
 format,JPC,todo,rw,,
-format,JPE,partial,rw,,The EXIF data do not change the orientation and the resolution. No gain maps of Ultra HDR
-format,JPEG,partial,rw,,The EXIF data do not change the orientation and the resolution. No gain maps of Ultra HDR
-format,JPG,partial,rw,,The EXIF data do not change the orientation and the resolution. No gain maps of Ultra HDR
+format,JPE,partial,rw,,No gain maps of Ultra HDR
+format,JPEG,partial,rw,,No gain maps of Ultra HDR
+format,JPG,partial,rw,,No gain maps of Ultra HDR
 format,JPM,todo,rw,,
-format,JPS,partial,rw,,The EXIF data do not change the orientation and the resolution. No gain maps of Ultra HDR
+format,JPS,partial,rw,,No gain maps of Ultra HDR
 format,JPT,todo,rw,,
 format,JSON,todo,w,,
 format,JXL,todo,rw,,
@@ -177,7 +177,7 @@ format,MP4,todo,rw,,
 format,MPC,todo,rw,,
 format,MPEG,todo,rw,,
 format,MPG,todo,rw,,
-format,MPO,partial,r,,The EXIF data do not change the orientation and the resolution. No gain maps of Ultra HDR
+format,MPO,partial,r,,No gain maps of Ultra HDR
 format,MPR,todo,rw,,
 format,MPRI,todo,rw,,
 format,MRW,todo,r,,
@@ -219,7 +219,7 @@ format,PHM,done,rw,,
 format,PICON,todo,rw,,
 format,PICT,todo,rw,,
 format,PIX,todo,r,,
-format,PJPEG,partial,rw,,The EXIF data do not change the orientation and the resolution. No gain maps of Ultra HDR
+format,PJPEG,partial,rw,,No gain maps of Ultra HDR
 format,PLASMA,todo,r,,
 format,PM,todo,rw,,
 format,PNG,partial,rw,,Without the define png:preserve-colormap

@@ -22,6 +22,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/avsuite-go/picturemagic/metadata"
 	"github.com/avsuite-go/picturemagic/raster"
 )
 
@@ -179,6 +180,12 @@ func (f *Format) Read(data []byte, o *DecodeOptions) ([]*raster.Image, error) {
 	if err != nil {
 		return nil, fmt.Errorf("read %s: %w", f.Name, err)
 	}
+	if o == nil {
+		o = &DecodeOptions{}
+	}
+	for _, m := range images {
+		metadata.Load(m, !Disabled(&o.Defines, "exif:sync-image"), !Disabled(&o.Defines, "tiff:sync-image"))
+	}
 	return images, nil
 }
 
@@ -217,7 +224,11 @@ func Encode(w io.Writer, images []*raster.Image, name string, o *EncodeOptions) 
 		options = *o
 	}
 	options.Name = f.Name
-	if err := f.Encode(w, images, &options); err != nil {
+	stored := make([]*raster.Image, len(images))
+	for i, m := range images {
+		stored[i] = metadata.Store(m)
+	}
+	if err := f.Encode(w, stored, &options); err != nil {
 		return fmt.Errorf("write %s: %w", f.Name, err)
 	}
 	return nil

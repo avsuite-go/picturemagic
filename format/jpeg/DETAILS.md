@@ -41,8 +41,7 @@ the predictor.
 - The library can read some sampling factors that it cannot write. To write such an image, set `sampling-factor`. ImageMagick does the
   same.
 - If the end of a file is missing, the reader fills the picture, and gives no error. ImageMagick does the same, with a warning.
-- ImageMagick changes the orientation and the resolution with the EXIF data, and changes the EXIF data in the writer. The port does
-  not do this yet.
+- The package [metadata](../../metadata/DETAILS.md) uses the orientation and the resolution of the Exif data.
 
 ## Comparison with the C program
 

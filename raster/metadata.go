@@ -129,6 +129,18 @@ type Primaries struct{ Red, Green, Blue, White Point }
 // SRGBPrimaries has the values for the color space SRGB.
 var SRGBPrimaries = Primaries{Point{0.64, 0.33}, Point{0.30, 0.60}, Point{0.15, 0.06}, Point{0.3127, 0.3290}}
 
+// Primaries returns the positions of the components. If the image has none, the result has the usual values for a color image. For an
+// image with one component or with linear light, the result is then zero, as in ImageMagick.
+func (m *Image) Primaries() Primaries {
+	switch {
+	case m.Chromaticities != nil:
+		return *m.Chromaticities
+	case m.Space.IsGray(), m.Space == RGB, m.Space == XYZ, m.Space == XyY:
+		return Primaries{}
+	}
+	return SRGBPrimaries
+}
+
 // Intent is the method to change colors that the destination cannot show.
 type Intent uint8
 
