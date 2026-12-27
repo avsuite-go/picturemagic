@@ -12,6 +12,7 @@
 package main
 
 import (
+	"encoding/binary"
 	"fmt"
 	"strings"
 )
@@ -31,7 +32,7 @@ red.ppm -set a:b x:"y" -set comment a\nb -set empty -set é ü -set option:my:ke
 red.ppm -set a:b x:"y" -set comment a\nb -set -x -set y@ @y -set option:my:key 1,2 -set u #1 -set v *a -set -a[b] a]b yaml:;
 red.ppm -set registry:foo -bar json:;red.ppm -set registry:foo -bar yaml:;red.ppm -define json:version=0.5 json:;red.ppm -define yaml:version=0.5 yaml:;
 red.ppm -define json:version=2 json:;red.ppm -tile-offset +2+3 json:;red.ppm -format %w json:;xc:red out.pfm;-size 2x2 rgb:noise.ppm json:;-size 4x4 tile:red.ppm json:;hald:2 json:;
-iptc.miff json:;iptc.miff yaml:;iptc.miff -verbose info:;
+iptc.miff json:;iptc.miff yaml:;iptc.miff -verbose info:;iptc.miff -set a b -set comment c -verbose info:;
 red.ppm gray.pgm json:;red.ppm gray.pgm yaml:;noise.ppm -write json:out.txt info:;
 noise.ppm -moments json:;noise.ppm -moments yaml:;noise.ppm -moments -verbose info:;gray.pgm -moments -verbose info:;gray.pgm -moments json:;
 pair.pam -moments -verbose info:;pair.pam -moments json:;noise.ppm -colorspace cmyk -moments -verbose info:;noise.ppm -colorspace cmyk -moments yaml:;
@@ -76,7 +77,7 @@ func init() {
 	profile := "\x1c\x02\x05\x00\x04name\x1c\x02\x19\x00\x03one\x1c\x02\x19\x00\x07two,\nou\x1c\x02\xc9\x00\x00" +
 		"\x1c\x02\x01\x00\x03\x01\x02a\x1c\x01\x05\x00\x02\xe9b\x1c\x02\x78\x00\x20short"
 	sources["iptc.miff"] = fmt.Sprintf("id=ImageMagick version=1.0\nclass=DirectClass colors=0\ncolumns=1 rows=1 depth=8\ncolorspace=sRGB\n"+
-		"profile:iptc=%d\n\f\n:\x1a%s\x01\x02\x03", len(profile), profile)
+		"profile=iptc\n\f\n:\x1a%s%s\x01\x02\x03", binary.BigEndian.AppendUint32(nil, uint32(len(profile))), profile)
 	for text := range strings.SplitSeq(reports, ";") {
 		lines = append(lines, strings.Fields(text))
 	}

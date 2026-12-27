@@ -54,8 +54,8 @@ func (s *Session) inform(w io.Writer, p *Picture, scenes int) error {
 	r.palette()
 	r.settings()
 	r.outline()
-	r.tables()
 	r.profiles()
+	r.tables()
 	r.others()
 	r.costs()
 	_, err := io.WriteString(w, r.String())
@@ -367,7 +367,11 @@ func (r *report) captions(data []byte) {
 		length := int(data[i+3])<<8 | int(data[i+4])
 		i += 5
 		length = min(length, len(data)-i)
-		r.line(3, fmt.Sprintf("%s[%d,%d]", name, set, record), "%s", data[i:i+length])
+		text, _, _ := strings.Cut(string(data[i:i+length]), "\x00")
+		fmt.Fprintf(r, "      %s[%d,%d]: ", name, set, record)
+		for _, line := range textLines(text) {
+			fmt.Fprintln(r, line)
+		}
 		i += length
 	}
 }
