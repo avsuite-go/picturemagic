@@ -87,7 +87,7 @@ func scalePage(m *raster.Image, width, height int) raster.Page {
 // Parameters:
 //   - m: the image that gives the channels and the metadata.
 //   - width, height: the size in pixels.
-//   - color: the color. Refer to [conform].
+//   - color: the color. Refer to [Conform].
 func newFilled(m *raster.Image, width, height int, color raster.Color) (*raster.Image, error) {
 	if !m.Has(raster.Green) && !color.IsGray() && m.Space != raster.GRAY {
 		// The other metadata and the size come from the arguments, thus one pixel is sufficient.
@@ -99,10 +99,10 @@ func newFilled(m *raster.Image, width, height int, color raster.Color) (*raster.
 			return nil, err
 		}
 	}
-	return m.NewFilled(width, height, conform(color, m.Space))
+	return m.NewFilled(width, height, Conform(color, m.Space))
 }
 
-// conform adapts a color from the user to the color space of an image. As in ImageMagick, only CMYK has a conversion. For all other
+// Conform adapts a color from the user to the color space of an image. As in ImageMagick, only CMYK has a conversion. For all other
 // spaces, the components of the color are the samples.
 //
 // ImageMagick has a different result for a color with a gray name, such as gray50, because it does not decode the gamma of such a
@@ -111,7 +111,7 @@ func newFilled(m *raster.Image, width, height int, color raster.Color) (*raster.
 // Parameters:
 //   - color: the color.
 //   - space: the color space of the image.
-func conform(color raster.Color, space raster.Colorspace) raster.Color {
+func Conform(color raster.Color, space raster.Colorspace) raster.Color {
 	if space == raster.CMYK {
 		return colors.ConvertColor(color, raster.SRGB, space, colors.Options{})
 	}
@@ -144,7 +144,7 @@ func transparentPixel(m *raster.Image, width, height int) (*raster.Image, error)
 	color.Alpha = 0
 	result, err := newFilled(m, 1, 1, color)
 	if err == nil {
-		result.Page = raster.Page{Width: width, Height: height, X: -1, Y: -1}
+		result.Page, result.AlphaMode = raster.Page{Width: width, Height: height, X: -1, Y: -1}, raster.AlphaBlend
 	}
 	return result, err
 }

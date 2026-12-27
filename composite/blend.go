@@ -257,6 +257,9 @@ func above(a, b float64) bool { return a > b }
 // blends has the calculations of the methods without settings. [newBlend] has the other methods.
 var blends = map[Method]blend{
 	Undefined: {color: sourceColor},
+	Blur:      {color: sourceColor, alpha: sourceAlpha}, // Refer to [warp] for the source of these three methods.
+	Displace:  {color: sourceColor, alpha: sourceAlpha},
+	Distort:   {color: sourceColor, alpha: sourceAlpha},
 	Intensity: {color: sourceColor},
 	Src:       {color: sourceColor, alpha: sourceAlpha},
 	Dst:       {color: canvasColor, alpha: canvasAlpha},

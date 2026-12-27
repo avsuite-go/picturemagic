@@ -166,7 +166,7 @@ func Solarize(m *raster.Image, limit float64, channels raster.Selection) (*raste
 func Posterize(m *raster.Image, count int, dither Dither, channels raster.Selection) (*raster.Image, error) {
 	masked, offsets := false, m.Offsets(channels)
 	for _, c := range m.Channels() {
-		masked = masked || c != raster.Index && !channels.Has(c)
+		masked = masked || c != raster.Index && !m.Changes(channels, c)
 	}
 	if dither != NoDither && count > 1 && count < 17 && !masked {
 		colors, err := valueMap(m, count)
@@ -255,7 +255,7 @@ func Colorize(m *raster.Image, color, amount raster.Color, channels raster.Selec
 	eachPixel(m, func(p []float32) {
 		for i, c := range m.Channels() {
 			// The C program finds the channel with its position. See separately.
-			if c == raster.Channel(i) && channels.Has(c) {
+			if c == raster.Channel(i) && m.Changes(channels, c) {
 				p[i] = float32(store((float64(float64(p[i])*(100-part[c])) + float64(add[c]*part[c])) / 100))
 			}
 		}
