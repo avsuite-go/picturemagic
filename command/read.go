@@ -173,7 +173,7 @@ func (s *Session) load(path string) (data []byte, info fileInfo, err error) {
 	}
 	stat, err := os.Stat(path)
 	if err == nil {
-		data, err = s.readData(path)
+		data, err = s.ReadData(path)
 		info = fileInfo{size: int64(len(data)), mode: stat.Mode(), modified: stat.ModTime()}
 	}
 	if errors.Is(err, policy.ErrDenied) {

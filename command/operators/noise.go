@@ -19,7 +19,6 @@ import (
 	"errors"
 	"fmt"
 	"math"
-	"os"
 	"strconv"
 	"strings"
 
@@ -44,7 +43,7 @@ func init() {
 		return m, err
 	})
 	register("cdl", func(c *command.Call, p *command.Picture) (*raster.Image, error) {
-		data, err := os.ReadFile(c.Arg())
+		data, err := c.ReadData(c.Arg())
 		if err != nil {
 			return nil, err
 		}

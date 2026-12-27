@@ -200,7 +200,7 @@ func (c *Call) addProfile(p *Picture, text string) error {
 	if name == "" {
 		name = extension(n.path)
 	}
-	data, err := c.readData(n.path)
+	data, err := c.ReadData(n.path)
 	if err != nil {
 		return fmt.Errorf("unable to open file '%s': %w", n.path, reason(err))
 	}

@@ -94,11 +94,11 @@ func (s *Session) policyValue(name string) string {
 	return v
 }
 
-// readData returns the contents of a file, if the security rules permit this.
+// ReadData returns the contents of a file, if the security rules permit this.
 //
 // Parameters:
 //   - path: the name of the file.
-func (s *Session) readData(path string) ([]byte, error) {
+func (s *Session) ReadData(path string) ([]byte, error) {
 	if err := s.Policy.CheckPath(policy.Read, path); err != nil {
 		return nil, err
 	}
@@ -113,7 +113,7 @@ func (s *Session) readList(path string) ([]byte, error) {
 	if err := s.Policy.CheckPath(policy.Read, "@"+path); err != nil {
 		return nil, err
 	}
-	return s.readData(path)
+	return s.ReadData(path)
 }
 
 // listPolicy writes the security rules.
