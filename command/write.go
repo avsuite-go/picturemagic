@@ -150,6 +150,8 @@ func (s *Session) writeFile(images []*Picture, f *format.Format, path string) (e
 	default:
 		if err = createFile(path, encode); err != nil {
 			err = fmt.Errorf("'%s': %w", path, err)
+		} else if info, problem := os.Stat(path); problem == nil && len(images) == 1 {
+			images[0].Bytes = info.Size() // The line for -verbose shows it.
 		}
 	}
 	if err != nil {
