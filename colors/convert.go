@@ -49,7 +49,7 @@ func Convert(m *raster.Image, space raster.Colorspace, o Options) (*raster.Image
 	}
 	steps := path(m.Space, space, &m.Metadata, o)
 	if m.Space != space {
-		describe(result)
+		setMetadata(result)
 	}
 	parallel.Rows(m.Height(), func(y, end int) {
 		for ; y < end; y++ {
@@ -104,8 +104,8 @@ func isScreen(space raster.Colorspace) bool {
 	return space == raster.SRGB || space == raster.Transparent
 }
 
-// describe sets the metadata and the type for a new color space.
-func describe(m *raster.Image) {
+// setMetadata sets the metadata and the type for a new color space.
+func setMetadata(m *raster.Image) {
 	m.Profiles.Delete("icc")
 	m.Profiles.Delete("icm")
 	m.Type, m.Gamma, m.Chromaticities, m.Intent = raster.TypeUnknown, 1/2.2, nil, raster.Perceptual

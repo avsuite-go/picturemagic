@@ -21,8 +21,8 @@ import (
 	"github.com/avsuite-go/picturemagic/raster"
 )
 
-// spaces returns all color spaces.
-func spaces() []raster.Colorspace {
+// allSpaces returns all color spaces.
+func allSpaces() []raster.Colorspace {
 	var all []raster.Colorspace
 	for c := raster.SRGB; c <= raster.YUV; c++ {
 		all = append(all, c)
@@ -74,7 +74,7 @@ func compare(t *testing.T, got *raster.Image, want reftest.Image, tolerance floa
 // TestConvert compares the two directions of all color spaces with the C program.
 func TestConvert(t *testing.T) {
 	magick := reftest.Find(t)
-	for _, space := range spaces() {
+	for _, space := range allSpaces() {
 		for _, direction := range [][2]raster.Colorspace{
 			{raster.SRGB, space}, {space, raster.SRGB}, {raster.CMYK, space}, {space, raster.Transparent}, {raster.GRAY, space},
 		} {
@@ -149,7 +149,7 @@ func TestRoundTrip(t *testing.T) {
 	}
 	m.Profiles.Set("icc", []byte{1})
 	m.Properties.Set("comment", "text")
-	for _, space := range spaces() {
+	for _, space := range allSpaces() {
 		there, err := Convert(m, space, Options{})
 		if err != nil {
 			t.Fatal(err)
