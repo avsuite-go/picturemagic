@@ -18,6 +18,9 @@ A package with special behavior or benchmarks has its own `DETAILS.md` in its di
 details that are only about one package there. Then changes to different packages do not change the same file.
 For the same reason, a new format, option or package does not change `README.md` or this file.
 
+The directory `media` is a separate module, because it contains LGPL code. It adds HEIC and AVIF, and it imports the main module. The main
+module must not import it. See [media/DETAILS.md](media/DETAILS.md).
+
 ## Samples
 
 A sample is a `float32`. The value 0 is no intensity and 65535 is full intensity. Values outside of this range are permitted. This is

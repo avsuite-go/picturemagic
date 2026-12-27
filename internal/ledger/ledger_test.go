@@ -94,13 +94,13 @@ func TestFormats(t *testing.T) {
 		if e.Kind != ledger.FormatKind {
 			continue
 		}
-		f, ported := formats[e.Name], e.State == ledger.Done || e.State == ledger.Partial
+		f, ported := formats[e.Name], !e.InMedia() && (e.State == ledger.Done || e.State == ledger.Partial)
 		delete(formats, e.Name)
 		if ported != (f != nil) {
 			t.Errorf("%s: the state is %q, but the port has the format: %v", e.Name, e.State, f != nil)
 			continue
 		}
-		if e.State == ledger.Done &&
+		if ported && e.State == ledger.Done &&
 			(strings.Contains(e.Modes, "r") && !f.CanRead() || strings.Contains(e.Modes, "w") && f.Encode == nil) {
 			t.Errorf("%s: the state is %q, but the port has not all of %q", e.Name, e.State, e.Modes)
 		}
