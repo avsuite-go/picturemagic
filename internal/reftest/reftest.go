@@ -181,8 +181,29 @@ type Image struct {
 //   - settings: the options before the name of the file, such as "-size" and "10x20".
 func (p Program) Read(t testing.TB, file []byte, format string, settings ...string) []Image {
 	t.Helper()
+	return p.read(t, file, format+":-", settings)
+}
+
+// ReadFile lets the C program read a file on the disk.
+//
+// Parameters:
+//   - name: the format and the name of the file.
+//   - settings: the options before the name of the file.
+func (p Program) ReadFile(t testing.TB, name string, settings ...string) []Image {
+	t.Helper()
+	return p.read(t, nil, name, settings)
+}
+
+// read lets the C program read a file.
+//
+// Parameters:
+//   - input: the standard input.
+//   - name: the format and the name of the file.
+//   - settings: the options before the name of the file.
+func (p Program) read(t testing.TB, input []byte, name string, settings []string) []Image {
+	t.Helper()
 	run := func(args ...string) []byte {
-		return p.Run(t, file, slices.Concat(settings, []string{format + ":-"}, args)...)
+		return p.Run(t, input, slices.Concat(settings, []string{name}, args)...)
 	}
 	images := parseDetails(t, run("-format", detailsFormat, "info:-"))
 	comments := strings.Split(string(run("-format", "%[comment]\x1e", "info:-")), "\x1e")
