@@ -60,11 +60,32 @@ func Find(t testing.TB) Program {
 //   - input: the standard input.
 //   - args: the arguments.
 func (p Program) Try(input []byte, args ...string) ([]byte, error) {
+	return p.command(input, args).Output()
+}
+
+// Messages runs the program and returns the text from stderr and its error.
+//
+// Parameters:
+//   - args: the arguments.
+func (p Program) Messages(args ...string) (string, error) {
+	cmd := p.command(nil, args)
+	var text strings.Builder
+	cmd.Stderr = &text
+	err := cmd.Run()
+	return text.String(), err
+}
+
+// command prepares the program.
+//
+// Parameters:
+//   - input: the standard input.
+//   - args: the arguments.
+func (p Program) command(input []byte, args []string) *exec.Cmd {
 	cmd := exec.Command(p.path, args...)
 	// The configuration of the computer must not change the result.
 	cmd.Env = []string{"HOME=/nonexistent", "LC_ALL=C"}
 	cmd.Stdin = bytes.NewReader(input)
-	return cmd.Output()
+	return cmd
 }
 
 // Run runs the program and returns its output. The test stops if there is an error.

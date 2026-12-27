@@ -95,6 +95,20 @@ func (i Intensity) of(p pixel, space raster.Colorspace) float64 {
 	return luma(p).x
 }
 
+// Meter returns a function that calculates the brightness of a pixel from its samples.
+//
+// Parameters:
+//   - m: an image with the channels and the color space of the pixels.
+func (i Intensity) Meter(m *raster.Image) func(samples []float32) float64 {
+	if i == IntensityUnknown || i == Rec709Luma || len(m.Channels()) == 1 {
+		return intensity(m)
+	}
+	r, g, b := m.ColorOffsets()
+	return func(samples []float32) float64 {
+		return i.of(pixel{x: float64(samples[r]), y: float64(samples[g]), z: float64(samples[b])}, m.Space)
+	}
+}
+
 // Grayscale changes a color image to a gray image. The result has the color space GRAY, or LinearGRAY for the methods with the name
 // Luminance. The function does not convert the other color spaces to SRGB.
 //
