@@ -17,6 +17,7 @@ package tiff
 
 import (
 	"encoding/binary"
+	"fmt"
 	"math"
 	"slices"
 	"strconv"
@@ -73,6 +74,9 @@ var compressions = map[codec.Method]raster.Compression{
 	codec.LZW:        raster.CompressionLZW,
 	codec.Deflate:    raster.CompressionZip,
 	codec.OldDeflate: raster.CompressionZip,
+	codec.JPEG:       raster.CompressionJPEG,
+	codec.WebP:       raster.CompressionWebP,
+	codec.LERC:       raster.CompressionLERC,
 	codec.LZMA:       raster.CompressionLZMA,
 	codec.Zstd:       raster.CompressionZstd,
 }
@@ -118,6 +122,11 @@ func readMetadata(m *raster.Image, p *page, defines *raster.Properties) {
 	var ok bool
 	if m.Compression, ok = compressions[p.method]; !ok {
 		m.Compression = raster.CompressionRLE
+	}
+	if sampling := p.dir.Find(tagYCbCrSubsampling); sampling != nil && p.method == codec.JPEG {
+		x, _ := sampling.Integer(0)
+		y, _ := sampling.Integer(1)
+		properties.Set("jpeg:sampling-factor", fmt.Sprintf("%dx%d", x, y))
 	}
 	if p.rowsPerStrip > 0 {
 		properties.Set("tiff:rows-per-strip", strconv.Itoa(p.rowsPerStrip))

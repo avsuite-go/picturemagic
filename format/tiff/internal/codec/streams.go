@@ -13,6 +13,7 @@ package codec
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"io"
 
@@ -31,13 +32,54 @@ func fill(dst []byte, r io.Reader) error {
 	return nil
 }
 
-// decodeDeflate reads data of Deflate in the format of zlib.
-func decodeDeflate(_ *Block, dst, src []byte) error {
+// readAll reads all bytes. More bytes than the limit are an error.
+//
+// Parameters:
+//   - r: the source.
+//   - limit: the maximum number of bytes.
+func readAll(r io.Reader, limit int64) ([]byte, error) {
+	data, err := io.ReadAll(io.LimitReader(r, limit+1))
+	if err == nil && int64(len(data)) > limit {
+		err = errors.New("the data are too long")
+	}
+	if err != nil {
+		return nil, fmt.Errorf("the compressed data: %w (%v)", format.ErrCorrupt, err)
+	}
+	return data, nil
+}
+
+// zlibReader returns a reader for data of Deflate in the format of zlib.
+//
+// Parameters:
+//   - src: the data.
+func zlibReader(src []byte) (io.ReadCloser, error) {
 	r, err := zlib.NewReader(bytes.NewReader(src))
 	if err != nil {
-		return fmt.Errorf("the start of the Deflate data: %w (%v)", format.ErrCorrupt, err)
+		return nil, fmt.Errorf("the start of the Deflate data: %w (%v)", format.ErrCorrupt, err)
+	}
+	return r, nil
+}
+
+// decodeDeflate reads data of Deflate in the format of zlib.
+func decodeDeflate(_ *Block, dst, src []byte) error {
+	r, err := zlibReader(src)
+	if err != nil {
+		return err
 	}
 	return fill(dst, r)
+}
+
+// inflate returns all data of Deflate in the format of zlib.
+//
+// Parameters:
+//   - src: the compressed data.
+//   - limit: the maximum number of bytes for the result.
+func inflate(src []byte, limit int64) ([]byte, error) {
+	r, err := zlibReader(src)
+	if err != nil {
+		return nil, err
+	}
+	return readAll(r, limit)
 }
 
 // write sends data to a writer that compresses it, and closes the writer.
@@ -62,14 +104,40 @@ func encodeDeflate(b *Block, dst *bytes.Buffer, src []byte) error {
 	return write(w, err, src)
 }
 
-// decodeZstd reads data of Zstandard.
-func decodeZstd(_ *Block, dst, src []byte) error {
+// zstdReader returns a reader for data of Zstandard. The caller must close it.
+//
+// Parameters:
+//   - src: the data.
+func zstdReader(src []byte) (*zstd.Decoder, error) {
 	r, err := zstd.NewReader(bytes.NewReader(src), zstd.WithDecoderConcurrency(1), zstd.WithDecoderLowmem(true))
 	if err != nil {
-		return fmt.Errorf("the start of the Zstandard data: %w (%v)", format.ErrCorrupt, err)
+		return nil, fmt.Errorf("the start of the Zstandard data: %w (%v)", format.ErrCorrupt, err)
+	}
+	return r, nil
+}
+
+// decodeZstd reads data of Zstandard.
+func decodeZstd(_ *Block, dst, src []byte) error {
+	r, err := zstdReader(src)
+	if err != nil {
+		return err
 	}
 	defer r.Close()
 	return fill(dst, r)
+}
+
+// unpackZstd returns all data of Zstandard.
+//
+// Parameters:
+//   - src: the compressed data.
+//   - limit: the maximum number of bytes for the result.
+func unpackZstd(src []byte, limit int64) ([]byte, error) {
+	r, err := zstdReader(src)
+	if err != nil {
+		return nil, err
+	}
+	defer r.Close()
+	return readAll(r, limit)
 }
 
 // encodeZstd writes data of Zstandard. The library has four levels, thus the function selects the nearest one.
