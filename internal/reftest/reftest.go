@@ -58,6 +58,14 @@ func (p Program) WithFiles() Program {
 // outputName is the name of the file that the program writes. Some writers use it in the file.
 const outputName = "output"
 
+// OutputName returns the name of the file that the program writes, or "" if it writes to the standard output.
+func (p Program) OutputName() string {
+	if p.files {
+		return outputName
+	}
+	return ""
+}
+
 // useFiles writes the input to a file, and returns the arguments with the names of files. The first and the last argument that end with
 // ":-" change.
 //
