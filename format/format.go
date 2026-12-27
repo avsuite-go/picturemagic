@@ -119,6 +119,15 @@ type EncodeOptions struct {
 	Selection raster.Selection
 	// Defines has the special settings of the formats, such as "png:compression-level". The names are the same as in ImageMagick.
 	Defines raster.Properties
+	// Path is the name of the file, or empty. The formats that are C source code use it for the names of the variables.
+	Path string
+}
+
+// Type returns the type of the image that the setting "type" selects, or [raster.TypeUnknown].
+func (o *EncodeOptions) Type() raster.Type {
+	text, _ := o.Defines.Get("type")
+	kind, _ := raster.ParseType(text)
+	return kind
 }
 
 // formats has the registered formats by name.

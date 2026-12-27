@@ -138,7 +138,7 @@ func (w *writer) header(number, count int) {
 	}
 	line("id=ImageMagick version=1.0")
 	line("class=%v colors=%d alpha-trait=%s", isPseudo(w.palette), len(m.Palette), trait)
-	line("number-channels=%d number-meta-channels=0 channel-mask=0x%016x", channels, 0x7ffffff)
+	line("number-channels=%d number-meta-channels=0 channel-mask=0x%016x", channels+m.Masks(), 0x7ffffff)
 	if m.Has(raster.Alpha) {
 		line("matte=True")
 	}

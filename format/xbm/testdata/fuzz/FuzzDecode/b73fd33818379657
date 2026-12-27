@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("#define _width 1\n#define _height 1\nstatic const unsigned")
