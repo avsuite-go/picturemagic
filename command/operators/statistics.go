@@ -16,6 +16,7 @@
 package operators
 
 import (
+	"errors"
 	"fmt"
 
 	"github.com/avsuite-go/picturemagic/colors"
@@ -34,6 +35,10 @@ func init() {
 			return nil, err
 		}
 		return statistic(c, p, kind, c.Args[1])
+	})
+	register("mode", func(c *command.Call, p *command.Picture) (*raster.Image, error) {
+		c.Warn(errors.New("option has been replaced '-mode', use \"-statistic Mode\""))
+		return statistic(c, p, statistics.Mode, c.Arg())
 	})
 	command.Register("evaluate-sequence", command.Handler{List: evaluateSequence})
 }

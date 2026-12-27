@@ -22,3 +22,10 @@ command,-concurrent,done,,
 command,-duration,done,,
 command,+duration,done,,No effect
 command,-liquid-rescale,partial,,"The method is the same, but not each pixel, because the port has no code from liblqr"
+command,-monitor,partial,,Accepted. It does not show the progress
+command,+monitor,done,,
+command,-unique,done,,
+command,+unique,done,,
+command,-subimage,done,,
+command,-path,done,,Only for mogrify
+command,+path,done,,Only for mogrify

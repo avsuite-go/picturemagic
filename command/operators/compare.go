@@ -16,6 +16,7 @@
 package operators
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 	"unicode"
@@ -41,6 +42,7 @@ func init() {
 		return images, nil
 	}})
 	command.Register("compare", command.Handler{List: compareImages})
+	command.Register("subimage", command.Handler{List: subimage})
 }
 
 // compareImages shows the differences between the first two images. The result is one image with the property "distortion".
@@ -60,6 +62,49 @@ func compareImages(c *command.Call, images []*command.Picture) ([]*command.Pictu
 		return nil, err
 	}
 	return []*command.Picture{m}, nil
+}
+
+// subimage finds the second image in the first image. The result is an image with the value of each position. Its properties tell the best
+// position.
+func subimage(c *command.Call, images []*command.Picture) ([]*command.Picture, error) {
+	if len(images) < 2 {
+		return nil, fmt.Errorf("no such image '%s'", c.Option.Name)
+	}
+	p, small := images[0], images[1]
+	metric := named(c, nil, "metric", "metric", compare.ParseMetric)
+	r, err := compare.Search(side(c, p), side(c, small), metric, searchOptions(c.Session, p, comparison(c, p)))
+	if errors.Is(err, compare.ErrSmall) {
+		c.Warn(fmt.Errorf("%w '%s'", err, p.File))
+		return images, nil
+	} else if err != nil {
+		return nil, err
+	}
+	result := p.With(r.Map)
+	result.Properties.Set("subimage:similarity", number.Format(r.Value, c.Precision()))
+	result.Properties.Set("subimage:x", fmt.Sprintf("%+d", r.X))
+	result.Properties.Set("subimage:y", fmt.Sprintf("%+d", r.Y))
+	result.Properties.Set("subimage:offset", fmt.Sprintf("%dx%d%+d%+d", small.Width(), small.Height(), r.X, r.Y))
+	return []*command.Picture{result}, nil
+}
+
+// searchOptions returns the settings for the search for a small image.
+//
+// Parameters:
+//   - p: the large image. It can have its own settings.
+//   - o: the settings of the comparison.
+func searchOptions(s *command.Session, p *command.Picture, o compare.Options) compare.SearchOptions {
+	settings := compare.SearchOptions{Options: o, Overlap: compare.UsualOverlap}
+	if text, found := s.Setting(p, "compare:virtual-pixels"); found {
+		settings.InsideOnly = !isTrue(text)
+	}
+	if text, found := s.Setting(p, "compare:subimage-overlap"); found {
+		settings.Overlap, _ = number.Parse(text)
+		if strings.Contains(text, "%") {
+			settings.Overlap /= 100
+		}
+		settings.Overlap = min(max(settings.Overlap, 0), 1)
+	}
+	return settings
 }
 
 // highlight returns the image with the differences. Its property "distortion" is the distance.
