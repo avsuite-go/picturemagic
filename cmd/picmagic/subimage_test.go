@@ -18,7 +18,8 @@ func init() {
 	for _, line := range []string{
 		"noise.ppm ( +clone -crop 4x3+2+1 +repage ) -subimage -format %[subimage:*]\\n -write info: out.pam",
 		"-define compare:virtual-pixels=true noise.ppm ( +clone -crop 4x3+2+1 +repage ) -metric rmse -metric mae -subimage -format %[subimage:*]\\n -write info: out.pam",
-		"gray.pgm ( +clone -crop 4x3+2+1 +repage -negate ) -metric ncc -subimage -format %[subimage:*]\\n -write info: out.pam",
+		// A result of this metric near 0 has rounding errors that change with the processor. Thus, the file has only 8 bits.
+		"gray.pgm ( +clone -crop 4x3+2+1 +repage -negate ) -metric ncc -subimage -format %[subimage:*]\\n -write info: -depth 8 out.pam",
 		"noise.ppm -subimage out.pam",
 		"noise.ppm ( +clone -crop 4x3 +repage -resize 900% ) -subimage out.pam",
 		"noise.ppm -mode 3 out.ppm", "noise.ppm -mode 3x1 out.ppm", "noise.ppm -mode x out.ppm",
