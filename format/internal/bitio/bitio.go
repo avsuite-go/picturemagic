@@ -9,32 +9,33 @@
 // "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the License for the specific
 // language governing permissions and limitations under the License.
 
-package codec
+// Package bitio writes groups of bits.
+package bitio
 
-// bitWriter writes groups of bits. The first bit is in the high part of a byte.
-type bitWriter struct {
-	out  []byte
-	acc  uint64 // The bits that are not in out, in the low part.
+// Writer writes groups of bits. The first bit is in the high part of a byte.
+type Writer struct {
+	Out  []byte // The full bytes.
+	acc  uint64 // The bits that are not in Out, in the low part.
 	have int    // The number of these bits.
 }
 
-// put writes some bits.
+// Put writes some bits.
 //
 // Parameters:
 //   - value: the bits, in the low part. The other bits must be 0.
 //   - n: the number of bits, from 0 to 32.
-func (w *bitWriter) put(value uint32, n int) {
+func (w *Writer) Put(value uint32, n int) {
 	w.acc = w.acc<<n | uint64(value)
 	for w.have += n; w.have >= 8; {
 		w.have -= 8
-		w.out = append(w.out, byte(w.acc>>w.have))
+		w.Out = append(w.Out, byte(w.acc>>w.have))
 	}
 }
 
-// align writes zeros.
+// Align writes zeros.
 //
 // Parameters:
 //   - n: the last byte then contains this number of bits. The value 8 is for a full byte.
-func (w *bitWriter) align(n int) {
-	w.put(0, (n+8-w.have)%8)
+func (w *Writer) Align(n int) {
+	w.Put(0, (n+8-w.have)%8)
 }
