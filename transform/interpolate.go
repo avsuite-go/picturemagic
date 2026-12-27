@@ -109,6 +109,50 @@ func AdaptiveResize(m *raster.Image, width, height int) (*raster.Image, error) {
 	return InterpolativeResize(m, width, height, InterpolateMesh)
 }
 
+// Sampler gives the colors of an image at any position. Only one goroutine can use a sampler at a time.
+type Sampler struct {
+	i      *interpolator
+	pixel  []float64
+	places [5]int // The position of each channel in the pixel, or a negative number.
+}
+
+// Values is a color. The index is a [raster.Channel], from [raster.Red] to [raster.Alpha].
+type Values [raster.Alpha + 1]float64
+
+// NewSampler makes a [Sampler].
+//
+// Parameters:
+//   - m: the image. Do not change it while you use the sampler.
+//   - virtual: the method for the positions outside of the image.
+//   - method: the method for the positions between the pixels.
+func NewSampler(m *raster.Image, virtual VirtualPixel, method Interpolation) (*Sampler, error) {
+	s, err := newSource(m, virtual, false, false)
+	if err != nil {
+		return nil, err
+	}
+	r, g, b := s.m.ColorOffsets()
+	places := [...]int{raster.Red: r, raster.Green: g, raster.Blue: b, raster.Black: s.m.Offset(raster.Black), raster.Alpha: s.m.Offset(raster.Alpha)}
+	return &Sampler{i: newInterpolator(s, method, false), pixel: make([]float64, s.n), places: places}, nil
+}
+
+// At returns the color at a position. An image without alpha gives opaque colors. In a gray image, red, green and blue are the same.
+// The second result is false if the position is too far from the image.
+//
+// Parameters:
+//   - x, y: the position. The middle of the first pixel is at (0,0).
+func (s *Sampler) At(x, y float64) (color Values, ok bool) {
+	color[raster.Alpha] = raster.Max
+	if !s.i.at(x, y, s.pixel) {
+		return color, false
+	}
+	for channel, place := range s.places {
+		if place >= 0 {
+			color[channel] = s.pixel[place]
+		}
+	}
+	return color, true
+}
+
 // interpolator calculates the colors between the pixels of a [source]. Each goroutine must have its own interpolator.
 type interpolator struct {
 	*source
