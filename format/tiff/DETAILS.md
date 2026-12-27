@@ -23,8 +23,8 @@ The reader and the writer do the work for the blocks (strips or tiles) in parall
 |---|---|---|
 | None, PackBits, LZW, Deflate, LZMA, Zstandard, JPEG, WebP, LERC | Yes | Yes |
 | Group 3 and Group 4 facsimile | Yes | Yes |
-| RLE facsimile (two methods), old LZW, NeXT, ThunderScan, PixarLog, SGILog, SGILog24 | Yes | No |
-| Old JPEG (method 6), JBIG | No | No |
+| RLE facsimile (two methods), old LZW, NeXT, ThunderScan, PixarLog, SGILog, SGILog24, JBIG | Yes | No |
+| Old JPEG (method 6) | No | No |
 
 Deflate, LZMA and Zstandard use the Go modules `klauspost/compress` and `ulikunitz/xz`. JPEG and WebP use the modules of
 `avsuite-go/imagelibs`.
@@ -42,6 +42,11 @@ Zstandard around the data. It does not read these data, which libtiff does not w
 
 If the alpha channel has only the values 0 and 255, LERC stores it as a mask. Then the file does not have the colors of the
 transparent pixels.
+
+The reader of JBIG comes from the recommendations ITU-T T.82, T.81 and T.88. It contains no code of other programs. It reads images
+with one resolution and one plane, which are the only ones that libtiff writes. It does not read data where the adaptive pixel is in
+a previous row. As in libtiff, the bits of the data are in the opposite order if the tag for the order of the bits has its default
+value. There is no writer, because the C program also cannot write JBIG data in a TIFF file.
 
 ## Parts that are missing
 
@@ -96,7 +101,7 @@ sizes of the files are almost equal.
 ## Measured speed
 
 The times are for an image of 1920×1080 pixels on a shared server with four processors. The image has three colors with 8 bits. For
-Group 4, it is black and white.
+Group 4 and JBIG, it is black and white.
 
 | Compression | Read | Write |
 |---|---|---|
@@ -109,6 +114,7 @@ Group 4, it is black and white.
 | JPEG | 15 ms | 17 ms |
 | WebP, with loss | 7 ms | 92 ms |
 | LERC | 18 ms | 48 ms |
+| JBIG | 20 ms | – |
 
 Run the benchmarks with `go test -run '^$' -bench . ./format/tiff/...`.
 

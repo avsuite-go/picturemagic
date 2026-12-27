@@ -106,6 +106,7 @@ var codecs = map[Method]*codec{
 	Fax4:        {decode: decodeFax, encode: encodeFax, ordered: true},
 	JPEG:        {decode: decodeJPEG, encode: encodeJPEG, growth: 2000, native: true, fixed: true},
 	WebP:        {decode: decodeWebP, encode: encodeWebP},
+	JBIG:        {decode: decodeJBIG, ordered: true},
 	LERC:        {decode: decodeLERC, encode: encodeLERC},
 	NeXT:        {decode: decodeNeXT},
 	ThunderScan: {decode: decodeThunder, growth: 32},
@@ -120,7 +121,7 @@ func find(m Method) (*codec, error) {
 		return c, nil
 	}
 	name := map[Method]string{
-		OldJPEG: "old JPEG", JBIG: "JBIG",
+		OldJPEG: "old JPEG",
 	}[m]
 	if name == "" {
 		name = "number " + fmt.Sprint(uint16(m))

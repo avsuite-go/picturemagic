@@ -397,6 +397,8 @@ func TestSpecialFiles(t *testing.T) {
 	}
 	// The two files have the same pixels.
 	samePixels(t, first("rlew.tif"), first("rle.tif"), 0)
+	// These two files also have the same pixels. The first one moves the adaptive pixel, and the other one has the smaller context.
+	samePixels(t, first("jbigmove.tif"), first("jbigrows.tif"), 0)
 	if m := first("logl.tif"); m.Space != raster.GRAY {
 		t.Errorf("LogL: the color space is %v", m.Space)
 	}
