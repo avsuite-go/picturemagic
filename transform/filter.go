@@ -177,8 +177,8 @@ type FilterOptions struct {
 	SharpOutput bool
 }
 
-// maxKaiserBeta is the largest parameter of the Kaiser window with a finite result.
-const maxKaiserBeta = 700
+// MaxKaiserBeta is the largest parameter of the Kaiser window with a finite result.
+const MaxKaiserBeta = 700
 
 // kernel is a filter that is ready for use.
 type kernel struct {
@@ -251,7 +251,7 @@ func newKernel(options FilterOptions, round bool) *kernel {
 	}
 	if k.uses(shapeKaiser) {
 		k.kaiserBeta = 6.5
-		if v := options.KaiserBeta; v != nil && math.Abs(*v) <= maxKaiserBeta {
+		if v := options.KaiserBeta; v != nil && math.Abs(*v) <= MaxKaiserBeta {
 			k.kaiserBeta = *v
 		}
 		k.kaiserUnit = reciprocal(besselI0(k.kaiserBeta))

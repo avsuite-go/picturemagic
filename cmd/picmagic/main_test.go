@@ -111,6 +111,38 @@ var lines = [][]string{
 	{"noise.ppm", "-threshold", "40%", "out.ppm"}, {"noise.ppm", "+threshold", "out.ppm"}, {"noise.ppm", "-remap", "red.ppm", "out.ppm"}, {"noise.ppm", "red.ppm", "+remap", "out.pam"},
 }
 
+// transforms are the options for the comparison of the operations that change the size and the shape. The character ; is between two
+// command lines. Each command line operates on more than one file.
+const transforms = `-resize 7x5!;-resize 50%;-resize 200%x100%;-resize 9;-resize x9;-resize 9x9>;-resize 2x2<;-resize 5x9^;-resize 20@;-resize 0x0;-resize 3:2;-resize foo;
+-filter Mitchell -resize 9x9;-filter point -resize 9x9;-filter cubic -define filter:b=0.2 -define filter:c=0.5 -resize 9x9;-define filter:filter=Gaussian -define filter:sigma=0.7 -resize 2x2;
+-define filter:window=Kaiser -define filter:alpha=3 -define filter:kaiser-alpha=2 -resize 9x9;-define filter:lobes=2 -define filter:blur=0.9 -filter Lanczos -resize 9x9;-set option:filter:support 1.5 -resize 9x9;
+-define filter:win-support=2 -filter Hann -resize 9x9;-filter MagicKernelSharp2021 -define filter:sharp-grid=output -resize 9x9;
+-sample 9x9;-sample 2x3!;-define sample:offset=0 -sample 2x2;-define sample:offset=80x20 -sample 2x2;-scale 9x2!;-scale 50%;-adaptive-resize 9x9;-interpolate Catrom -interpolative-resize 9x9;-interpolative-resize 9x9;
+-density 72 -resample 144;-density 72 -resample 100x36;-resample foo;-page 8x9+1+2 -resize 200%;-thumbnail 2x2;-thumbnail 9x9 -format %[Thumb::URI],%[Thumb::Size],%[Thumb::Image::Width]x%[Thumb::Image::Height],%[Thumb::Document::Pages],%[Thumb::MTime] -write info:out.txt;
+-flip;-flop;-transpose;-transverse;-orient RightTop -auto-orient;-orient BottomLeft -auto-orient;
+-crop 2x2+1+1;-crop 2x3;-crop 2x2@;-crop 2x2+1+1@;-crop 3x1-1+1@!;-crop 50x50%+1+0;-gravity center -crop 2x2+0+0;-gravity southeast -crop 50%;-crop 2x2+1+1!;-crop 0x0+1+1;-crop 5x5+50+50;-crop 9x9;-crop x;-repage 9x9+3+3 -crop 4x4;-crop 2:1;
+-chop 1x1;-chop 1x1+1+1;-gravity east -chop 1x0;-chop 50x50;-shave 1;-shave 1x0;-shave 25%;-shave 50;-roll +1+2;-roll -1-1;-roll +50+50%;-roll 5;
+-extent 6x6;-background red -gravity center -extent 6x6;-extent 6x6-1-1;-extent 0x6;-extent 3x3+1+1;-extent x;-extent 200%;
+-splice 2x1;-splice 2x1+1+1;-background red -gravity west -splice 2x1;-gravity center -splice 2x2;-gravity southeast -splice 1x2;-gravity north -splice 3x1+1;-gravity east -splice 1x2;-gravity southwest -splice 1x2;
+-trim;-fuzz 30% -trim;-bordercolor red -background blue -extent 9x9-2-2 -trim;-background blue -extent 9x9-2-2 -define trim:edges=north,west -trim;-background blue -extent 9x9-2-2 -define trim:edges=zork -trim;
+-background blue -extent 9x9-2-2 -define trim:minSize=6x7 -gravity center -trim;-background blue -extent 9x9-2-2 -define trim:percent-background=50% -trim;-extent 9x9-2-2 -define trim:percent-background=100 -define trim:background-color=red -trim;
+-rotate 90;-rotate -180;-rotate 30;-background red -rotate -100;-rotate 90>;-rotate 90<;-rotate 45x;-rotate foo;-shear 10;-shear 10x20;-shear 0x20;-shear 90;-shear foo;-background blue -shear 30x-10;
+-distort SRT 30;+distort SRT 30;-distort ScaleRotateTranslate 1.5,20;-distort srt 1,1,0.5,10;+distort Perspective 0,0,1,1,4,0,4,0,0,4,0,5,4,4,3,3;-distort Affine 0,0,1,1;-distort Affine 1,2;-distort Zork 1;-distort SRT x;-distort Arc 60;+distort Polar 0;
+-virtual-pixel tile -distort SRT 30;-virtual-pixel none +distort SRT 0.5,30;-virtual-pixel mirror -distort Barrel 0.2,0,0;-virtual-pixel checker-tile -background red -distort SRT 0.4,10;-interpolate nearest -filter point -distort SRT 30;
+-mattecolor blue -distort PerspectiveProjection 1,0,0,0,1,0,0.4,0.3;-define distort:viewport=6x6-1-1 -distort SRT 30;-define distort:viewport=zz -distort SRT 30;-define distort:scale=2 -distort SRT 30;-define distort:scale=0 -distort SRT 30;
+-distort Resize 7x7!;-distort Resize 200%;-distort Resize foo;-define shepards:power=3 -distort Shepards 0,0,1,1,3,3,2,3;-distort Affine 1,1,1,1,1,1,1,1,2,2,2,2;-distort DePolar 0;-distort BilinearForward 0,0,0,0,4,0,4,1,4,4,4,4,0,4,1,4`
+
+// transformLines returns the command lines for [transforms]. The result has the samples and the information of each image.
+func transformLines() [][]string {
+	var lines [][]string
+	for text := range strings.SplitSeq(transforms, ";") {
+		for _, input := range []string{"noise.ppm", "gray.pgm", "pair.pam"} {
+			lines = append(lines, slices.Concat([]string{input}, strings.Fields(text), []string{"-write", "out.pam", "-format", "%wx%h %g %x %[colorspace]|", "info:"}))
+		}
+	}
+	return append(lines, []string{"noise.ppm[2x2+1+1]", "out.ppm"}, []string{"noise.ppm[9x9]", "out.ppm"}, []string{"-extract", "2x2+1+0", "noise.ppm", "out.ppm"})
+}
+
 // TestReference compares the results of command lines with those of the C program. The messages can be different.
 func TestReference(t *testing.T) {
 	program := reftest.Find(t)
@@ -120,7 +152,7 @@ func TestReference(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	for _, args := range lines {
+	for _, args := range append(lines, transformLines()...) {
 		var want, got result
 		output, err := program.Try(nil, args...)
 		if e, failed := err.(*exec.ExitError); failed {
