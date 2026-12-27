@@ -22,6 +22,7 @@ import (
 	"github.com/avsuite-go/picturemagic/format"
 	_ "github.com/avsuite-go/picturemagic/format/miff"
 	"github.com/avsuite-go/picturemagic/internal/reftest"
+	"github.com/avsuite-go/picturemagic/internal/reftest/filetest"
 	"github.com/avsuite-go/picturemagic/raster"
 )
 
@@ -96,7 +97,7 @@ func TestWriteReference(t *testing.T) {
 					if settings[0] != "" {
 						o.Defines.Set(settings[0], settings[1])
 					}
-					program.SameWriter(t, []byte(file.String()), "MIFF", to, o)
+					filetest.SameWriter(t, program, []byte(file.String()), "MIFF", to, o)
 				})
 			}
 		}

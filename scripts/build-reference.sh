@@ -32,10 +32,10 @@ git checkout --quiet FETCH_HEAD
 #
 # Arguments: the address, the SHA-256 checksum, the directory for the files.
 fetch() {
-    curl --fail --silent --show-error --location --retry 5 --output "$work/archive.tar.gz" "$1"
-    echo "$2  $work/archive.tar.gz" | sha256sum --check --quiet
+    curl --fail --silent --show-error --location --retry 5 --output "$work/archive.tar" "$1"
+    echo "$2  $work/archive.tar" | sha256sum --check --quiet
     mkdir -p "$3"
-    tar -xzf "$work/archive.tar.gz" -C "$3" --strip-components=1
+    tar -xf "$work/archive.tar" -C "$3" --strip-components=1
 }
 
 # install_library builds a static library with CMake and installs it for the build of ImageMagick.
@@ -65,6 +65,12 @@ fetch https://github.com/webmproject/libwebp/archive/refs/tags/v1.6.0.tar.gz \
     93a852c2b3efafee3723efd4636de855b46f9fe1efddd607e1f42f60fc8f2136 "$work/webp"
 install_library "$work/webp" -DWEBP_ENABLE_SIMD=OFF \
     -DWEBP_BUILD_{ANIM_UTILS,CWEBP,DWEBP,GIF2WEBP,IMG2WEBP,VWEBP,WEBPINFO,WEBPMUX,EXTRAS}=OFF
+
+# The library freetype of imagelibs is a port of this version. Without the other libraries, the fonts always give the same results.
+fetch https://download.savannah.gnu.org/releases/freetype/freetype-2.14.3.tar.xz \
+    36bc4f1cc413335368ee656c42afca65c5a3987e8768cc28cf11ba775e785a5f "$work/freetype"
+install_library "$work/freetype" -DBUILD_SHARED_LIBS=OFF -DFT_REQUIRE_ZLIB=ON \
+    -DFT_DISABLE_{BZIP2,PNG,HARFBUZZ,BROTLI}=ON
 
 # The commits of the libraries in third_party are those in the file deps.sh of libjxl.
 fetch https://github.com/libjxl/libjxl/archive/refs/tags/v0.13.0.tar.gz \
@@ -138,14 +144,16 @@ export LIBS=-lsharpyuv # A part of libwebp that configure does not find.
     --with-quantum-depth=16 --enable-hdri \
     --disable-shared --enable-static --disable-docs --disable-openmp --disable-opencl --disable-dpc \
     --without-magick-plus-plus --without-perl --without-modules --without-x \
-    --without-djvu --without-dmr --without-dps --without-flif --without-fontconfig --without-fpx --without-freetype \
+    --without-djvu --without-dmr --without-dps --without-flif --without-fontconfig --without-fpx \
     --without-gslib --without-gvc --without-heic --without-jbig \
     --without-lqr --without-lzma --without-openexr --without-pango --without-raqm --without-raw \
     --without-rsvg --without-uhdr --without-wmf --without-zip --without-zstd \
-    --with-zlib --with-bzlib --with-png --with-tiff --with-jpeg --with-openjp2 --with-webp --with-jxl --with-xml --with-lcms --with-fftw
+    --with-zlib --with-bzlib --with-png --with-tiff --with-jpeg --with-openjp2 --with-webp --with-jxl --with-xml --with-lcms --with-fftw --with-freetype
 # With FFTW, the program finds a part of an image with an approximate method. The port uses the exact method, which is the usual one
 # without FFTW. Thus only the operations "-fft" and "-ift" can use the library.
 sed -i 's/defined(MAGICKCORE_FFTW_DELEGATE)/0/' MagickCore/compare.c
+# The program must not use the fonts of this machine. The tests give the fonts.
+printf '<typemap>\n</typemap>\n' > config/type.xml
 make --silent -j"$(nproc)"
 make --silent install
 "$output/bin/magick" -version

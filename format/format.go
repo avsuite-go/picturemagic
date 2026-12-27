@@ -22,6 +22,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/avsuite-go/picturemagic/draw"
 	"github.com/avsuite-go/picturemagic/metadata"
 	"github.com/avsuite-go/picturemagic/raster"
 )
@@ -49,6 +50,9 @@ type Format struct {
 	// ByName tells that a file with this format can have the same start as a file with the format whose name is [Format.Module]. If
 	// the caller gives the name of this format, it then has priority.
 	ByName bool
+	// Locate returns the file for a name that is not a file, such as the name of a font. The result is empty if there is none. The value
+	// nil tells that the format has no such names.
+	Locate func(name string) string
 	// PrefixOnly tells that the extension of a file does not select the format. Only the text before a colon does this, as in "xc:red".
 	PrefixOnly bool
 	// Single tells that a file can have only one image. The command line then writes each image to its own file.
@@ -90,6 +94,10 @@ type DecodeOptions struct {
 	// formats whose palette is in its own file. The result is nil if there is no such file. The value nil tells that the caller does
 	// not permit this.
 	Beside func(extension string) ([]byte, error)
+	// Typesetter draws the texts for formats such as LABEL. The value nil tells that texts are not possible.
+	Typesetter draw.Typesetter
+	// Expand replaces the percent escapes in the text of a format such as LABEL. The value nil keeps the text.
+	Expand func(text string) (string, error)
 	// IPTC is the IPTC profile that the format APP1JPEG puts in the file.
 	IPTC []byte
 
@@ -178,8 +186,8 @@ func Decode(data []byte, name string, o *DecodeOptions) ([]*raster.Image, error)
 func prepare(o *DecodeOptions) *DecodeOptions {
 	options := DecodeOptions{}
 	if o != nil {
-		options.Limits, options.Defines, options.Open, options.IPTC = o.Limits, o.Defines, o.Open, o.IPTC
-		options.Beside = o.Beside
+		options = *o
+		options.used = 0
 	}
 	if options.Limits == nil {
 		options.Limits = &DefaultLimits

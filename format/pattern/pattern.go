@@ -95,23 +95,14 @@ func pattern(name string, o *format.DecodeOptions) ([]*raster.Image, error) {
 	if _, found := o.Defines.Get("size"); !found {
 		return []*raster.Image{texture}, nil
 	}
-	text, _ := o.Defines.Get("background")
-	background, err := colors.Parse(text)
-	if err != nil {
-		background = colors.Spec{Color: raster.White}
-	}
-	if background.Space == raster.CMYK {
-		background.Color = colors.ConvertColor(background.Color, raster.CMYK, raster.SRGB, colors.Options{})
-	}
-	background.Space = raster.SRGB
-	m, err := canvas.New(background, o)
+	m, err := canvas.New(canvas.Background(o), o)
 	if err != nil {
 		return nil, err
 	}
 	if texture, err = texture.Direct(true, true); err != nil {
 		return nil, err
 	}
-	return fill(m, texture, o)
+	return single(Fill(m, texture, o))
 }
 
 // tile makes an image with copies of a different image.
@@ -148,16 +139,16 @@ func tile(name string, o *format.DecodeOptions) ([]*raster.Image, error) {
 	if m.Space.IsGray() {
 		m.Type = raster.Grayscale
 	}
-	return fill(m, texture, o)
+	return single(Fill(m, texture, o))
 }
 
-// fill puts copies of a texture on an image.
+// Fill puts copies of a texture on an image.
 //
 // Parameters:
 //   - m: the image.
 //   - texture: the texture.
 //   - o: the options with the method and the position.
-func fill(m, texture *raster.Image, o *format.DecodeOptions) ([]*raster.Image, error) {
+func Fill(m, texture *raster.Image, o *format.DecodeOptions) (*raster.Image, error) {
 	method := composite.Over
 	if name, found := o.Defines.Get("compose"); found {
 		if v, known := composite.ParseMethod(name); known {
@@ -170,7 +161,11 @@ func fill(m, texture *raster.Image, o *format.DecodeOptions) ([]*raster.Image, e
 		geometry.Absolute(text, &start)
 	}
 	settings.X, settings.Y = start.X, start.Y
-	m, err := composite.Texture(m, texture, method, settings)
+	return composite.Texture(m, texture, method, settings)
+}
+
+// single returns a list with one image, or an error.
+func single(m *raster.Image, err error) ([]*raster.Image, error) {
 	if err != nil {
 		return nil, err
 	}

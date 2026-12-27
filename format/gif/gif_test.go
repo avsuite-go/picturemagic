@@ -27,6 +27,7 @@ import (
 	_ "github.com/avsuite-go/picturemagic/format/gif"
 	_ "github.com/avsuite-go/picturemagic/format/pnm"
 	"github.com/avsuite-go/picturemagic/internal/reftest"
+	"github.com/avsuite-go/picturemagic/internal/reftest/filetest"
 	"github.com/avsuite-go/picturemagic/raster"
 )
 
@@ -231,10 +232,10 @@ func TestEncodeReference(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			for _, to := range []string{"GIF", "GIF87"} {
-				magick.SameWriter(t, data, from, to, format.EncodeOptions{})
+				filetest.SameWriter(t, magick, data, from, to, format.EncodeOptions{})
 				// ImageMagick writes wrong rows into interlaced files with 3 or 4 rows. The port does not.
 				if height > 4 {
-					magick.SameWriter(t, data, from, to, interlace)
+					filetest.SameWriter(t, magick, data, from, to, interlace)
 				}
 			}
 		})

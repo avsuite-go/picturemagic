@@ -23,6 +23,7 @@ import (
 	"github.com/avsuite-go/picturemagic/format"
 	_ "github.com/avsuite-go/picturemagic/format/dcm" // The format to test.
 	"github.com/avsuite-go/picturemagic/internal/reftest"
+	"github.com/avsuite-go/picturemagic/internal/reftest/filetest"
 	"github.com/avsuite-go/picturemagic/raster"
 )
 
@@ -333,7 +334,7 @@ func TestDecode(t *testing.T) {
 	program := reftest.Find(t)
 	for name, p := range files(t) {
 		t.Run(name, func(t *testing.T) {
-			images := program.SameReader(t, p.file(), "DCM")
+			images := filetest.SameReader(t, program, p.file(), "DCM")
 			if damaged := name == "wrong syntax" || name == "JPEG no frames" || name == "runs 16 zero"; (images == nil) != damaged {
 				t.Errorf("there are %d images", len(images))
 			}
@@ -351,7 +352,7 @@ func TestSettings(t *testing.T) {
 			{"dcm:display-range", "reset"}, {"dcm:window", "900x500"}, {"dcm:window", "900"}, {"dcm:window", "x300"}, {"dcm:window", "50x1"},
 			{"dcm:rescale", "true"}, {"dcm:rescale", "false", "dcm:window", "40x30"}, {"dcm:fix-byte-order", "true"},
 		} {
-			t.Run(fmt.Sprint(name, " ", i), func(t *testing.T) { program.SameReader(t, data, "DCM", settings...) })
+			t.Run(fmt.Sprint(name, " ", i), func(t *testing.T) { filetest.SameReader(t, program, data, "DCM", settings...) })
 		}
 	}
 }
@@ -368,7 +369,7 @@ func TestDamaged(t *testing.T) {
 			for range i % 4 {
 				bad[132+r.IntN(min(len(bad)-132, 500))] = byte(r.Uint32())
 			}
-			t.Run(fmt.Sprint(name, " ", i), func(t *testing.T) { program.SameReader(t, bad, "DCM") })
+			t.Run(fmt.Sprint(name, " ", i), func(t *testing.T) { filetest.SameReader(t, program, bad, "DCM") })
 		}
 	}
 }

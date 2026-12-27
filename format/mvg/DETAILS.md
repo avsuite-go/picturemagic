@@ -30,4 +30,4 @@ does the commands.
 
 ## Differences from ImageMagick
 
-The command `text` gives an error, because the port has no fonts yet.
+The command `text` needs `DecodeOptions.Typesetter`. The command line always sets it.

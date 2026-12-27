@@ -9,7 +9,9 @@
 // "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the License for the specific
 // language governing permissions and limitations under the License.
 
-package reftest
+// Package filetest compares the readers and writers of the port with the C program. It is apart from the package reftest, because that
+// package must not use the package format.
+package filetest
 
 import (
 	"bytes"
@@ -23,6 +25,7 @@ import (
 	"testing"
 
 	"github.com/avsuite-go/picturemagic/format"
+	"github.com/avsuite-go/picturemagic/internal/reftest"
 	"github.com/avsuite-go/picturemagic/raster"
 )
 
@@ -55,10 +58,11 @@ func arguments(o *format.EncodeOptions) []string {
 // SameWriter compares the bytes of a writer with the C program. Both read the same file and write it in a different format.
 //
 // Parameters:
+//   - p: the C program.
 //   - file: the file.
 //   - from, to: the names of the two formats.
 //   - o: the settings for the writer.
-func (p Program) SameWriter(t testing.TB, file []byte, from, to string, o format.EncodeOptions) {
+func SameWriter(t testing.TB, p reftest.Program, file []byte, from, to string, o format.EncodeOptions) {
 	t.Helper()
 	images, err := format.Find(from).Read(file, nil)
 	if err != nil {
@@ -91,10 +95,11 @@ func (p Program) SameWriter(t testing.TB, file []byte, from, to string, o format
 // must find it. The result is the images, or nil if there is an error.
 //
 // Parameters:
+//   - p: the C program.
 //   - file: the file.
 //   - name: the name of the format.
 //   - settings: pairs of a setting and its value, for -define.
-func (p Program) SameReader(t testing.TB, file []byte, name string, settings ...string) []*raster.Image {
+func SameReader(t testing.TB, p reftest.Program, file []byte, name string, settings ...string) []*raster.Image {
 	t.Helper()
 	o := &format.DecodeOptions{}
 	var args []string
@@ -124,7 +129,7 @@ func (p Program) SameReader(t testing.TB, file []byte, name string, settings ...
 		}
 		return nil
 	}
-	Same(t, images, p.ReadFile(t, path, args...), 0)
+	reftest.Same(t, images, p.ReadFile(t, path, args...), 0)
 	for i, want := range strings.Split(strings.TrimSuffix(string(text), "|"), "|") {
 		m := images[i]
 		if got := m.Compression.String() + " "; !strings.HasPrefix(want, got) {

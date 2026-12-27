@@ -1,6 +1,5 @@
 kind,name,state,tolerance,note
 command,+adjoin,done,,
-command,+antialias,partial,,Only for shapes
 command,+attenuate,done,,
 command,+authenticate,partial,,Only the setting. No operation uses it
 command,+background,done,,
@@ -22,34 +21,26 @@ command,+delay,done,,
 command,+delete,done,,
 command,+density,done,,
 command,+depth,done,,
-command,+direction,partial,,Only the setting. No operation uses it
 command,+display,partial,,Only the setting. No operation uses it
 command,+dispose,done,,
 command,+distort,done,,
 command,+dither,done,,
 command,+duplicate,done,,
-command,+encoding,partial,,Only the setting. No operation uses it
 command,+endian,done,,
 command,+extract,done,,
-command,+fill,partial,,Not all operations that use it are there
 command,+filter,done,,
-command,+font,partial,,Only the setting. No operation uses it
 command,+format,done,,
 command,+fuzz,done,,
 command,+fx,done,,
 command,+gamma,done,,
 command,+geometry,done,,
-command,+gravity,partial,,Not all operations that use it are there
 command,+green-primary,done,,
 command,+illuminant,done,,
 command,+insert,done,,
 command,+intensity,done,,
 command,+intent,done,,
 command,+interlace,done,,
-command,+interline-spacing,partial,,Only the setting. No operation uses it
 command,+interpolate,done,,
-command,+interword-spacing,partial,,Only the setting. No operation uses it
-command,+kerning,partial,,Only the setting. No operation uses it
 command,+label,done,,
 command,+level,done,,
 command,+level-colors,done,,
@@ -61,7 +52,6 @@ command,+opaque,done,,
 command,+orient,done,,
 command,+page,done,,
 command,+ping,partial,,Only the setting. No operation uses it
-command,+pointsize,partial,,Only the setting. No operation uses it
 command,+precision,done,,
 command,+quality,done,,
 command,+quantize,done,,
@@ -69,7 +59,6 @@ command,+quiet,done,,
 command,+red-primary,done,,
 command,+regard-warnings,partial,,Only the setting. No operation uses it
 command,+remap,done,,
-command,+render,partial,,Only the setting. No operation uses it
 command,+repage,done,,
 command,+respect-parentheses,done,,
 command,+respect-parenthesis,done,,
@@ -81,29 +70,24 @@ command,+sigmoidal-contrast,done,,
 command,+size,done,,
 command,+stroke,done,,
 command,+strokewidth,done,,
-command,+style,partial,,Only the setting. No operation uses it
 command,+swap,done,,
 command,+synchronize,partial,,Only the setting. No operation uses it
 command,+taint,partial,,Only the setting. No operation uses it
 command,+texture,partial,,Only the setting. No operation uses it
 command,+threshold,done,,
-command,+tile,partial,,Not all operations that use it are there
 command,+tint,done,,
 command,+transparent,done,,
 command,+transparent-color,done,,
 command,+type,done,,
-command,+undercolor,partial,,Only the setting. No operation uses it
 command,+units,done,,
 command,+verbose,done,,
 command,+view,partial,,Only the setting. No operation uses it
 command,+virtual-pixel,done,,
 command,+white-point,done,,
-command,+word-break,partial,,Only the setting. No operation uses it
 command,+write,done,,
 command,-adaptive-resize,done,,
 command,-adjoin,done,,
 command,-alpha,done,,
-command,-antialias,partial,,Only for shapes
 command,-attenuate,done,,
 command,-authenticate,partial,,Only the setting. No operation uses it
 command,-auto-gamma,done,,
@@ -148,7 +132,6 @@ command,-delay,done,,
 command,-delete,done,,
 command,-density,done,,
 command,-depth,done,,
-command,-direction,partial,,Only the setting. No operation uses it
 command,-display,partial,,Only the setting. No operation uses it
 command,-dispose,done,,
 command,-distort,done,,
@@ -156,20 +139,16 @@ command,-dither,done,,
 command,-duplicate,done,,
 command,-edge,done,,
 command,-emboss,done,,
-command,-encoding,partial,,Only the setting. No operation uses it
 command,-endian,done,,
 command,-equalize,done,,
 command,-evaluate,done,,
 command,-evaluate-sequence,done,,
 command,-extent,done,,
 command,-extract,done,,
-command,-family,partial,,Only the setting. No operation uses it
-command,-fill,partial,,Not all operations that use it are there
 command,-filter,done,,
 command,-flatten,done,,
 command,-flip,done,,
 command,-flop,done,,
-command,-font,partial,,Only the setting. No operation uses it
 command,-format,done,,
 command,-function,done,,
 command,-fuzz,done,,
@@ -177,7 +156,6 @@ command,-fx,done,,
 command,-gamma,done,,
 command,-gaussian-blur,done,,
 command,-geometry,done,,
-command,-gravity,partial,,Not all operations that use it are there
 command,-grayscale,done,,
 command,-green-primary,done,,
 command,-hald-clut,done,,
@@ -187,11 +165,8 @@ command,-insert,done,,
 command,-intensity,done,,
 command,-intent,done,,
 command,-interlace,done,,
-command,-interline-spacing,partial,,Only the setting. No operation uses it
 command,-interpolate,done,,
 command,-interpolative-resize,done,,
-command,-interword-spacing,partial,,Only the setting. No operation uses it
-command,-kerning,partial,,Only the setting. No operation uses it
 command,-kmeans,done,,
 command,-label,done,,
 command,-level,done,,
@@ -213,7 +188,6 @@ command,-ordered-dither,done,,
 command,-orient,done,,
 command,-page,done,,
 command,-ping,partial,,Only the setting. No operation uses it
-command,-pointsize,partial,,Only the setting. No operation uses it
 command,-posterize,done,,
 command,-precision,done,,
 command,-print,done,,
@@ -226,7 +200,6 @@ command,-read,done,,
 command,-red-primary,done,,
 command,-regard-warnings,partial,,Only the setting. No operation uses it
 command,-remap,done,,
-command,-render,partial,,Only the setting. No operation uses it
 command,-repage,done,,
 command,-resample,done,,
 command,-resize,done,,
@@ -255,14 +228,12 @@ command,-statistic,done,,
 command,-strip,done,,
 command,-stroke,done,,
 command,-strokewidth,done,,
-command,-style,partial,,Only the setting. No operation uses it
 command,-swap,done,,
 command,-synchronize,partial,,Only the setting. No operation uses it
 command,-taint,partial,,Only the setting. No operation uses it
 command,-texture,partial,,Only the setting. No operation uses it
 command,-threshold,done,,
 command,-thumbnail,partial,,Does not write the property software
-command,-tile,partial,,Not all operations that use it are there
 command,-tint,done,,
 command,-transparent,done,,
 command,-transparent-color,done,,
@@ -271,7 +242,6 @@ command,-transverse,done,,
 command,-treedepth,done,,
 command,-trim,done,,
 command,-type,done,,
-command,-undercolor,partial,,Only the setting. No operation uses it
 command,-unique-colors,done,,
 command,-units,done,,
 command,-unsharp,done,,
@@ -279,9 +249,7 @@ command,-verbose,done,,
 command,-version,done,,
 command,-view,partial,,Only the setting. No operation uses it
 command,-virtual-pixel,done,,
-command,-weight,partial,,Only the setting. No operation uses it
 command,-white-balance,done,,
 command,-white-point,done,,
 command,-white-threshold,done,,
-command,-word-break,partial,,Only the setting. No operation uses it
 command,-write,done,,

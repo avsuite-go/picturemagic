@@ -94,6 +94,20 @@ func New(color colors.Spec, o *format.DecodeOptions) (*raster.Image, error) {
 	return Sized(color, width, height, o)
 }
 
+// Background returns the color of the setting "background" in the color space sRGB. The usual color is white.
+func Background(o *format.DecodeOptions) colors.Spec {
+	text, _ := o.Defines.Get("background")
+	background, err := colors.Parse(text)
+	if err != nil {
+		background = colors.Spec{Color: raster.White}
+	}
+	if background.Space == raster.CMYK {
+		background.Color = colors.ConvertColor(background.Color, raster.CMYK, raster.SRGB, colors.Options{})
+	}
+	background.Space = raster.SRGB
+	return background
+}
+
 // Sized makes an image with a color in all pixels.
 //
 // Parameters:

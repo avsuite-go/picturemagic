@@ -26,6 +26,7 @@ import (
 	"github.com/avsuite-go/picturemagic/format"
 	"github.com/avsuite-go/picturemagic/format/psd"
 	"github.com/avsuite-go/picturemagic/internal/reftest"
+	"github.com/avsuite-go/picturemagic/internal/reftest/filetest"
 	"github.com/avsuite-go/picturemagic/raster"
 )
 
@@ -446,12 +447,12 @@ func TestEncodeReference(t *testing.T) {
 				settings(raster.CompressionRLE, "psd:write-layers", "false"), settings(raster.CompressionRLE, "psd:additional-info", "all"),
 				settings(raster.CompressionRLE, "psd:additional-info", "selective"),
 			} {
-				magick.SameWriter(t, sources[name], "PSD", to, *o)
+				filetest.SameWriter(t, magick, sources[name], "PSD", to, *o)
 			}
 		}
 	}
-	magick.SameWriter(t, sources["palette"], "PSD", "PSD", *settings(raster.CompressionRLE, "type", "TrueColor"))
-	magick.SameWriter(t, sources["8 bits, large false, mode 3, channels 3"], "PSD", "PSD", *settings(raster.CompressionNone, "colorspace", "CMYK"))
+	filetest.SameWriter(t, magick, sources["palette"], "PSD", "PSD", *settings(raster.CompressionRLE, "type", "TrueColor"))
+	filetest.SameWriter(t, magick, sources["8 bits, large false, mode 3, channels 3"], "PSD", "PSD", *settings(raster.CompressionNone, "colorspace", "CMYK"))
 }
 
 // TestRunsReference compares the compression RLE with the C program for rows with many runs.
@@ -471,7 +472,7 @@ func TestRunsReference(t *testing.T) {
 			m.Pix[i] = value
 		}
 		file := encode(t, []*raster.Image{m}, "PSD", settings(raster.CompressionNone, "psd:write-layers", "false"))
-		magick.SameWriter(t, file, "PSD", "PSD", *settings(raster.CompressionRLE))
+		filetest.SameWriter(t, magick, file, "PSD", "PSD", *settings(raster.CompressionRLE))
 	}
 }
 

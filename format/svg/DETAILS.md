@@ -43,7 +43,7 @@ for all files but one. That file has two gradients with the names `e` and `E`, a
 - The writer of ImageMagick puts settings outside of a group into the text of the file, where they have no effect. The port writes a group.
 - The format SVGZ always has compression. ImageMagick writes `svgz:-` without compression.
 - The names from `<!ENTITY>` also have an effect in attributes. In ImageMagick, they have an effect only in texts.
-- A drawing with a text gives an error, because the port has no fonts yet.
+- A drawing with a text needs `DecodeOptions.Typesetter`. The command line always sets it.
 
 ## Tests
 

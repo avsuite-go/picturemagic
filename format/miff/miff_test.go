@@ -22,6 +22,7 @@ import (
 	"github.com/avsuite-go/picturemagic/format"
 	_ "github.com/avsuite-go/picturemagic/format/miff"
 	"github.com/avsuite-go/picturemagic/internal/reftest"
+	"github.com/avsuite-go/picturemagic/internal/reftest/filetest"
 	"github.com/avsuite-go/picturemagic/raster"
 )
 
@@ -167,7 +168,7 @@ func TestEncodeReference(t *testing.T) {
 			if kind, _ := o.Defines.Get("quantum:format"); kind == "floating-point" && bytes.Contains(data, []byte("PseudoClass")) {
 				continue // The port writes integers for the numbers of colors.
 			}
-			magick.SameWriter(t, data, "MIFF", "MIFF", o)
+			filetest.SameWriter(t, magick, data, "MIFF", "MIFF", o)
 		}
 	})
 }

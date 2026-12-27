@@ -21,6 +21,7 @@ import (
 	"github.com/avsuite-go/picturemagic/format"
 	_ "github.com/avsuite-go/picturemagic/format/jnx" // The format to test.
 	"github.com/avsuite-go/picturemagic/internal/reftest"
+	"github.com/avsuite-go/picturemagic/internal/reftest/filetest"
 	"github.com/avsuite-go/picturemagic/raster"
 )
 
@@ -90,7 +91,7 @@ func TestDecode(t *testing.T) {
 	program := reftest.Find(t)
 	for name, data := range files(t) {
 		t.Run(name, func(t *testing.T) {
-			if program.SameReader(t, data, "JNX") == nil {
+			if filetest.SameReader(t, program, data, "JNX") == nil {
 				t.Error("there is no image")
 			}
 		})
@@ -119,7 +120,7 @@ func TestDamaged(t *testing.T) {
 			for range i % 4 {
 				bad[r.IntN(min(len(bad), headerSize))] = byte(r.Uint32())
 			}
-			t.Run(fmt.Sprint(name, " ", i), func(t *testing.T) { program.SameReader(t, bad, "JNX") })
+			t.Run(fmt.Sprint(name, " ", i), func(t *testing.T) { filetest.SameReader(t, program, bad, "JNX") })
 		}
 	}
 }

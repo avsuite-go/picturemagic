@@ -138,14 +138,24 @@ func (s *Session) readFile(source, name string) ([]*Picture, error) {
 	if !explicit && n.prefix != "" && !exists(path) && exists(n.path) {
 		path = n.path // The text before the colon is not a format, and it is not a part of the name of the file.
 	}
+	if explicit && f.Locate != nil && !exists(path) {
+		path = cmp.Or(f.Locate(path), path)
+	}
 	settings := s.Settings.Clone()
 	if n.part != "" && !isScenes(n.part) { // The readers of raw samples use this setting.
 		settings.Set("extract", n.part)
 	}
+	if settings.newPage != "" { // The size of the pages of a text.
+		settings.Set("page", settings.newPage)
+	}
 	if !s.Policy.PermitsReferences() {
 		settings.Set("svg:external-references", "false") // This name has priority over "mvg:external-references".
 	}
-	options := &format.DecodeOptions{Limits: s.limits(), Defines: settings.Properties, Open: s.open, IPTC: s.IPTC}
+	if limit := s.limitLetters(settings.Text(maxLetters)); limit != "" {
+		settings.Set(maxLetters, limit)
+	}
+	options := &format.DecodeOptions{Limits: s.limits(), Defines: settings.Properties, Open: s.open, IPTC: s.IPTC,
+		Typesetter: s.Typesetter(), Expand: s.expandText}
 	var images []*raster.Image
 	var err error
 	info := fileInfo{modified: time.Now()}
@@ -295,6 +305,9 @@ func (s *Session) finish(p *Picture, settings *Settings, info fileInfo) (*Pictur
 	}
 	if p.Page.Height == 0 {
 		p.Page.Height = p.Height()
+	}
+	if p.Format == "TEXT" && settings.newPage == "" { // The C program does this for unknown reasons.
+		p.Page = raster.Page{}
 	}
 	for _, name := range []string{"caption", "comment", "label"} {
 		if v, found := settings.Get(name); found {
