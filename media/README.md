@@ -13,6 +13,7 @@ This directory has a second version of the PictureMagic program. It also reads t
 - **XPS** documents from Windows.
 - **DJVU** files, usually scanned books. Each page becomes a picture.
 - **DOT** diagrams of Graphviz, without an installation of Graphviz.
+- **Lottie** animations in `.lottie` files. Each frame becomes a picture.
 - **PCL** files, which programs send to laser printers.
 - **PostScript** and **EPS** documents. You do not need Ghostscript.
 

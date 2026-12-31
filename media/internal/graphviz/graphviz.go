@@ -26,6 +26,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/avsuite-go/picturemagic/media/internal/wasm"
 	"github.com/tetratelabs/wazero"
 	"github.com/tetratelabs/wazero/api"
 	"github.com/tetratelabs/wazero/imports/wasi_snapshot_preview1"
@@ -40,31 +41,21 @@ var ErrGraph = errors.New("the diagram is not correct")
 // plugins has the names of the parts of Graphviz for the layouts and for the output.
 var plugins = []string{"gvplugin_dot_layout_LTX_library", "gvplugin_neato_layout_LTX_library", "gvplugin_core_LTX_library"}
 
-// memoryPages is the largest memory for a diagram. A page has 64 KiB.
-const memoryPages = 1 << 14
-
-// machine is a compiled module that can calculate more than one layout at the same time.
-type machine struct {
-	wazero.Runtime
-	module wazero.CompiledModule
-}
-
 // The interpreter starts in a tenth of the time, but the compiled code is about 40 times as fast. A small diagram is ready before the
 // compiler is.
 var (
-	interpreter = sync.OnceValues(func() (*machine, error) { return newMachine(wazero.NewRuntimeConfigInterpreter()) })
-	compiler    = sync.OnceValues(func() (*machine, error) { return newMachine(wazero.NewRuntimeConfig()) })
+	interpreter = sync.OnceValues(func() (*wasm.Machine, error) { return newMachine(wazero.NewRuntimeConfigInterpreter()) })
+	compiler    = sync.OnceValues(func() (*wasm.Machine, error) { return newMachine(wazero.NewRuntimeConfig()) })
 )
 
 // newMachine compiles the module.
 //
 // Parameters:
 //   - config: selects the interpreter or the compiler.
-func newMachine(config wazero.RuntimeConfig) (*machine, error) {
+func newMachine(config wazero.RuntimeConfig) (*wasm.Machine, error) {
 	ctx := context.Background()
-	m := &machine{Runtime: wazero.NewRuntimeWithConfig(ctx, config.WithMemoryLimitPages(memoryPages))}
-	var err error
-	if m.module, err = m.CompileModule(ctx, code); err != nil {
+	m, err := wasm.New(config, code)
+	if err != nil {
 		return nil, err
 	}
 	if _, err = wasi_snapshot_preview1.Instantiate(ctx, m); err != nil {
@@ -74,7 +65,7 @@ func newMachine(config wazero.RuntimeConfig) (*machine, error) {
 	const callbacks = "env"
 	nothing := api.GoModuleFunc(func(_ context.Context, _ api.Module, stack []uint64) { clear(stack) })
 	host := m.NewHostModuleBuilder(callbacks)
-	for _, f := range m.module.ImportedFunctions() {
+	for _, f := range m.Code.ImportedFunctions() {
 		if from, name, _ := f.Import(); from == callbacks {
 			host.NewFunctionBuilder().WithGoModuleFunction(nothing, f.ParamTypes(), f.ResultTypes()).Export(name)
 		}
@@ -83,67 +74,22 @@ func newMachine(config wazero.RuntimeConfig) (*machine, error) {
 	return m, err
 }
 
-// instance is a module with its own memory. If a function fails, the other functions do nothing.
-type instance struct {
-	api.Module
-	err error
-}
-
-// call calls a function of the module and returns its result.
-//
-// Parameters:
-//   - name: the name of the function.
-//   - arguments: numbers, or addresses in the memory of the module.
-func (i *instance) call(name string, arguments ...uint32) uint32 {
-	if i.err != nil {
-		return 0
-	}
-	values := make([]uint64, len(arguments))
-	for j, v := range arguments {
-		values[j] = uint64(v)
-	}
-	result, err := i.ExportedFunction(name).Call(context.Background(), values...)
-	if err != nil {
-		i.err = fmt.Errorf("%s: %w", name, err)
-		return 0
-	}
-	if len(result) == 0 {
-		return 0
-	}
-	return uint32(result[0])
-}
-
-// allocate returns the address of new memory with the value 0.
-func (i *instance) allocate(size uint32) uint32 {
-	address := i.call("calloc", size, 1)
-	if address == 0 && i.err == nil {
-		i.err = errors.New("the diagram needs too much memory")
-	}
-	return address
-}
-
-// put copies a text to the memory of the module. The byte 0 comes after the text.
-func (i *instance) put(text []byte) uint32 {
-	address := i.allocate(uint32(len(text)) + 1)
-	if i.err == nil {
-		i.Memory().Write(address, text)
-	}
-	return address
-}
+// instance is a module with a diagram.
+type instance struct{ *wasm.Instance }
 
 // newContext prepares Graphviz with its plugins, and returns the address of its settings.
-func (i *instance) newContext() uint32 {
+func (i instance) newContext() uint32 {
 	const entry = 8 // The address of the name, and then the address of the plugin.
-	list := i.allocate(entry * uint32(len(plugins)+1))
+	list := i.Allocate(entry * uint32(len(plugins)+1))
 	for j, name := range plugins {
-		at, address := list+uint32(j)*entry, i.put([]byte(name))
-		if i.err != nil {
+		at, address := list+uint32(j)*entry, i.Put([]byte(name))
+		if i.Err != nil {
 			return 0
 		}
 		i.Memory().WriteUint32Le(at, address)
 		i.Memory().WriteUint32Le(at+entry/2, uint32(i.ExportedGlobal(name).Get()))
 	}
-	return i.call("gvContextPlugins", list, 0)
+	return i.Call("gvContextPlugins", list, 0)
 }
 
 // SVG calculates the layout of a diagram, and returns the picture as an SVG file.
@@ -162,27 +108,26 @@ func SVG(diagram []byte, engine string, warn func(text string)) ([]byte, error) 
 	if err != nil {
 		return nil, err
 	}
-	ctx := context.Background()
 	var messages bytes.Buffer
-	config := wazero.NewModuleConfig().WithName("").WithStderr(&messages).WithStartFunctions("_initialize", "__wasm_call_ctors")
-	module, err := m.InstantiateModule(ctx, m.module, config)
+	config := wazero.NewModuleConfig().WithStderr(&messages).WithStartFunctions("_initialize", "__wasm_call_ctors")
+	module, err := m.Start(context.Background(), config)
 	if err != nil {
 		return nil, err
 	}
-	defer module.Close(ctx)
-	i := &instance{Module: module}
+	defer module.Stop()
+	i := instance{module}
 	settings := i.newContext()
-	graph := i.call("agmemread", i.put(diagram))
-	if i.err == nil && graph == 0 {
+	graph := i.Call("agmemread", i.Put(diagram))
+	if i.Err == nil && graph == 0 {
 		return nil, failure(messages.String())
 	}
-	if failed := i.call("gvLayout", settings, graph, i.put([]byte(engine))); i.err == nil && failed != 0 {
+	if failed := i.Call("gvLayout", settings, graph, i.Put([]byte(engine))); i.Err == nil && failed != 0 {
 		return nil, failure(messages.String())
 	}
-	result := i.allocate(8)
-	failed := i.call("gvRenderData", settings, graph, i.put([]byte("svg")), result, result+4)
-	if i.err != nil {
-		return nil, fmt.Errorf("%w: %w", ErrGraph, i.err)
+	result := i.Allocate(8)
+	failed := i.Call("gvRenderData", settings, graph, i.Put([]byte("svg")), result, result+4)
+	if i.Err != nil {
+		return nil, fmt.Errorf("%w: %w", ErrGraph, i.Err)
 	}
 	address, _ := i.Memory().ReadUint32Le(result)
 	size, _ := i.Memory().ReadUint32Le(result + 4)

@@ -12,11 +12,14 @@ This is a Go module of its own. The main module never imports it. The file `go.w
 | `xps` | The reader for the formats XPS and OpenXPS. See [xps/DETAILS.md](xps/DETAILS.md). |
 | `djvu` | The reader for DJVU files. See [djvu/DETAILS.md](djvu/DETAILS.md). |
 | `dot` | The reader for the diagrams of Graphviz. See [dot/DETAILS.md](dot/DETAILS.md). |
+| `lottie` | The reader for dotLottie animations, as a port of `coders/lottie.c`. See [lottie/DETAILS.md](lottie/DETAILS.md). |
 | `pcl` | The reader for the format PCL. The writer is in the main module. See [pcl/DETAILS.md](pcl/DETAILS.md). |
 | `video` | The reader and the writer for video files, as a port of `coders/video.c`. They use ffmpeg-go. See [video/DETAILS.md](video/DETAILS.md). |
 | `internal/libraw` | Decodes raw files, as a port of LibRaw 0.22.3. |
 | `internal/djvu` | Decodes the pages of DJVU files. It is a changed copy of go-djvu. |
 | `internal/graphviz` | Calculates the layout of diagrams with Graphviz 12.1.2 as a WebAssembly module. |
+| `internal/thorvg` | Draws the images of Lottie animations with ThorVG 1.1.4 as a WebAssembly module. |
+| `internal/wasm` | Runs WebAssembly modules. The packages `internal/graphviz` and `internal/thorvg` use it. |
 | `internal/xps` | Makes a PDF document from an XPS document. |
 | `internal/pcl` | Makes a PDF document from a file in the languages PCL 5, HP-GL/2 or PCL XL. |
 | `internal/pdffile` | Writes PDF documents, drawing commands and pictures in the memory. |

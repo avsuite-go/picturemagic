@@ -133,8 +133,8 @@ func (o *Option) handler() Handler {
 
 // Supported tells if the port has all functions for the option.
 func (o *Option) Supported() bool {
-	if o.Flags&Special != 0 {
-		return true // [Session.Run] and [Session.Script] do such an option without a [Handler].
+	if o.Flags&(Special|Removed) != 0 {
+		return true // [Session.Run] and [Session.Script] do such an option without a [Handler]. A removed option gives only an error.
 	}
 	h := o.handler()
 	for _, part := range []struct {
@@ -145,5 +145,5 @@ func (o *Option) Supported() bool {
 			return false
 		}
 	}
-	return o.Flags&(Setting|Global|Each|List) != 0 && o.Flags&(Removed|Other) == 0
+	return o.Flags&(Setting|Global|Each|List) != 0 && o.Flags&Other == 0
 }

@@ -93,6 +93,10 @@ Public License 1.0 applies to it. The source code is available at https://gitlab
 https://github.com/goccy/go-graphviz (MIT) and also contains the library Expat (MIT). The module github.com/tetratelabs/wazero (Apache 2.0)
 runs it.
 
+The program in the directory media also includes ThorVG 1.1.4 as a WebAssembly module (the directory media/internal/thorvg, MIT). The module is
+from the project https://github.com/ggstaxx/gglottie (MIT, Copyright (c) 2026 Abiria). It also contains RapidJSON, JerryScript, libwebp, LodePNG,
+a part of FreeType, and C libraries. The file media/internal/thorvg/LICENSES.txt has their licenses.
+
 The program in the directory media also uses these Go modules for PDF, PostScript, XPS and PCL files:
 
 - github.com/go-pdfkit/render, reader and pdffont (BSD 3-Clause)
