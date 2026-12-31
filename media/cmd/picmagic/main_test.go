@@ -118,8 +118,8 @@ func TestLedger(t *testing.T) {
 		f := format.Find(e.Name)
 		if f == nil || !f.CanRead() {
 			t.Errorf("there is no reader for the format %s", e.Name)
-		} else if writes := strings.Contains(e.Modes, "w") && f.Encode != nil; writes != (e.State == ledger.Done) {
-			t.Errorf("%s: the state is %q, but the port has a writer: %v", e.Name, e.State, writes)
+		} else if complete := f.Encode != nil || !strings.Contains(e.Modes, "w"); complete != (e.State == ledger.Done) {
+			t.Errorf("%s: the state is %q, but the port has all of %q: %v", e.Name, e.State, e.Modes, complete)
 		}
 	}
 }

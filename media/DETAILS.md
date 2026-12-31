@@ -8,7 +8,12 @@ This is a Go module of its own. The main module never imports it. The file `go.w
 | `heic` | The formats HEIC, HEIF, AVIF and AVCI, as a port of `coders/heic.c`. |
 | `pdf` | The reader for the formats PDF, PDFA, AI and EPDF. The writers are in the main module. See [pdf/DETAILS.md](pdf/DETAILS.md). |
 | `ps` | The reader for the formats PS, EPS and EPT. The writers are in the main module. See [ps/DETAILS.md](ps/DETAILS.md). |
-| `internal/pages` | Makes images from the pages of a PDF document. The packages `pdf` and `ps` use it. |
+| `xps` | The reader for the formats XPS and OpenXPS. See [xps/DETAILS.md](xps/DETAILS.md). |
+| `internal/xps` | Makes a PDF document from an XPS document. |
+| `internal/pdffile` | Writes PDF documents in the memory. |
+| `internal/shape` | Paths, matrices and the areas that a pen paints. |
+| `internal/typeface` | The shapes of the letters in font files. |
+| `internal/pages` | Makes images from the pages of a PDF document. The packages `pdf`, `ps` and `xps` use it. |
 | `internal/samples` | Decompresses JPEG and JPEG 2000 pictures in documents. |
 | `internal/postscript` | The PostScript language. Its package `draw` makes a PDF document from the drawing commands of a program. |
 | `internal/heif` | The structure of the files and the conversion of the colors, as a port of libheif 1.23.7. |

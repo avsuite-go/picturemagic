@@ -18,7 +18,7 @@ EPSF, EPSI, EPI, EPT, EPT2 and EPT3.
 | `file.go`, `filter.go`, `lzw.go` | The files and the filters for compressed data. |
 | `operators_*.go` | The operators of the language. |
 | `draw/painter.go`, `draw/operators.go` | The graphics state and its operators. |
-| `draw/canvas.go`, `draw/document.go` | Write the PDF document. |
+| `draw/canvas.go` | Writes the commands for a page. The package `internal/pdffile` writes the PDF document. |
 | `draw/color.go`, `draw/pattern.go`, `draw/image.go` | Color spaces, patterns, shadings and pictures. |
 | `draw/font.go`, `draw/face.go`, `draw/text.go`, `draw/cid.go` | Fonts and text. |
 

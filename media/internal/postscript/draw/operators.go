@@ -16,45 +16,46 @@ import (
 	"slices"
 
 	"github.com/avsuite-go/picturemagic/media/internal/postscript"
+	"github.com/avsuite-go/picturemagic/media/internal/shape"
 )
 
 // operators is a table with operators.
 type operators = map[postscript.Name]func(*painter) error
 
 // matrixOf reads a matrix.
-func matrixOf(o postscript.Object) (matrix, error) {
+func matrixOf(o postscript.Object) (shape.Matrix, error) {
 	list, err := floats(o)
 	if err != nil {
-		return identity, err
+		return shape.Identity, err
 	}
-	if len(list) != len(identity) {
-		return identity, postscript.ErrRangeCheck
+	if len(list) != len(shape.Identity) {
+		return shape.Identity, postscript.ErrRangeCheck
 	}
-	return matrix(list), nil
+	return shape.Matrix(list), nil
 }
 
 // popMatrix takes a matrix from the stack.
-func (p *painter) popMatrix() (matrix, error) {
+func (p *painter) popMatrix() (shape.Matrix, error) {
 	o, err := p.in.PopObject()
 	if err != nil {
-		return identity, err
+		return shape.Identity, err
 	}
 	return matrixOf(o)
 }
 
 // popPoint takes a position from the stack.
-func (p *painter) popPoint() (q point, err error) { return q, p.in.PopNumbers(&q.x, &q.y) }
+func (p *painter) popPoint() (q shape.Point, err error) { return q, p.in.PopNumbers(&q.X, &q.Y) }
 
 // pushPoint puts a position on the stack.
-func (p *painter) pushPoint(q point) error {
-	if err := p.in.Push(float32(q.x)); err != nil {
+func (p *painter) pushPoint(q shape.Point) error {
+	if err := p.in.Push(float32(q.X)); err != nil {
 		return err
 	}
-	return p.in.Push(float32(q.y))
+	return p.in.Push(float32(q.Y))
 }
 
 // writeMatrix writes a matrix to the array at the top of the stack.
-func (p *painter) writeMatrix(m matrix) error {
+func (p *painter) writeMatrix(m shape.Matrix) error {
 	o, err := p.in.PopObject()
 	if err != nil {
 		return err
@@ -93,7 +94,7 @@ func ignore(n int) func(*painter) error {
 // Parameters:
 //   - n: the number of operands.
 //   - make: returns the matrix for the operands.
-func change(n int, make func(v []float64) matrix) func(*painter) error {
+func change(n int, make func(v []float64) shape.Matrix) func(*painter) error {
 	return func(p *painter) error {
 		o, err := p.in.PopObject()
 		if err != nil {
@@ -117,7 +118,7 @@ func change(n int, make func(v []float64) matrix) func(*painter) error {
 		if err != nil {
 			return err
 		}
-		p.matrix = make(append(v, last)).then(p.matrix)
+		p.matrix = make(append(v, last)).Then(p.matrix)
 		return nil
 	}
 }
@@ -126,7 +127,7 @@ func change(n int, make func(v []float64) matrix) func(*painter) error {
 //
 // Parameters:
 //   - run: changes the position. The result is false if this is not possible.
-func transform(run func(m matrix, q point) (point, bool)) func(*painter) error {
+func transform(run func(m shape.Matrix, q shape.Point) (shape.Point, bool)) func(*painter) error {
 	return func(p *painter) error {
 		m := p.matrix
 		o, err := p.in.PopObject()
@@ -156,16 +157,16 @@ func transform(run func(m matrix, q point) (point, bool)) func(*painter) error {
 //
 // Parameters:
 //   - field: returns the number.
-func setting(field func(s *state) *float64) (set, get func(*painter) error) {
-	return func(p *painter) error { return p.in.PopNumbers(field(&p.state)) },
-		func(p *painter) error { return p.in.Push(float32(*field(&p.state))) }
+func setting(field func(s *shape.Pen) *float64) (set, get func(*painter) error) {
+	return func(p *painter) error { return p.in.PopNumbers(field(&p.Pen)) },
+		func(p *painter) error { return p.in.Push(float32(*field(&p.Pen))) }
 }
 
 // choice makes the operators for an integer from 0 to 2 in the graphics state.
 //
 // Parameters:
 //   - field: returns the integer.
-func choice(field func(s *state) *int) (set, get func(*painter) error) {
+func choice(field func(s *shape.Pen) *int) (set, get func(*painter) error) {
 	return func(p *painter) error {
 			v, err := p.in.PopNumber()
 			if err != nil {
@@ -174,10 +175,10 @@ func choice(field func(s *state) *int) (set, get func(*painter) error) {
 			if v < 0 || v > 2 {
 				return postscript.ErrRangeCheck
 			}
-			*field(&p.state) = int(v)
+			*field(&p.Pen) = int(v)
 			return nil
 		},
-		func(p *painter) error { return p.in.Push(*field(&p.state)) }
+		func(p *painter) error { return p.in.Push(*field(&p.Pen)) }
 }
 
 // kept makes the operators for a setting that has no effect. The program can read its value.
@@ -262,14 +263,14 @@ func makeStateOperators() operators {
 			if len(list) > 100 || slices.ContainsFunc(list, func(v float64) bool { return v < 0 }) {
 				return postscript.ErrRangeCheck
 			}
-			p.dash, p.dashStart = list, start
+			p.Dash, p.DashStart = list, start
 			return nil
 		},
 		"currentdash": func(p *painter) error {
-			if err := p.in.PushObject(numberList(p.dash...)); err != nil {
+			if err := p.in.PushObject(numberList(p.Dash...)); err != nil {
 				return err
 			}
-			return p.in.Push(float32(p.dashStart))
+			return p.in.Push(float32(p.DashStart))
 		},
 		"gstate": func(p *painter) error {
 			d := postscript.NewDict(1)
@@ -281,7 +282,7 @@ func makeStateOperators() operators {
 			if err != nil {
 				return err
 			}
-			p.path.segments = slices.Clip(p.path.segments)
+			p.path.Segments = slices.Clip(p.path.Segments)
 			d.Put("state", postscript.Literal(&savedState{p.state}))
 			return p.in.Push(d)
 		},
@@ -296,14 +297,14 @@ func makeStateOperators() operators {
 				return postscript.ErrTypeCheck
 			}
 			p.state = s.state
-			p.path.segments = slices.Clip(p.path.segments)
+			p.path.Segments = slices.Clip(p.path.Segments)
 			return nil
 		},
-		"matrix":        func(p *painter) error { return p.in.PushObject(numberList(identity[:]...)) },
-		"identmatrix":   func(p *painter) error { return p.writeMatrix(identity) },
-		"defaultmatrix": func(p *painter) error { return p.writeMatrix(identity) },
+		"matrix":        func(p *painter) error { return p.in.PushObject(numberList(shape.Identity[:]...)) },
+		"identmatrix":   func(p *painter) error { return p.writeMatrix(shape.Identity) },
+		"defaultmatrix": func(p *painter) error { return p.writeMatrix(shape.Identity) },
 		"currentmatrix": func(p *painter) error { return p.writeMatrix(p.matrix) },
-		"initmatrix":    func(p *painter) error { p.matrix = identity; return nil },
+		"initmatrix":    func(p *painter) error { p.matrix = shape.Identity; return nil },
 		"setmatrix": func(p *painter) error {
 			m, err := p.popMatrix()
 			if err == nil {
@@ -314,7 +315,7 @@ func makeStateOperators() operators {
 		"concat": func(p *painter) error {
 			m, err := p.popMatrix()
 			if err == nil {
-				p.matrix = m.then(p.matrix)
+				p.matrix = m.Then(p.matrix)
 			}
 			return err
 		},
@@ -334,7 +335,7 @@ func makeStateOperators() operators {
 			if err := p.in.PushObject(result); err != nil {
 				return err
 			}
-			return p.writeMatrix(first.then(second))
+			return p.writeMatrix(first.Then(second))
 		},
 		"invertmatrix": func(p *painter) error {
 			result, err := p.in.PopObject()
@@ -345,7 +346,7 @@ func makeStateOperators() operators {
 			if err != nil {
 				return err
 			}
-			inverse, ok := m.invert()
+			inverse, ok := m.Invert()
 			if !ok {
 				return postscript.ErrUndefinedResult
 			}
@@ -354,30 +355,30 @@ func makeStateOperators() operators {
 			}
 			return p.writeMatrix(inverse)
 		},
-		"translate": change(2, func(v []float64) matrix { return matrix{1, 0, 0, 1, v[0], v[1]} }),
-		"scale":     change(2, func(v []float64) matrix { return matrix{v[0], 0, 0, v[1], 0, 0} }),
-		"rotate": change(1, func(v []float64) matrix {
+		"translate": change(2, func(v []float64) shape.Matrix { return shape.Matrix{1, 0, 0, 1, v[0], v[1]} }),
+		"scale":     change(2, func(v []float64) shape.Matrix { return shape.Matrix{v[0], 0, 0, v[1], 0, 0} }),
+		"rotate": change(1, func(v []float64) shape.Matrix {
 			s, c := math.Sincos(math.Remainder(v[0], 360) * math.Pi / 180)
 			if math.Mod(v[0], 90) == 0 { // The result must be exact for these angles.
 				s, c = math.Round(s), math.Round(c)
 			}
-			return matrix{c, s, -s, c, 0, 0}
+			return shape.Matrix{c, s, -s, c, 0, 0}
 		}),
-		"transform":  transform(func(m matrix, q point) (point, bool) { return m.apply(q), true }),
-		"dtransform": transform(func(m matrix, q point) (point, bool) { return m.distance(q), true }),
-		"itransform": transform(func(m matrix, q point) (point, bool) {
-			inverse, ok := m.invert()
-			return inverse.apply(q), ok
+		"transform":  transform(func(m shape.Matrix, q shape.Point) (shape.Point, bool) { return m.Apply(q), true }),
+		"dtransform": transform(func(m shape.Matrix, q shape.Point) (shape.Point, bool) { return m.Distance(q), true }),
+		"itransform": transform(func(m shape.Matrix, q shape.Point) (shape.Point, bool) {
+			inverse, ok := m.Invert()
+			return inverse.Apply(q), ok
 		}),
-		"idtransform": transform(func(m matrix, q point) (point, bool) {
-			inverse, ok := m.invert()
-			return inverse.distance(q), ok
+		"idtransform": transform(func(m shape.Matrix, q shape.Point) (shape.Point, bool) {
+			inverse, ok := m.Invert()
+			return inverse.Distance(q), ok
 		}),
 	}
-	list["setlinewidth"], list["currentlinewidth"] = setting(func(s *state) *float64 { return &s.width })
-	list["setmiterlimit"], list["currentmiterlimit"] = setting(func(s *state) *float64 { return &s.miter })
-	list["setlinecap"], list["currentlinecap"] = choice(func(s *state) *int { return &s.cap })
-	list["setlinejoin"], list["currentlinejoin"] = choice(func(s *state) *int { return &s.join })
+	list["setlinewidth"], list["currentlinewidth"] = setting(func(s *shape.Pen) *float64 { return &s.Width })
+	list["setmiterlimit"], list["currentmiterlimit"] = setting(func(s *shape.Pen) *float64 { return &s.Miter })
+	list["setlinecap"], list["currentlinecap"] = choice(func(s *shape.Pen) *int { return &s.Cap })
+	list["setlinejoin"], list["currentlinejoin"] = choice(func(s *shape.Pen) *int { return &s.Join })
 	zero, one, off := postscript.Literal(0), postscript.Literal(1), postscript.Literal(false)
 	empty := postscript.Object{Value: postscript.Array{}, Executable: true}
 	for name, usual := range map[postscript.Name][]postscript.Object{"flat": {one}, "smoothness": {zero}, "strokeadjust": {off},
@@ -410,23 +411,23 @@ func grestoreAll(p *painter) error {
 //   - relative: the points are distances from the current point.
 //   - needs: the operator needs a current point.
 //   - run: does the work. The points are positions on the page.
-func drawing(n int, relative, needs bool, run func(p *path, q []point)) func(*painter) error {
+func drawing(n int, relative, needs bool, run func(p *shape.Path, q []shape.Point)) func(*painter) error {
 	return func(p *painter) error {
 		v, err := p.popList(2 * n)
 		if err != nil {
 			return err
 		}
-		if needs && !p.path.open {
+		if needs && !p.path.Open {
 			return postscript.ErrNoCurrentPoint
 		}
-		points := make([]point, n)
+		points := make([]shape.Point, n)
 		for i := range points {
-			q := point{v[2*i], v[2*i+1]}
+			q := shape.Pt(v[2*i], v[2*i+1])
 			if relative {
-				d := p.matrix.distance(q)
-				points[i] = point{p.path.current.x + d.x, p.path.current.y + d.y}
+				d := p.matrix.Distance(q)
+				points[i] = shape.Pt(p.path.Current.X+d.X, p.path.Current.Y+d.Y)
 			} else {
-				points[i] = p.matrix.apply(q)
+				points[i] = p.matrix.Apply(q)
 			}
 		}
 		if err := p.in.Use(100); err != nil {
@@ -465,7 +466,7 @@ func arcOperator(clockwise bool) func(*painter) error {
 			}
 			to = min(to, from+360*2)
 		}
-		p.path.arc(p.matrix, point{v[0], v[1]}, v[2], from, to)
+		p.path.Arc(p.matrix, shape.Pt(v[0], v[1]), v[2], from, to)
 		return nil
 	}
 }
@@ -476,38 +477,38 @@ func arcOperator(clockwise bool) func(*painter) error {
 //   - v: the common point, the end of the second line, and the radius.
 //
 // It returns the two points at which the arc touches the lines.
-func (p *painter) tangentArc(v []float64) (first, second point, err error) {
-	inverse, ok := p.matrix.invert()
-	if !p.path.open {
+func (p *painter) tangentArc(v []float64) (first, second shape.Point, err error) {
+	inverse, ok := p.matrix.Invert()
+	if !p.path.Open {
 		return first, second, postscript.ErrNoCurrentPoint
 	}
 	if !ok {
 		return first, second, postscript.ErrUndefinedResult
 	}
-	start, corner, end, radius := inverse.apply(p.path.current), point{v[0], v[1]}, point{v[2], v[3]}, v[4]
+	start, corner, end, radius := inverse.Apply(p.path.Current), shape.Pt(v[0], v[1]), shape.Pt(v[2], v[3]), v[4]
 	if start == corner || corner == end {
-		p.path.line(p.matrix.apply(corner))
+		p.path.Line(p.matrix.Apply(corner))
 		return corner, corner, nil
 	}
-	a, b := direction(corner, start, 1), direction(corner, end, 1)
-	cross, dot := a.x*b.y-a.y*b.x, a.x*b.x+a.y*b.y
+	a, b := shape.Direction(corner, start, 1), shape.Direction(corner, end, 1)
+	cross, dot := a.X*b.Y-a.Y*b.X, a.X*b.X+a.Y*b.Y
 	if math.Abs(cross) < 1e-9 || radius == 0 { // The lines have the same direction.
-		p.path.line(p.matrix.apply(corner))
+		p.path.Line(p.matrix.Apply(corner))
 		return corner, corner, nil
 	}
 	reach := radius * (1 + dot) / math.Abs(cross) // This is the radius divided by the tangent of half of the angle.
-	first = point{corner.x + a.x*reach, corner.y + a.y*reach}
-	second = point{corner.x + b.x*reach, corner.y + b.y*reach}
-	middle := direction(point{}, point{a.x + b.x, a.y + b.y}, math.Hypot(reach, radius))
-	center := point{corner.x + middle.x, corner.y + middle.y}
-	angle := func(q point) float64 { return math.Atan2(q.y-center.y, q.x-center.x) * 180 / math.Pi }
+	first = shape.Pt(corner.X+a.X*reach, corner.Y+a.Y*reach)
+	second = shape.Pt(corner.X+b.X*reach, corner.Y+b.Y*reach)
+	middle := shape.Direction(shape.Point{}, shape.Pt(a.X+b.X, a.Y+b.Y), math.Hypot(reach, radius))
+	center := shape.Pt(corner.X+middle.X, corner.Y+middle.Y)
+	angle := func(q shape.Point) float64 { return math.Atan2(q.Y-center.Y, q.X-center.X) * 180 / math.Pi }
 	from := angle(first)
-	p.path.arc(p.matrix, center, radius, from, from+math.Remainder(angle(second)-from, 360))
+	p.path.Arc(p.matrix, center, radius, from, from+math.Remainder(angle(second)-from, 360))
 	return first, second, nil
 }
 
 // popRectangles takes one rectangle or an array with rectangles from the stack.
-func (p *painter) popRectangles() (*path, error) {
+func (p *painter) popRectangles() (*shape.Path, error) {
 	o, err := p.in.PopObject()
 	if err != nil {
 		return nil, err
@@ -521,26 +522,26 @@ func (p *painter) popRectangles() (*path, error) {
 	} else if list, err = numberArray(o); err != nil {
 		return nil, err
 	}
-	area := &path{}
+	area := &shape.Path{}
 	for r := range slices.Chunk(list, 4) {
 		if len(r) < 4 {
 			return nil, postscript.ErrRangeCheck
 		}
-		area.rectangle(p.matrix, r[0], r[1], r[2], r[3])
+		area.Rectangle(p.matrix, r[0], r[1], r[2], r[3])
 	}
 	return area, p.in.Use(len(list) * 100)
 }
 
 // pathOperators has the operators that make and examine paths.
 var pathOperators = operators{
-	"newpath":   func(p *painter) error { p.path = path{}; return nil },
-	"moveto":    drawing(1, false, false, func(p *path, q []point) { p.move(q[0]) }),
-	"rmoveto":   drawing(1, true, true, func(p *path, q []point) { p.move(q[0]) }),
-	"lineto":    drawing(1, false, true, func(p *path, q []point) { p.line(q[0]) }),
-	"rlineto":   drawing(1, true, true, func(p *path, q []point) { p.line(q[0]) }),
-	"curveto":   drawing(3, false, true, func(p *path, q []point) { p.curve(q[0], q[1], q[2]) }),
-	"rcurveto":  drawing(3, true, true, func(p *path, q []point) { p.curve(q[0], q[1], q[2]) }),
-	"closepath": func(p *painter) error { p.path.closeLine(); return nil },
+	"newpath":   func(p *painter) error { p.path = shape.Path{}; return nil },
+	"moveto":    drawing(1, false, false, func(p *shape.Path, q []shape.Point) { p.Move(q[0]) }),
+	"rmoveto":   drawing(1, true, true, func(p *shape.Path, q []shape.Point) { p.Move(q[0]) }),
+	"lineto":    drawing(1, false, true, func(p *shape.Path, q []shape.Point) { p.Line(q[0]) }),
+	"rlineto":   drawing(1, true, true, func(p *shape.Path, q []shape.Point) { p.Line(q[0]) }),
+	"curveto":   drawing(3, false, true, func(p *shape.Path, q []shape.Point) { p.Curve(q[0], q[1], q[2]) }),
+	"rcurveto":  drawing(3, true, true, func(p *shape.Path, q []shape.Point) { p.Curve(q[0], q[1], q[2]) }),
+	"closepath": func(p *painter) error { p.path.CloseLine(); return nil },
 	"arc":       arcOperator(false),
 	"arcn":      arcOperator(true),
 	"arct": func(p *painter) error {
@@ -566,39 +567,39 @@ var pathOperators = operators{
 		return p.pushPoint(second)
 	},
 	"currentpoint": func(p *painter) error {
-		if !p.path.open {
+		if !p.path.Open {
 			return postscript.ErrNoCurrentPoint
 		}
-		inverse, ok := p.matrix.invert()
+		inverse, ok := p.matrix.Invert()
 		if !ok {
 			return postscript.ErrUndefinedResult
 		}
-		return p.pushPoint(inverse.apply(p.path.current))
+		return p.pushPoint(inverse.Apply(p.path.Current))
 	},
 	"pathbbox": func(p *painter) error {
-		if !p.path.open {
+		if !p.path.Open {
 			return postscript.ErrNoCurrentPoint
 		}
-		inverse, ok := p.matrix.invert()
+		inverse, ok := p.matrix.Invert()
 		if !ok {
 			return postscript.ErrUndefinedResult
 		}
-		low, high := p.path.box(inverse)
+		low, high := p.path.Box(inverse)
 		if err := p.pushPoint(low); err != nil {
 			return err
 		}
 		return p.pushPoint(high)
 	},
-	"flattenpath": func(p *painter) error { return p.replacePath(p.path.flat(0.05)) },
-	"reversepath": func(p *painter) error { return p.replacePath(p.path.reversed()) },
-	"strokepath":  func(p *painter) error { return p.replacePath(p.path.outline(p.matrix, &p.state)) },
+	"flattenpath": func(p *painter) error { return p.replacePath(p.path.Flat(0.05)) },
+	"reversepath": func(p *painter) error { return p.replacePath(p.path.Reversed()) },
+	"strokepath":  func(p *painter) error { return p.replacePath(p.path.Outline(p.matrix, &p.Pen)) },
 	"clippath": func(p *painter) error {
 		if p.clip != nil {
-			return p.replacePath(&path{segments: slices.Clone(p.clip.path.segments), start: p.clip.path.start,
-				current: p.clip.path.current, open: p.clip.path.open})
+			return p.replacePath(&shape.Path{Segments: slices.Clone(p.clip.path.Segments), Start: p.clip.path.Start,
+				Current: p.clip.path.Current, Open: p.clip.path.Open})
 		}
-		p.path = path{}
-		p.path.rectangle(identity, p.box[0], p.box[1], p.box[2]-p.box[0], p.box[3]-p.box[1])
+		p.path = shape.Path{}
+		p.path.Rectangle(shape.Identity, p.box[0], p.box[1], p.box[2]-p.box[0], p.box[3]-p.box[1])
 		return nil
 	},
 	"initclip": func(p *painter) error { p.clip = nil; return nil },
@@ -609,7 +610,7 @@ var pathOperators = operators{
 		if err != nil {
 			return err
 		}
-		p.path = path{}
+		p.path = shape.Path{}
 		return p.clipTo(*area, false)
 	},
 	"pathforall": pathForAll,
@@ -620,7 +621,7 @@ var pathOperators = operators{
 		if err != nil {
 			return err
 		}
-		if err := p.userPath(func() error { return p.replacePath(p.path.outline(m.then(p.matrix), &p.state)) }, true); err != nil {
+		if err := p.userPath(func() error { return p.replacePath(p.path.Outline(m.Then(p.matrix), &p.Pen)) }, true); err != nil {
 			return err
 		}
 		return nil
@@ -630,18 +631,18 @@ var pathOperators = operators{
 		if _, err := postscript.Pop[bool](p.in); err != nil {
 			return err
 		}
-		inverse, ok := p.matrix.invert()
+		inverse, ok := p.matrix.Invert()
 		if !ok {
 			return postscript.ErrUndefinedResult
 		}
-		low, high := p.path.box(inverse)
+		low, high := p.path.Box(inverse)
 		program := userPathProgram(low, high)
-		for _, s := range p.path.segments {
-			for _, q := range s.ends() {
-				q = inverse.apply(q)
-				program = append(program, postscript.Literal(float32(q.x)), postscript.Literal(float32(q.y)))
+		for _, s := range p.path.Segments {
+			for _, q := range s.Ends() {
+				q = inverse.Apply(q)
+				program = append(program, postscript.Literal(float32(q.X)), postscript.Literal(float32(q.Y)))
 			}
-			name := map[byte]postscript.Name{'m': "moveto", 'l': "lineto", 'c': "curveto", 'h': "closepath"}[s.kind]
+			name := map[byte]postscript.Name{'m': "moveto", 'l': "lineto", 'c': "curveto", 'h': "closepath"}[s.Kind]
 			program = append(program, postscript.Object{Value: name, Executable: true})
 		}
 		if err := p.in.Use(len(program) * 30); err != nil {
@@ -652,15 +653,15 @@ var pathOperators = operators{
 }
 
 // userPathProgram returns the start of the procedure for a path, which gives its box.
-func userPathProgram(low, high point) postscript.Array {
-	list := numberList(low.x, low.y, high.x, high.y).Value.(postscript.Array)
+func userPathProgram(low, high shape.Point) postscript.Array {
+	list := numberList(low.X, low.Y, high.X, high.Y).Value.(postscript.Array)
 	return append(list, postscript.Object{Value: postscript.Name("setbbox"), Executable: true})
 }
 
 // replacePath makes a path the current one.
-func (p *painter) replacePath(area *path) error {
+func (p *painter) replacePath(area *shape.Path) error {
 	p.path = *area
-	return p.in.Use(100 * len(area.segments))
+	return p.in.Use(100 * len(area.Segments))
 }
 
 // clipTo makes an area a new limit of the painted area.
@@ -668,7 +669,7 @@ func (p *painter) replacePath(area *path) error {
 // Parameters:
 //   - area: the area.
 //   - evenOdd: refer to [painter.fill].
-func (p *painter) clipTo(area path, evenOdd bool) error {
+func (p *painter) clipTo(area shape.Path, evenOdd bool) error {
 	if p.clip != nil && p.clip.depth >= maxClips {
 		return postscript.ErrLimitCheck
 	}
@@ -685,17 +686,17 @@ func pathForAll(p *painter) error {
 			return err
 		}
 	}
-	inverse, ok := p.matrix.invert()
+	inverse, ok := p.matrix.Invert()
 	if !ok {
 		return postscript.ErrUndefinedResult
 	}
-	for _, s := range slices.Clone(p.path.segments) {
-		for _, q := range s.ends() {
-			if err := p.pushPoint(inverse.apply(q)); err != nil {
+	for _, s := range slices.Clone(p.path.Segments) {
+		for _, q := range s.Ends() {
+			if err := p.pushPoint(inverse.Apply(q)); err != nil {
 				return err
 			}
 		}
-		if err := p.in.Call(procedures[map[byte]int{'m': 0, 'l': 1, 'c': 2, 'h': 3}[s.kind]]); err != nil {
+		if err := p.in.Call(procedures[map[byte]int{'m': 0, 'l': 1, 'c': 2, 'h': 3}[s.Kind]]); err != nil {
 			return postscript.LoopEnd(err)
 		}
 	}
@@ -703,17 +704,17 @@ func pathForAll(p *painter) error {
 }
 
 // popOptionalMatrix takes a matrix from the stack, if there is one at its top.
-func (p *painter) popOptionalMatrix() (matrix, error) {
+func (p *painter) popOptionalMatrix() (shape.Matrix, error) {
 	o, err := p.in.PopObject()
 	if err != nil {
-		return identity, err
+		return shape.Identity, err
 	}
-	if list, ok := o.Value.(postscript.Array); ok && len(list) == len(identity) && !o.Executable {
+	if list, ok := o.Value.(postscript.Array); ok && len(list) == len(shape.Identity) && !o.Executable {
 		if m, err := matrixOf(o); err == nil {
 			return m, nil
 		}
 	}
-	return identity, p.in.PushObject(o)
+	return shape.Identity, p.in.PushObject(o)
 }
 
 // userPathCodes has the operators for the numbers in a user path.
@@ -739,7 +740,7 @@ func (p *painter) userPath(run func() error, keep bool) error {
 	}
 	before := p.path
 	if !keep {
-		p.path = path{}
+		p.path = shape.Path{}
 		defer func() { p.path = before }()
 	}
 	codes, isText := postscript.String(nil), false
@@ -799,7 +800,7 @@ var paintOperators = operators{
 		if err != nil {
 			return err
 		}
-		return p.userPath(func() error { return p.stroke(&p.path, m.then(p.matrix)) }, false)
+		return p.userPath(func() error { return p.stroke(&p.path, m.Then(p.matrix)) }, false)
 	},
 	"rectfill": func(p *painter) error {
 		area, err := p.popRectangles()
@@ -817,7 +818,7 @@ var paintOperators = operators{
 		if err != nil {
 			return err
 		}
-		return p.stroke(area, m.then(p.matrix))
+		return p.stroke(area, m.Then(p.matrix))
 	},
 	"image":       image,
 	"imagemask":   imageMask,
@@ -830,7 +831,7 @@ var paintOperators = operators{
 // paintPath paints the current path and then removes it.
 func (p *painter) paintPath(paint func() error) error {
 	err := paint()
-	p.path = path{}
+	p.path = shape.Path{}
 	return err
 }
 
@@ -864,13 +865,13 @@ func executeForm(p *painter) error {
 			p.restore()
 		}
 	}()
-	p.matrix = matrix(list).then(p.matrix)
-	area := path{}
-	area.rectangle(p.matrix, box[0], box[1], box[2]-box[0], box[3]-box[1])
+	p.matrix = shape.Matrix(list).Then(p.matrix)
+	area := shape.Path{}
+	area.Rectangle(p.matrix, box[0], box[1], box[2]-box[0], box[3]-box[1])
 	if err := p.clipTo(area, false); err != nil {
 		return err
 	}
-	p.path = path{}
+	p.path = shape.Path{}
 	if err := p.in.Push(d); err != nil {
 		return err
 	}

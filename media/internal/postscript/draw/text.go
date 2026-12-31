@@ -15,15 +15,17 @@ import (
 	"slices"
 
 	"github.com/avsuite-go/picturemagic/media/internal/postscript"
+	"github.com/avsuite-go/picturemagic/media/internal/shape"
+	"github.com/avsuite-go/picturemagic/media/internal/typeface"
 )
 
 // letter is a letter that a program shows.
 type letter struct {
 	font   *postscript.Dict // The font that has its shape. It is a part of the current font if that is a composite font.
-	matrix matrix           // The matrix for the shape, without the current one.
+	matrix shape.Matrix     // The matrix for the shape, without the current one.
 	code   int
 	name   postscript.Name // The name, or "" if the font has only numbers.
-	width  point           // The operator "setcharwidth" sets it, for a letter that is a procedure.
+	width  shape.Point     // The operator "setcharwidth" sets it, for a letter that is a procedure.
 	known  bool            // The width is known.
 }
 
@@ -52,12 +54,12 @@ func encodingName(font *postscript.Dict, code int) postscript.Name {
 }
 
 // fontMatrix returns the matrix of a font.
-func fontMatrix(font *postscript.Dict) (matrix, error) {
+func fontMatrix(font *postscript.Dict) (shape.Matrix, error) {
 	list, err := numbersOf(font, "FontMatrix", 6)
 	if err != nil {
-		return identity, postscript.ErrInvalidFont
+		return shape.Identity, postscript.ErrInvalidFont
 	}
-	return matrix(list), nil
+	return shape.Matrix(list), nil
 }
 
 // letters divides a text into its letters.
@@ -67,7 +69,7 @@ func fontMatrix(font *postscript.Dict) (matrix, error) {
 //   - text: the text.
 //   - outer: the matrix of the composite font that contains the font.
 //   - depth: the number of composite fonts that contain the font.
-func (p *painter) letters(font *postscript.Dict, text []byte, outer matrix, depth int) ([]letter, error) {
+func (p *painter) letters(font *postscript.Dict, text []byte, outer shape.Matrix, depth int) ([]letter, error) {
 	m, err := fontMatrix(font)
 	if err != nil {
 		return nil, err
@@ -77,9 +79,9 @@ func (p *painter) letters(font *postscript.Dict, text []byte, outer matrix, dept
 		if depth > 4 {
 			return nil, postscript.ErrInvalidFont
 		}
-		return p.compositeLetters(font, text, m.then(outer), depth)
+		return p.compositeLetters(font, text, m.Then(outer), depth)
 	}
-	m = m.then(outer)
+	m = m.Then(outer)
 	list := make([]letter, len(text))
 	for i, c := range text {
 		list[i] = letter{font: font, matrix: m, code: int(c), name: encodingName(font, int(c))}
@@ -90,7 +92,7 @@ func (p *painter) letters(font *postscript.Dict, text []byte, outer matrix, dept
 // compositeLetters divides a text for a font that consists of other fonts.
 //
 // Parameters: refer to [painter.letters].
-func (p *painter) compositeLetters(font *postscript.Dict, text []byte, m matrix, depth int) ([]letter, error) {
+func (p *painter) compositeLetters(font *postscript.Dict, text []byte, m shape.Matrix, depth int) ([]letter, error) {
 	o, _ := font.Get("FDepVector")
 	fonts, ok := o.Value.(postscript.Array)
 	if !ok {
@@ -194,14 +196,14 @@ func bigEndian(b []byte) int {
 //   - extra: returns a distance after each letter, or is nil. The program gives it in the coordinates of the user. If the second result
 //     is true, the distance replaces the width of the letter.
 //   - after: does more work between two letters, or is nil.
-func (p *painter) text(text []byte, do mode, extra func(i int, l *letter) (point, bool), after func(l, next *letter) error) error {
+func (p *painter) text(text []byte, do mode, extra func(i int, l *letter) (shape.Point, bool), after func(l, next *letter) error) error {
 	if p.font == nil {
 		return postscript.ErrInvalidFont
 	}
-	if !p.path.open {
+	if !p.path.Open {
 		return postscript.ErrNoCurrentPoint
 	}
-	list, err := p.letters(p.font, text, identity, 0)
+	list, err := p.letters(p.font, text, shape.Identity, 0)
 	if err != nil {
 		return err
 	}
@@ -210,16 +212,16 @@ func (p *painter) text(text []byte, do mode, extra func(i int, l *letter) (point
 		if err := p.show(l, do); err != nil {
 			return err
 		}
-		step := l.matrix.then(p.matrix).distance(l.width)
+		step := l.matrix.Then(p.matrix).Distance(l.width)
 		if extra != nil {
 			more, replaces := extra(i, l)
-			more = p.matrix.distance(more)
+			more = p.matrix.Distance(more)
 			if replaces {
-				step = point{}
+				step = shape.Point{}
 			}
-			step = point{step.x + more.x, step.y + more.y}
+			step = shape.Pt(step.X+more.X, step.Y+more.Y)
 		}
-		p.path.move(point{p.path.current.x + step.x, p.path.current.y + step.y})
+		p.path.Move(shape.Pt(p.path.Current.X+step.X, p.path.Current.Y+step.Y))
 		if after != nil && i+1 < len(list) {
 			if err := after(l, &list[i+1]); err != nil {
 				return err
@@ -235,8 +237,8 @@ func (p *painter) text(text []byte, do mode, extra func(i int, l *letter) (point
 //   - l: the letter.
 //   - do: what the painter does with the shape.
 func (p *painter) show(l *letter, do mode) error {
-	origin := p.path.current
-	m := l.matrix.then(p.matrix.at(origin))
+	origin := p.path.Current
+	m := l.matrix.Then(p.matrix.At(origin))
 	switch l.font.Integer("FontType", 1) {
 	case 3, 10:
 		return p.showProcedure(l, m, do)
@@ -246,28 +248,28 @@ func (p *painter) show(l *letter, do mode) error {
 		return err
 	}
 	if !l.known {
-		l.width = point{x: s.width}
+		l.width = shape.Point{X: s.Width}
 	}
-	if len(s.path.segments) == 0 || do == measureLetters {
+	if len(s.Path.Segments) == 0 || do == measureLetters {
 		return nil
 	}
-	if err := p.in.Use(len(s.path.segments)); err != nil {
+	if err := p.in.Use(len(s.Path.Segments)); err != nil {
 		return err
 	}
 	if do == traceLetters {
-		p.path.add(&s.path, m)
-		p.path.current = origin
+		p.path.Add(&s.Path, m)
+		p.path.Current = origin
 		return nil
 	}
-	var outline path
-	outline.add(&s.path, m)
+	var outline shape.Path
+	outline.Add(&s.Path, m)
 	if l.font.Integer("PaintType", 0) != 2 {
 		return p.fill(&outline, false)
 	}
 	before := p.state
 	o, _ := l.font.Get("StrokeWidth")
-	p.width, _ = o.Number()
-	p.dash = nil
+	p.Width, _ = o.Number()
+	p.Dash = nil
 	err = p.stroke(&outline, m)
 	p.state = before
 	return err
@@ -281,7 +283,7 @@ func hasNumbers(font *postscript.Dict) bool {
 
 // shapeOf returns the shape of a letter, and sets its width if the font has a special one. The result is nil for a letter that the font
 // does not have.
-func (p *painter) shapeOf(l *letter) (*shape, error) {
+func (p *painter) shapeOf(l *letter) (*typeface.Glyph, error) {
 	if hasNumbers(l.font) {
 		return p.numberedShape(l)
 	}
@@ -295,19 +297,19 @@ func (p *painter) shapeOf(l *letter) (*shape, error) {
 			return nil, nil
 		}
 	}
-	s := f.shape(index)
+	s := f.Shape(index)
 	if width, found := f.widths[l.name]; found {
-		l.width, l.known = point{x: width}, true
+		l.width, l.known = shape.Point{X: width}, true
 	}
 	if o, found := l.font.Get("Metrics"); found {
 		if metrics, ok := o.Value.(*postscript.Dict); ok {
 			o, _ := metrics.Get(l.name)
 			if v, ok := o.Number(); ok {
-				l.width, l.known = point{x: v}, true
+				l.width, l.known = shape.Point{X: v}, true
 			} else if list, err := floats(o); err == nil && len(list) == 2 {
-				l.width, l.known = point{x: list[1]}, true
+				l.width, l.known = shape.Point{X: list[1]}, true
 			} else if err == nil && len(list) == 4 {
-				l.width, l.known = point{list[2], list[3]}, true
+				l.width, l.known = shape.Pt(list[2], list[3]), true
 			}
 		}
 	}
@@ -320,7 +322,7 @@ func (p *painter) shapeOf(l *letter) (*shape, error) {
 //   - l: the letter.
 //   - m: the matrix for its shape.
 //   - do: what the painter does with the shape.
-func (p *painter) showProcedure(l *letter, m matrix, do mode) error {
+func (p *painter) showProcedure(l *letter, m shape.Matrix, do mode) error {
 	if p.depth >= maxDepth {
 		return postscript.ErrLimitCheck
 	}
@@ -341,7 +343,7 @@ func (p *painter) showProcedure(l *letter, m matrix, do mode) error {
 		}
 	}()
 	p.letter = l
-	p.matrix, p.path = m, path{}
+	p.matrix, p.path = m, shape.Path{}
 	name, operand := postscript.Name("BuildGlyph"), any(l.name)
 	if l.name == "" {
 		operand = l.code
@@ -367,7 +369,7 @@ func (p *painter) showProcedure(l *letter, m matrix, do mode) error {
 // Parameters:
 //   - width: the width.
 //   - fixed: the procedure cannot select colors.
-func (p *painter) setLetterWidth(width point, fixed bool) error {
+func (p *painter) setLetterWidth(width shape.Point, fixed bool) error {
 	if p.letter == nil {
 		return postscript.ErrUndefined
 	}
@@ -382,10 +384,10 @@ func (p *painter) setLetterWidth(width point, fixed bool) error {
 //   - all: the distance after each letter.
 //   - code: the number of a letter that has one more distance.
 //   - one: this distance.
-func spaced(all point, code int, one point) func(int, *letter) (point, bool) {
-	return func(_ int, l *letter) (point, bool) {
+func spaced(all shape.Point, code int, one shape.Point) func(int, *letter) (shape.Point, bool) {
+	return func(_ int, l *letter) (shape.Point, bool) {
 		if l.code == code {
-			return point{all.x + one.x, all.y + one.y}, false
+			return shape.Pt(all.X+one.X, all.Y+one.Y), false
 		}
 		return all, false
 	}
@@ -419,9 +421,9 @@ func (p *painter) showPlaced(horizontal, vertical bool) error {
 		}
 		return list[at-1]
 	}
-	failure := p.text(text, paintLetters, func(int, *letter) (point, bool) {
+	failure := p.text(text, paintLetters, func(int, *letter) (shape.Point, bool) {
 		x := next(horizontal)
-		return point{x, next(vertical)}, true
+		return shape.Pt(x, next(vertical)), true
 	}, nil)
 	if failure != nil {
 		return failure
@@ -462,7 +464,7 @@ var textOperators = map[postscript.Name]func(*painter) error{
 		if err != nil {
 			return err
 		}
-		return changeFont(p, matrix{size, 0, 0, size})
+		return changeFont(p, shape.Matrix{size, 0, 0, size})
 	},
 	"setfont": setFont,
 	"selectfont": func(p *painter) error {
@@ -470,9 +472,9 @@ var textOperators = map[postscript.Name]func(*painter) error{
 		if err != nil {
 			return err
 		}
-		m := matrix{}
+		m := shape.Matrix{}
 		if size, ok := o.Number(); ok {
-			m = matrix{size, 0, 0, size}
+			m = shape.Matrix{size, 0, 0, size}
 		} else if m, err = matrixOf(o); err != nil {
 			return err
 		}
@@ -495,32 +497,32 @@ var textOperators = map[postscript.Name]func(*painter) error{
 		if err != nil {
 			return err
 		}
-		var all point
-		if err := p.in.PopNumbers(&all.x, &all.y); err != nil {
+		var all shape.Point
+		if err := p.in.PopNumbers(&all.X, &all.Y); err != nil {
 			return err
 		}
-		return p.text(text, paintLetters, spaced(all, -1, point{}), nil)
+		return p.text(text, paintLetters, spaced(all, -1, shape.Point{}), nil)
 	},
 	"widthshow": func(p *painter) error {
 		text, err := postscript.Pop[postscript.String](p.in)
 		if err != nil {
 			return err
 		}
-		var one point
+		var one shape.Point
 		var code float64
-		if err := p.in.PopNumbers(&one.x, &one.y, &code); err != nil {
+		if err := p.in.PopNumbers(&one.X, &one.Y, &code); err != nil {
 			return err
 		}
-		return p.text(text, paintLetters, spaced(point{}, int(code), one), nil)
+		return p.text(text, paintLetters, spaced(shape.Point{}, int(code), one), nil)
 	},
 	"awidthshow": func(p *painter) error {
 		text, err := postscript.Pop[postscript.String](p.in)
 		if err != nil {
 			return err
 		}
-		var one, all point
+		var one, all shape.Point
 		var code float64
-		if err := p.in.PopNumbers(&one.x, &one.y, &code, &all.x, &all.y); err != nil {
+		if err := p.in.PopNumbers(&one.X, &one.Y, &code, &all.X, &all.Y); err != nil {
 			return err
 		}
 		return p.text(text, paintLetters, spaced(all, int(code), one), nil)
@@ -566,7 +568,7 @@ var textOperators = map[postscript.Name]func(*painter) error{
 		if p.font == nil {
 			return postscript.ErrInvalidFont
 		}
-		if !p.path.open {
+		if !p.path.Open {
 			return postscript.ErrNoCurrentPoint
 		}
 		m, err := fontMatrix(p.font)
@@ -591,8 +593,8 @@ var textOperators = map[postscript.Name]func(*painter) error{
 		if err := p.show(l, paintLetters); err != nil {
 			return err
 		}
-		step := m.then(p.matrix).distance(l.width)
-		p.path.move(point{p.path.current.x + step.x, p.path.current.y + step.y})
+		step := m.Then(p.matrix).Distance(l.width)
+		p.path.Move(shape.Pt(p.path.Current.X+step.X, p.path.Current.Y+step.Y))
 		return nil
 	},
 	"stringwidth": func(p *painter) error {
@@ -601,18 +603,18 @@ var textOperators = map[postscript.Name]func(*painter) error{
 			return err
 		}
 		before := p.path
-		p.path = path{open: true}
+		p.path = shape.Path{Open: true}
 		err = p.text(text, measureLetters, nil, nil)
-		end := p.path.current
+		end := p.path.Current
 		p.path = before
 		if err != nil {
 			return err
 		}
-		inverse, ok := p.matrix.invert()
+		inverse, ok := p.matrix.Invert()
 		if !ok {
 			return postscript.ErrUndefinedResult
 		}
-		return p.pushPoint(inverse.distance(end))
+		return p.pushPoint(inverse.Distance(end))
 	},
 	"charpath": func(p *painter) error {
 		if _, err := postscript.Pop[bool](p.in); err != nil {
@@ -621,8 +623,8 @@ var textOperators = map[postscript.Name]func(*painter) error{
 		return p.popText(traceLetters, nil)
 	},
 	"setcharwidth": func(p *painter) error {
-		var width point
-		if err := p.in.PopNumbers(&width.x, &width.y); err != nil {
+		var width shape.Point
+		if err := p.in.PopNumbers(&width.X, &width.Y); err != nil {
 			return err
 		}
 		return p.setLetterWidth(width, false)
@@ -650,7 +652,7 @@ func setCache(p *painter, n int) error {
 	if err != nil {
 		return err
 	}
-	return p.setLetterWidth(point{list[0], list[1]}, true)
+	return p.setLetterWidth(shape.Pt(list[0], list[1]), true)
 }
 
 // popText takes a text from the stack and shows it.
@@ -658,7 +660,7 @@ func setCache(p *painter, n int) error {
 // Parameters:
 //   - do: what the painter does with the shapes.
 //   - extra: refer to [painter.text].
-func (p *painter) popText(do mode, extra func(int, *letter) (point, bool)) error {
+func (p *painter) popText(do mode, extra func(int, *letter) (shape.Point, bool)) error {
 	text, err := postscript.Pop[postscript.String](p.in)
 	if err != nil {
 		return err
@@ -676,14 +678,14 @@ func (p *painter) eachLetter(text []byte, procedure postscript.Object) error {
 		return postscript.ErrInvalidFont
 	}
 	font := p.font
-	list, err := p.letters(font, text, identity, 0)
+	list, err := p.letters(font, text, shape.Identity, 0)
 	if err != nil {
 		return err
 	}
 	for i := range list {
 		l := &list[i]
 		before := p.path
-		p.path = path{open: true}
+		p.path = shape.Path{Open: true}
 		err := p.show(l, measureLetters)
 		p.path = before
 		if err != nil {
@@ -692,7 +694,7 @@ func (p *painter) eachLetter(text []byte, procedure postscript.Object) error {
 		if err := p.in.Push(l.code); err != nil {
 			return err
 		}
-		if err := p.pushPoint(l.matrix.distance(l.width)); err != nil {
+		if err := p.pushPoint(l.matrix.Distance(l.width)); err != nil {
 			return err
 		}
 		if l.font != font {
@@ -711,7 +713,7 @@ func (p *painter) eachLetter(text []byte, procedure postscript.Object) error {
 //
 // Parameters:
 //   - m: the matrix for the change.
-func changeFont(p *painter, m matrix) error {
+func changeFont(p *painter, m shape.Matrix) error {
 	d, err := postscript.Pop[*postscript.Dict](p.in)
 	if err != nil {
 		return err
@@ -724,7 +726,7 @@ func changeFont(p *painter, m matrix) error {
 		return err
 	}
 	d = copyDict(d)
-	m = before.then(m)
+	m = before.Then(m)
 	d.Put("FontMatrix", numberList(m[:]...))
 	return p.in.Push(d)
 }

@@ -9,7 +9,8 @@
 // "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the License for the specific
 // language governing permissions and limitations under the License.
 
-package draw
+// Package pdffile writes PDF documents that exist only in the memory. The readers of other document formats use it, and then draw its pages.
+package pdffile
 
 import (
 	"bytes"
@@ -20,52 +21,50 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/avsuite-go/picturemagic/media/internal/shape"
 )
 
-// document collects the objects of a PDF file.
-type document struct {
+// Document collects the objects of a PDF file.
+type Document struct {
 	objects   [][]byte
 	pages     []int
 	resources map[string]map[string]int // The number of the object for each category and name.
 	names     map[uint64]string         // The names of the objects that the document has already, for a hash of their contents.
 	seed      maphash.Seed
-	box       [4]float64
 }
 
 // These are the objects at the start of each document.
 const (
 	catalogObject = iota + 1
 	pagesObject
-	resourcesObject
+	ResourcesObject
 	firstObject
 )
 
-// newDocument makes an empty document.
-//
-// Parameters:
-//   - box: the left, lower, right and upper position of each page.
-func newDocument(box [4]float64) *document {
-	return &document{objects: make([][]byte, firstObject-1), resources: map[string]map[string]int{}, names: map[uint64]string{},
-		seed: maphash.MakeSeed(), box: box}
+// New makes an empty document.
+func New() *Document {
+	return &Document{objects: make([][]byte, firstObject-1), resources: map[string]map[string]int{}, names: map[uint64]string{},
+		seed: maphash.MakeSeed()}
 }
 
-// add adds an object and returns its number.
-func (d *document) add(object []byte) int {
+// Add adds an object and returns its number.
+func (d *Document) Add(object []byte) int {
 	d.objects = append(d.objects, object)
 	return len(d.objects)
 }
 
-// stream adds an object that has data.
+// Stream adds an object that has data.
 //
 // Parameters:
 //   - dictionary: the entries of its dictionary, without the length.
 //   - data: the data.
-func (d *document) stream(dictionary string, data []byte) int {
-	return d.add(streamObject(dictionary, data))
+func (d *Document) Stream(dictionary string, data []byte) int {
+	return d.Add(StreamObject(dictionary, data))
 }
 
-// streamObject returns the text of an object that has data.
-func streamObject(dictionary string, data []byte) []byte {
+// StreamObject returns the text of an object that has data.
+func StreamObject(dictionary string, data []byte) []byte {
 	var b bytes.Buffer
 	b.Grow(len(dictionary) + len(data) + 60)
 	fmt.Fprintf(&b, "<<%s/Length %d>>stream\n", dictionary, len(data))
@@ -74,12 +73,12 @@ func streamObject(dictionary string, data []byte) []byte {
 	return b.Bytes()
 }
 
-// resource adds an object that the pages use, and returns its name. If the document has the same object, the function returns that name.
+// Resource adds an object that the pages use, and returns its name. If the document has the same object, the function returns that name.
 //
 // Parameters:
 //   - category: the category, such as "XObject".
 //   - object: the text of the object.
-func (d *document) resource(category string, object []byte) string {
+func (d *Document) Resource(category string, object []byte) string {
 	var h maphash.Hash
 	h.SetSeed(d.seed)
 	h.WriteString(category)
@@ -91,25 +90,29 @@ func (d *document) resource(category string, object []byte) string {
 	if d.resources[category] == nil {
 		d.resources[category] = map[string]int{}
 	}
-	number := d.add(object)
+	number := d.Add(object)
 	name := "/R" + strconv.Itoa(number)
 	d.resources[category][name] = number
 	d.names[key] = name
 	return name
 }
 
-// page adds a page.
+// Page adds a page.
 //
 // Parameters:
 //   - contents: the commands that draw it.
-func (d *document) page(contents []byte) {
-	stream := d.stream("", contents)
-	d.pages = append(d.pages, d.add(fmt.Appendf(nil, "<</Type/Page/Parent %d 0 R/Resources %d 0 R/MediaBox[%s %s %s %s]/Contents %d 0 R>>",
-		pagesObject, resourcesObject, number(d.box[0]), number(d.box[1]), number(d.box[2]), number(d.box[3]), stream)))
+//   - box: its left, lower, right and upper position.
+func (d *Document) Page(contents []byte, box [4]float64) {
+	stream := d.Stream("", contents)
+	d.pages = append(d.pages, d.Add(fmt.Appendf(nil, "<</Type/Page/Parent %d 0 R/Resources %d 0 R/MediaBox[%s %s %s %s]/Contents %d 0 R>>",
+		pagesObject, ResourcesObject, Number(box[0]), Number(box[1]), Number(box[2]), Number(box[3]), stream)))
 }
 
-// file returns the PDF file.
-func (d *document) file() []byte {
+// Pages returns the number of pages.
+func (d *Document) Pages() int { return len(d.pages) }
+
+// File returns the PDF file.
+func (d *Document) File() []byte {
 	d.objects[catalogObject-1] = fmt.Appendf(nil, "<</Type/Catalog/Pages %d 0 R>>", pagesObject)
 	var b bytes.Buffer
 	b.WriteString("<</Type/Pages/Kids[")
@@ -128,7 +131,7 @@ func (d *document) file() []byte {
 		b.WriteString(">>")
 	}
 	b.WriteString(">>")
-	d.objects[resourcesObject-1] = bytes.Clone(b.Bytes())
+	d.objects[ResourcesObject-1] = bytes.Clone(b.Bytes())
 
 	size := 0
 	for _, o := range d.objects {
@@ -157,13 +160,13 @@ func (d *document) file() []byte {
 // largest is the largest number in a file. No picture has such a size.
 const largest = 1e7
 
-// appendNumber adds a number to a text. A PDF file cannot have numbers with exponents.
+// AppendNumber adds a number to a text. A PDF file cannot have numbers with exponents.
 //
 // Parameters:
 //   - b: the text.
 //   - v: the number.
 //   - digits: the largest number of digits after the point.
-func appendNumber(b []byte, v float64, digits int) []byte {
+func AppendNumber(b []byte, v float64, digits int) []byte {
 	if math.IsNaN(v) {
 		v = 0
 	}
@@ -182,26 +185,26 @@ func appendNumber(b []byte, v float64, digits int) []byte {
 	return b
 }
 
-// number returns the text of a number.
-func number(v float64) string { return string(appendNumber(nil, v, 9)) }
+// Number returns the text of a number.
+func Number(v float64) string { return string(AppendNumber(nil, v, 9)) }
 
-// numbers returns the text of some numbers.
-func numbers(list ...float64) string {
+// Numbers returns the text of some numbers.
+func Numbers(list ...float64) string {
 	var b []byte
 	for i, v := range list {
 		if i > 0 {
 			b = append(b, ' ')
 		}
-		b = appendNumber(b, v, 9)
+		b = AppendNumber(b, v, 9)
 	}
 	return string(b)
 }
 
-// hexText returns a text in the notation for a PDF file.
-func hexText(s []byte) string { return fmt.Sprintf("<%x>", s) }
+// HexText returns a text in the notation for a PDF file.
+func HexText(s []byte) string { return fmt.Sprintf("<%x>", s) }
 
-// nameText returns a name in the notation for a PDF file.
-func nameText(s string) string {
+// NameText returns a name in the notation for a PDF file.
+func NameText(s string) string {
 	var b strings.Builder
 	b.WriteByte('/')
 	for _, c := range []byte(s) {
@@ -212,4 +215,21 @@ func nameText(s string) string {
 		}
 	}
 	return b.String()
+}
+
+// AppendPath adds the operators for a path to the commands of a page.
+//
+// Parameters:
+//   - b: the commands.
+//   - p: the path.
+func AppendPath(b []byte, p *shape.Path) []byte {
+	for i := range p.Segments {
+		s := &p.Segments[i]
+		for _, q := range s.Ends() {
+			b = append(AppendNumber(b, q.X, 4), ' ')
+			b = append(AppendNumber(b, q.Y, 4), ' ')
+		}
+		b = append(b, s.Kind, '\n')
+	}
+	return b
 }
