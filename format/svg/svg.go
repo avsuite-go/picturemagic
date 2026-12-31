@@ -29,6 +29,7 @@ import (
 	"strings"
 
 	"github.com/avsuite-go/picturemagic/format"
+	"github.com/avsuite-go/picturemagic/format/internal/gzipped"
 	"github.com/avsuite-go/picturemagic/format/mvg"
 	"github.com/avsuite-go/picturemagic/raster"
 )
@@ -40,9 +41,6 @@ var (
 	ErrLimit   = errors.New("the texts have too many characters")
 	ErrCommand = errors.New("the format SVG cannot have this drawing command")
 )
-
-// maxFile is the largest size of a file after decompression.
-const maxFile = 1 << 28
 
 // init registers the names.
 func init() {
@@ -72,7 +70,7 @@ func detect(start []byte) bool {
 //   - s: the file.
 //   - o: the options.
 func decode(s *format.Source, o *format.DecodeOptions) ([]*raster.Image, error) {
-	data, err := expand(s.Next(s.Left()))
+	data, err := gzipped.Expand(s.Next(s.Left()))
 	if err != nil {
 		return nil, err
 	}
@@ -92,22 +90,6 @@ func decode(s *format.Source, o *format.DecodeOptions) ([]*raster.Image, error) 
 		m.Properties.Set("svg:comment", c.comment)
 	}
 	return []*raster.Image{m}, nil
-}
-
-// expand decompresses a file with the format GZIP. It does not change other files.
-func expand(data []byte) ([]byte, error) {
-	if !bytes.HasPrefix(data, []byte{0x1f, 0x8b}) {
-		return data, nil
-	}
-	r, err := gzip.NewReader(bytes.NewReader(data))
-	if err != nil {
-		return nil, err
-	}
-	data, err = io.ReadAll(io.LimitReader(r, maxFile+1))
-	if err == nil && len(data) > maxFile {
-		err = format.ErrLimit
-	}
-	return data, err
 }
 
 // remember returns a function that reads each image only one time. The converter examines an image before the drawing uses it.

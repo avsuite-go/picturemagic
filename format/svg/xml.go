@@ -25,6 +25,7 @@ import (
 	"unicode/utf16"
 
 	"github.com/avsuite-go/picturemagic/format"
+	"github.com/avsuite-go/picturemagic/internal/charset"
 )
 
 // attribute is a name with a value, such as fill="red". The name can have a prefix, such as "xlink:href".
@@ -62,7 +63,7 @@ var (
 func parse(data []byte, h handler) error {
 	data = fromUTF16(data)
 	d := xml.NewDecoder(bytes.NewReader(data))
-	d.CharsetReader = charset
+	d.CharsetReader = decodeCharset
 	d.Entity = map[string]string{}
 	var open []string // The names of the elements that are not closed.
 	root := false
@@ -186,35 +187,26 @@ func fromUTF16(data []byte) []byte {
 	return []byte(string(utf16.Decode(units)))
 }
 
-// windows1252 has the characters 0x80 to 0x9F of the character set with this name. The other characters are the same as in Latin 1.
-const windows1252 = "€\u0081‚ƒ„…†‡ˆ‰Š‹Œ\u008dŽ\u008f\u0090‘’“”•–—˜™š›œ\u009džŸ"
-
-// charset returns a reader that changes a character set to UTF-8.
+// decodeCharset returns a reader that changes a character set to UTF-8.
 //
 // Parameters:
 //   - name: the name of the character set.
 //   - r: the text.
-func charset(name string, r io.Reader) (io.Reader, error) {
+func decodeCharset(name string, r io.Reader) (io.Reader, error) {
 	name = strings.ToLower(name)
 	switch name {
 	case "utf-8", "utf8", "us-ascii", "ascii", "utf-16", "utf-16le", "utf-16be":
 		return r, nil // Refer to fromUTF16.
-	case "iso-8859-1", "latin1", "windows-1252", "cp1252":
+	case "iso-8859-1", "latin1":
 	default:
+		if charset.Known(name) {
+			break
+		}
 		return nil, fmt.Errorf("the character set %q is not known", name)
 	}
 	data, err := io.ReadAll(r)
 	if err != nil {
 		return nil, err
 	}
-	upper := []rune(windows1252)
-	var b strings.Builder
-	for _, c := range data {
-		if c >= 0x80 && c < 0xa0 && strings.HasSuffix(name, "1252") {
-			b.WriteRune(upper[c-0x80])
-		} else {
-			b.WriteRune(rune(c))
-		}
-	}
-	return strings.NewReader(b.String()), nil
+	return strings.NewReader(string(charset.Decode(data, name))), nil
 }

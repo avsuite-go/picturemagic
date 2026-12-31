@@ -12,3 +12,6 @@ format,ASEPRITE,done,,Refer to ASE.
 format,WBINFO,done,,
 format,FTXT,done,,"The usual color space is sRGB, because the port has no unknown color space. The setting ftxt:nummeta has no effect."
 format,MSL,done,,"The other tools can also do a script. A picture file cannot contain the name of a script."
+format,WMF,partial,,"Refer to format/metafile/DETAILS.md. The texts have the size and the font that Windows gives them"
+format,WMZ,partial,,"The same as WMF"
+format,EMF,partial,,"Refer to format/metafile/DETAILS.md. The C program reads this format only in Windows"
