@@ -25,6 +25,7 @@ import (
 	_ "github.com/avsuite-go/picturemagic/media/pcl"
 	_ "github.com/avsuite-go/picturemagic/media/pdf"
 	_ "github.com/avsuite-go/picturemagic/media/ps"
+	_ "github.com/avsuite-go/picturemagic/media/video"
 	_ "github.com/avsuite-go/picturemagic/media/xps"
 )
 
