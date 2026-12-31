@@ -18,6 +18,7 @@ import (
 	"unicode"
 
 	"github.com/avsuite-go/picturemagic/media/internal/postscript"
+	"github.com/avsuite-go/picturemagic/media/internal/shape"
 	"github.com/go-opentype/fonts/arimo"
 	"github.com/go-opentype/fonts/cousine"
 	"github.com/go-opentype/fonts/dejavusans"
@@ -118,7 +119,7 @@ func complete(category postscript.Name, o postscript.Object) error {
 	if category == "CIDFont" {
 		d.Put("FontType", postscript.Literal(9+d.Integer("CIDFontType", 0)))
 		if _, found := d.Get("FontMatrix"); !found {
-			d.Put("FontMatrix", numberList(identity[:]...))
+			d.Put("FontMatrix", numberList(shape.Identity[:]...))
 		}
 	}
 	return nil
@@ -196,7 +197,7 @@ func (p *painter) substitute(name postscript.Name) (*postscript.Dict, error) {
 func (f *face) useSymbols(s *symbols) {
 	f.names, f.widths = map[postscript.Name]int{}, s.widths
 	for name := range s.widths {
-		if index := f.font.GlyphIndex(uint32(s.runes[name])); index != 0 || s.runes[name] == 0 {
+		if index := f.Font.GlyphIndex(uint32(s.runes[name])); index != 0 || s.runes[name] == 0 {
 			f.names[name] = index
 		}
 	}
@@ -209,7 +210,7 @@ func (f *face) addRunes() {
 			continue
 		}
 		if r, ok := pdffont.RuneOfGlyphName(name); ok && r < unicode.MaxRune {
-			if index := f.font.GlyphIndex(uint32(r)); index != 0 {
+			if index := f.Font.GlyphIndex(uint32(r)); index != 0 {
 				f.names[postscript.Name(name)] = index
 			}
 		}
@@ -251,12 +252,12 @@ func startCompact(p *painter) error {
 	p.faces[names] = f
 	var encoding letterNames
 	for code := range encoding {
-		if index := f.font.GlyphIndex(uint32(code)); index != 0 {
-			encoding[code] = postscript.Name(f.font.GlyphName(index))
+		if index := f.Font.GlyphIndex(uint32(code)); index != 0 {
+			encoding[code] = postscript.Name(f.Font.GlyphName(index))
 		}
 	}
 	name := compactName(data)
-	unit := 1 / float64(f.font.Info().UnitsPerEM)
+	unit := 1 / float64(f.Font.Info().UnitsPerEM)
 	d := postscript.NewDict(10)
 	d.Put("FontName", postscript.Literal(name))
 	d.Put("PaintType", postscript.Literal(0))
@@ -267,7 +268,7 @@ func startCompact(p *painter) error {
 	if len(f.names) == 0 { // The letters have only numbers.
 		category = "CIDFont"
 		d.Put("CIDFontType", postscript.Literal(0))
-		d.Put("CIDCount", postscript.Literal(f.font.Info().Glyphs))
+		d.Put("CIDCount", postscript.Literal(f.Font.Info().Glyphs))
 	} else {
 		d.Put("FontType", postscript.Literal(2))
 		d.Put("Encoding", encoding.array())

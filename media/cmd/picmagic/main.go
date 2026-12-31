@@ -23,6 +23,7 @@ import (
 	_ "github.com/avsuite-go/picturemagic/media/heic"
 	_ "github.com/avsuite-go/picturemagic/media/pdf"
 	_ "github.com/avsuite-go/picturemagic/media/ps"
+	_ "github.com/avsuite-go/picturemagic/media/xps"
 )
 
 // main runs the program.

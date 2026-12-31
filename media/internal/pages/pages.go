@@ -45,6 +45,7 @@ type Document struct {
 	Bounds func(page int) ([4]float64, error)
 	// Finish adds the properties of the file to the image of a page.
 	Finish        func(m *raster.Image, bounds [4]float64)
+	Transparent   bool // The pages can contain transparent parts that the library does not draw correctly on a transparent page.
 	NoAnnotations bool // The images do not have notes and form fields.
 }
 
@@ -54,7 +55,7 @@ func (d *Document) Images() ([]*raster.Image, error) {
 	if count == 0 || count > maxPages {
 		return nil, fmt.Errorf("the document has %d pages", count)
 	}
-	selected := selection(d.Options.Scenes)
+	selected := Selection(d.Options.Scenes)
 	images := make([]*raster.Image, count)
 	var err error
 	for i := range images {
@@ -84,11 +85,11 @@ func Density(o *format.DecodeOptions) raster.Resolution {
 	return r
 }
 
-// selection returns a function that tells if the user selected an image.
+// Selection returns a function that tells if the user selected an image.
 //
 // Parameters:
 //   - scenes: the list, such as "0,2-4". If it is empty or has other forms, all images are selected.
-func selection(scenes string) func(i int) bool {
+func Selection(scenes string) func(i int) bool {
 	type span struct{ first, last int }
 	var list []span
 	for part := range strings.SplitSeq(scenes, ",") {
@@ -137,7 +138,7 @@ func (d *Document) page(number int) (*raster.Image, error) {
 	var drawn, light *library.Image
 	pictures := d.prepare(number)
 	defer pictures.restore()
-	if pictures.found { // On a transparent page, the library makes all pixels of a picture opaque, also those at the edge of a clipping area.
+	if pictures.found || d.Transparent { // On a transparent page, the library makes all pixels of a picture opaque, also those at the edge of a clipping area.
 		if drawn, err = draw(color.RGBA{A: math.MaxUint8}); err == nil {
 			light, err = draw(color.RGBA{math.MaxUint8, math.MaxUint8, math.MaxUint8, math.MaxUint8})
 		}

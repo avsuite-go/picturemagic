@@ -16,6 +16,7 @@ import (
 	"math"
 	"strings"
 
+	"github.com/avsuite-go/picturemagic/media/internal/pdffile"
 	"github.com/avsuite-go/picturemagic/media/internal/postscript"
 )
 
@@ -37,7 +38,7 @@ func (c color) operator(stroke bool) string {
 	if stroke {
 		name = map[int]string{1: " G", 3: " RG", 4: " K"}[len(c)]
 	}
-	return numbers(c...) + name
+	return pdffile.Numbers(c...) + name
 }
 
 // rgb returns the color with three components, as the language defines the conversion.
@@ -580,7 +581,7 @@ type paint struct {
 // Parameters:
 //   - d: the PDF file. It receives the color space of the pattern.
 //   - stroke: the color is for lines.
-func (c *paint) command(d *document, stroke bool) string {
+func (c *paint) command(d *pdffile.Document, stroke bool) string {
 	if c.pattern == nil {
 		return c.color.operator(stroke)
 	}
@@ -590,8 +591,8 @@ func (c *paint) command(d *document, stroke bool) string {
 	}
 	inks := ""
 	if !c.pattern.colored {
-		space = d.resource("ColorSpace", []byte("[/Pattern"+deviceNames[len(c.color)]+"]"))
-		inks = numbers(c.color...) + " "
+		space = d.Resource("ColorSpace", []byte("[/Pattern"+deviceNames[len(c.color)]+"]"))
+		inks = pdffile.Numbers(c.color...) + " "
 	}
 	return space + select1 + inks + c.pattern.name + select2
 }

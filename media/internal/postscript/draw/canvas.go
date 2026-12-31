@@ -11,12 +11,17 @@
 
 package draw
 
-import "slices"
+import (
+	"slices"
+
+	"github.com/avsuite-go/picturemagic/media/internal/pdffile"
+	"github.com/avsuite-go/picturemagic/media/internal/shape"
+)
 
 // clip is an area that limits the painted area. The areas before it limit it more.
 type clip struct {
 	before  *clip
-	path    *path
+	path    *shape.Path
 	evenOdd bool
 	depth   int
 }
@@ -73,7 +78,7 @@ func (c *canvas) limit(area *clip) {
 		c.levels = append(c.levels, next)
 		c.commands = append(c.commands, "q\n"...)
 		c.trace(a.path)
-		if len(a.path.segments) == 0 {
+		if len(a.path.Segments) == 0 {
 			c.commands = append(c.commands, "0 0 m "...) // An empty path hides everything.
 		}
 		if a.evenOdd {
@@ -97,16 +102,7 @@ func (c *canvas) set(last *string, operators string) {
 }
 
 // trace writes a path.
-func (c *canvas) trace(p *path) {
-	for i := range p.segments {
-		s := &p.segments[i]
-		for _, q := range s.ends() {
-			c.commands = append(appendNumber(c.commands, q.x, 4), ' ')
-			c.commands = append(appendNumber(c.commands, q.y, 4), ' ')
-		}
-		c.commands = append(c.commands, s.kind, '\n')
-	}
-}
+func (c *canvas) trace(p *shape.Path) { c.commands = pdffile.AppendPath(c.commands, p) }
 
 // finish ends all states of the file, and returns the commands.
 func (c *canvas) finish() []byte {

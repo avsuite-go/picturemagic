@@ -18,8 +18,10 @@ import (
 	"io"
 	"math"
 
+	"github.com/avsuite-go/picturemagic/media/internal/pdffile"
 	"github.com/avsuite-go/picturemagic/media/internal/postscript"
 	"github.com/avsuite-go/picturemagic/media/internal/samples"
+	"github.com/avsuite-go/picturemagic/media/internal/shape"
 	"github.com/go-pdfkit/reader"
 )
 
@@ -32,10 +34,10 @@ const maxLetter = 1 << 20
 // picture is a picture in a program.
 type picture struct {
 	width, height int
-	bits          int       // The number of bits of a sample.
-	matrix        matrix    // Changes the coordinates of the page to those of the picture.
-	decode        []float64 // The values of the smallest and the largest sample of each component, or nil for the usual ones.
-	smooth        bool      // The program asks for an interpolation between the pixels.
+	bits          int          // The number of bits of a sample.
+	matrix        shape.Matrix // Changes the coordinates of the page to those of the picture.
+	decode        []float64    // The values of the smallest and the largest sample of each component, or nil for the usual ones.
+	smooth        bool         // The program asks for an interpolation between the pixels.
 	sources       []postscript.Object
 	key           []float64 // The colors that are transparent, or nil.
 	least         [2]int    // The smallest width and height in the PDF file. A mask can have more pixels than its picture.
@@ -48,7 +50,7 @@ func readPicture(d *postscript.Dict) (*picture, error) {
 	if err != nil {
 		return nil, err
 	}
-	i.matrix = matrix(m)
+	i.matrix = shape.Matrix(m)
 	if o, found := d.Get("Decode"); found {
 		if i.decode, err = floats(o); err != nil {
 			return nil, err
@@ -272,12 +274,12 @@ func (w *bitWriter) align() { w.free = 0 }
 // Parameters:
 //   - i: the picture.
 //   - height: the number of rows that the file has.
-func (p *painter) place(i *picture, height int) (matrix, bool) {
-	inverse, ok := i.matrix.invert()
+func (p *painter) place(i *picture, height int) (shape.Matrix, bool) {
+	inverse, ok := i.matrix.Invert()
 	if !ok {
 		return inverse, false
 	}
-	return matrix{float64(i.width), 0, 0, -float64(height), 0, float64(height)}.then(inverse).then(p.matrix), true
+	return shape.Matrix{float64(i.width), 0, 0, -float64(height), 0, float64(height)}.Then(inverse).Then(p.matrix), true
 }
 
 // draw paints a picture.
@@ -296,8 +298,8 @@ func (p *painter) draw(i *picture, dictionary string, data []byte) error {
 		return nil
 	}
 	p.canvas.limit(p.clip)
-	name := p.resource("XObject", streamObject(p.pictureText(i)+dictionary, data))
-	p.commands = append(append(append(p.commands, "q "...), numbers(m[:]...)...), " cm "+name+" Do Q\n"...)
+	name := p.Resource("XObject", pdffile.StreamObject(p.pictureText(i)+dictionary, data))
+	p.commands = append(append(append(p.commands, "q "...), pdffile.Numbers(m[:]...)...), " cm "+name+" Do Q\n"...)
 	return p.painted(before)
 }
 
@@ -352,12 +354,14 @@ func (p *painter) drawImage(i *picture, s space, mask string) error {
 			}
 		}
 		if columns*rows > 1 {
-			data = i.reduce(data, inks, columns, rows)
+			small := (&samples.Picture{Width: i.width, Height: i.height, Components: inks, Pix: data}).Reduce(columns, rows)
+			data = small.Pix
+			i.resize(small.Width, small.Height, 1/float64(columns), 1/float64(rows))
 		}
 		return p.draw(i, fmt.Sprintf("/ColorSpace%s/BitsPerComponent 8%s", deviceNames[inks], mask), data)
 	}
 	return p.draw(i, fmt.Sprintf("/ColorSpace%s/BitsPerComponent %d/Decode[%s]%s", deviceNames[inks], i.bits,
-		numbers(i.decode[:2*inks]...), mask), data)
+		pdffile.Numbers(i.decode[:2*inks]...), mask), data)
 }
 
 // enlarge repeats the pixels of a picture until it has the smallest permitted size.
@@ -388,7 +392,7 @@ func (p *painter) enlarge(i *picture, data []byte, inks int) ([]byte, error) {
 //   - width, height: the new size.
 //   - x, y: the number of new pixels for each old pixel.
 func (i *picture) resize(width, height int, x, y float64) {
-	i.matrix = i.matrix.then(matrix{x, 0, 0, y})
+	i.matrix = i.matrix.Then(shape.Matrix{x, 0, 0, y})
 	i.width, i.height = width, height
 }
 
@@ -405,36 +409,6 @@ func (p *painter) surplus(i *picture) (columns, rows int) {
 		return int(max(1, min(float64(size), float64(size)*p.pixel/math.Hypot(x, y))))
 	}
 	return count(i.width, m[0], m[1]), count(i.height, m[2], m[3])
-}
-
-// reduce replaces blocks of pixels with their average color.
-//
-// Parameters:
-//   - data: the samples with 8 bits.
-//   - inks: the number of components.
-//   - columns, rows: the size of a block. The last blocks of the picture can be smaller.
-func (i *picture) reduce(data []byte, inks, columns, rows int) []byte {
-	width, height := (i.width+columns-1)/columns, (i.height+rows-1)/rows
-	out, sums := make([]byte, 0, width*height*inks), make([]int, width*inks)
-	for y := range i.height {
-		row := data[y*i.width*inks:][:i.width*inks]
-		for x := range i.width {
-			sum := sums[x/columns*inks:][:inks]
-			for c, v := range row[x*inks:][:inks] {
-				sum[c] += int(v)
-			}
-		}
-		if y%rows < rows-1 && y < i.height-1 {
-			continue
-		}
-		for k, sum := range sums {
-			count := min(columns, i.width-k/inks*columns) * (y%rows + 1)
-			out = append(out, byte((sum+count/2)/count))
-		}
-		clear(sums)
-	}
-	i.resize(width, height, 1/float64(columns), 1/float64(rows))
-	return out
 }
 
 // keyMask adds a mask that hides the pixels with some colors. It returns the entry for the dictionary of the picture.
@@ -459,7 +433,7 @@ func (p *painter) keyMask(i *picture, inks int, data []byte) string {
 		}
 		w.align()
 	}
-	return fmt.Sprintf("/Mask %d 0 R", p.stream(p.pictureText(i)+"/ImageMask true/BitsPerComponent 1", w.data))
+	return fmt.Sprintf("/Mask %d 0 R", p.Stream(p.pictureText(i)+"/ImageMask true/BitsPerComponent 1", w.data))
 }
 
 // convert changes the samples of a picture to samples with 8 bits in a color space that a PDF file has also. It returns the number of
@@ -613,7 +587,7 @@ func (p *painter) maskedImage(d *postscript.Dict) error {
 		decode = "1 0"
 	}
 	i.least = [2]int{mask.width, mask.height}
-	number := p.stream(p.pictureText(mask)+"/ImageMask true/BitsPerComponent 1/Decode["+decode+"]", data)
+	number := p.Stream(p.pictureText(mask)+"/ImageMask true/BitsPerComponent 1/Decode["+decode+"]", data)
 	return p.drawImage(i, p.paint.space, fmt.Sprintf("/Mask %d 0 R", number))
 }
 
@@ -696,7 +670,7 @@ func imageMask(p *painter) error {
 	if p.fixed && i.width*i.height <= maxLetter {
 		return p.fillMask(i, data)
 	}
-	p.set(&p.top().fill, p.paint.command(p.document, false))
+	p.set(&p.top().fill, p.paint.command(p.Document, false))
 	decode := "0 1"
 	if len(i.decode) > 0 && i.decode[0] != 0 {
 		decode = "1 0"
@@ -711,7 +685,7 @@ func imageMask(p *painter) error {
 //   - i: the mask.
 //   - data: its samples.
 func (p *painter) fillMask(i *picture, data []byte) error {
-	inverse, ok := i.matrix.invert()
+	inverse, ok := i.matrix.Invert()
 	if !ok {
 		return postscript.ErrUndefinedResult
 	}
@@ -719,7 +693,7 @@ func (p *painter) fillMask(i *picture, data []byte) error {
 	if len(i.decode) > 0 && i.decode[0] != 0 {
 		painted = 1
 	}
-	m, area := inverse.then(p.matrix), &path{}
+	m, area := inverse.Then(p.matrix), &shape.Path{}
 	type run struct{ start, end, top int } // Adjacent samples, which can continue in the next rows.
 	var open, row []run
 	for y := range i.height + 1 {
@@ -746,7 +720,7 @@ func (p *painter) fillMask(i *picture, data []byte) error {
 				row[k].top = o.top
 				continue
 			}
-			area.rectangle(m, float64(o.start), float64(o.top), float64(o.end-o.start), float64(y-o.top))
+			area.Rectangle(m, float64(o.start), float64(o.top), float64(o.end-o.start), float64(y-o.top))
 		}
 		open, row = row, open
 	}

@@ -18,6 +18,8 @@ import (
 	"strings"
 
 	"github.com/avsuite-go/picturemagic/media/internal/postscript"
+	"github.com/avsuite-go/picturemagic/media/internal/shape"
+	"github.com/avsuite-go/picturemagic/media/internal/typeface"
 )
 
 // characterMap changes the bytes of a text to the numbers of letters. A program makes it with the operators of the set "CIDInit".
@@ -226,7 +228,7 @@ func (p *painter) identityMap(name postscript.Name) *postscript.Dict {
 //   - fonts: the fonts that it contains.
 //   - text: the text.
 //   - outer: the matrix of the composite font.
-func (p *painter) mappedLetters(font *postscript.Dict, fonts postscript.Array, text []byte, outer matrix) ([]letter, error) {
+func (p *painter) mappedLetters(font *postscript.Dict, fonts postscript.Array, text []byte, outer shape.Matrix) ([]letter, error) {
 	o, _ := font.Get("CMap")
 	d, _ := o.Value.(*postscript.Dict)
 	m := p.maps[d]
@@ -249,7 +251,7 @@ func (p *painter) mappedLetters(font *postscript.Dict, fonts postscript.Array, t
 		if err != nil {
 			return nil, err
 		}
-		l := letter{font: inner, matrix: im.then(outer), code: number}
+		l := letter{font: inner, matrix: im.Then(outer), code: number}
 		if !hasNumbers(inner) { // A usual font can also be a part.
 			l.name = encodingName(inner, number)
 		}
@@ -352,7 +354,7 @@ func composeFont(p *painter) error {
 	d.Put("FontType", postscript.Literal(0))
 	d.Put("FMapType", postscript.Literal(9))
 	d.Put("FontName", postscript.Literal(name))
-	d.Put("FontMatrix", numberList(identity[:]...))
+	d.Put("FontMatrix", numberList(shape.Identity[:]...))
 	d.Put("CMap", cmap)
 	d.Put("FDepVector", postscript.Literal(fonts))
 	if err := p.define("Font", name, d); err != nil {
@@ -362,13 +364,13 @@ func composeFont(p *painter) error {
 }
 
 // numberedShape returns the shape of a letter that has only a number.
-func (p *painter) numberedShape(l *letter) (*shape, error) {
+func (p *painter) numberedShape(l *letter) (*typeface.Glyph, error) {
 	if letters(l.font) != nil && l.font.Integer("FontType", 9) == 9 { // The font is in the compact font format.
 		f, err := p.face(l.font)
 		if err != nil {
 			return nil, err
 		}
-		return f.shape(l.code), nil
+		return f.Shape(l.code), nil
 	}
 	if l.font.Integer("FontType", 9) == 11 {
 		return p.trueTypeShape(l)
@@ -398,14 +400,14 @@ func (p *painter) numberedShape(l *letter) (*shape, error) {
 	} else {
 		index = f.count
 	}
-	s := f.shape(f.names["letter"])
+	s := f.Shape(f.names["letter"])
 	// The font in the array has its own matrix.
 	inner, err := fontMatrix(n.fonts[index])
 	if err != nil {
 		return nil, err
 	}
-	out := &shape{width: s.width * inner[0]}
-	out.path.add(&s.path, inner)
+	out := &typeface.Glyph{Width: s.Width * inner[0]}
+	out.Path.Add(&s.Path, inner)
 	return out, nil
 }
 
@@ -469,7 +471,7 @@ func (n *numbered) face(font *postscript.Dict, number int) (*face, int, error) {
 }
 
 // trueTypeShape returns the shape of a letter of a TrueType font that has only numbers for the letters.
-func (p *painter) trueTypeShape(l *letter) (*shape, error) {
+func (p *painter) trueTypeShape(l *letter) (*typeface.Glyph, error) {
 	f, err := p.face(l.font)
 	if err != nil {
 		return nil, err
@@ -499,5 +501,5 @@ func (p *painter) trueTypeShape(l *letter) (*shape, error) {
 	case *postscript.Dict:
 		index = v.IntegerAt(l.code, 0)
 	}
-	return f.shape(index), nil
+	return f.Shape(index), nil
 }

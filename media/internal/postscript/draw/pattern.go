@@ -17,7 +17,9 @@ import (
 	"fmt"
 	"math"
 
+	"github.com/avsuite-go/picturemagic/media/internal/pdffile"
 	"github.com/avsuite-go/picturemagic/media/internal/postscript"
+	"github.com/avsuite-go/picturemagic/media/internal/shape"
 )
 
 // pattern is the result of the operator "makepattern".
@@ -38,14 +40,14 @@ func makePattern(p *painter) error {
 	}
 	d := copyDict(source)
 	made := &pattern{colored: true}
-	m = m.then(p.matrix)
+	m = m.Then(p.matrix)
 	if d.Integer("PatternType", 1) == 2 {
 		o, _ := d.Get("Shading")
 		shading, err := p.shading(o)
 		if err != nil {
 			return err
 		}
-		made.name = p.resource("Pattern", fmt.Appendf(nil, "<</PatternType 2/Matrix[%s]/Shading %s>>", numbers(m[:]...), shading))
+		made.name = p.Resource("Pattern", fmt.Appendf(nil, "<</PatternType 2/Matrix[%s]/Shading %s>>", pdffile.Numbers(m[:]...), shading))
 	} else if err := p.tile(made, d, m); err != nil {
 		return err
 	}
@@ -59,7 +61,7 @@ func makePattern(p *painter) error {
 //   - made: receives the result.
 //   - d: the dictionary of the pattern.
 //   - m: the matrix for its coordinates.
-func (p *painter) tile(made *pattern, d *postscript.Dict, m matrix) error {
+func (p *painter) tile(made *pattern, d *postscript.Dict, m shape.Matrix) error {
 	box, err := numbersOf(d, "BBox", 4)
 	if err != nil {
 		return err
@@ -73,7 +75,7 @@ func (p *painter) tile(made *pattern, d *postscript.Dict, m matrix) error {
 	}
 	made.colored = d.Integer("PaintType", 1) == 1
 	procedure, _ := d.Get("PaintProc")
-	contents, err := p.within(identity, !made.colored, func() error {
+	contents, err := p.within(shape.Identity, !made.colored, func() error {
 		if err := p.in.Push(d); err != nil {
 			return err
 		}
@@ -86,10 +88,10 @@ func (p *painter) tile(made *pattern, d *postscript.Dict, m matrix) error {
 	if made.colored {
 		kind = 1
 	}
-	made.name = p.resource("Pattern", streamObject(fmt.Sprintf(
+	made.name = p.Resource("Pattern", pdffile.StreamObject(fmt.Sprintf(
 		"/PatternType 1/PaintType %d/TilingType %d/BBox[%s]/XStep %s/YStep %s/Matrix[%s]/Resources %d 0 R", kind,
-		min(max(d.Integer("TilingType", 1), 1), 3), numbers(box...), number(steps[0]), number(steps[1]), numbers(m[:]...),
-		resourcesObject), contents))
+		min(max(d.Integer("TilingType", 1), 1), 3), pdffile.Numbers(box...), pdffile.Number(steps[0]), pdffile.Number(steps[1]), pdffile.Numbers(m[:]...),
+		pdffile.ResourcesObject), contents))
 	return p.in.Use(len(contents))
 }
 
@@ -161,7 +163,7 @@ func fillShading(p *painter) error {
 	}
 	before := len(p.commands)
 	p.canvas.limit(p.clip)
-	p.commands = fmt.Appendf(p.commands, "q %s cm %s sh Q\n", numbers(p.matrix[:]...), p.resource("Shading", fmt.Appendf(nil, "%s", shading)))
+	p.commands = fmt.Appendf(p.commands, "q %s cm %s sh Q\n", pdffile.Numbers(p.matrix[:]...), p.Resource("Shading", fmt.Appendf(nil, "%s", shading)))
 	return p.painted(before)
 }
 
@@ -206,7 +208,7 @@ func (p *painter) shading(o postscript.Object) (string, error) {
 		b.WriteString("/Function " + text)
 	}
 	if kind < 4 {
-		return fmt.Sprintf("%d 0 R", p.add(fmt.Appendf(nil, "<<%s>>", b.Bytes()))), nil
+		return fmt.Sprintf("%d 0 R", p.Add(fmt.Appendf(nil, "<<%s>>", b.Bytes()))), nil
 	}
 	source, _ := d.Get("DataSource")
 	if list, ok := source.Value.(postscript.Array); ok {
@@ -220,14 +222,14 @@ func (p *painter) shading(o postscript.Object) (string, error) {
 			return "", err
 		}
 		data, ranges := packMesh(values, kind, inks)
-		return fmt.Sprintf("%d 0 R", p.stream(b.String()+fmt.Sprintf(
-			"/BitsPerCoordinate 32/BitsPerComponent 16/BitsPerFlag 8/Decode[%s]", numbers(ranges...)), data)), nil
+		return fmt.Sprintf("%d 0 R", p.Stream(b.String()+fmt.Sprintf(
+			"/BitsPerCoordinate 32/BitsPerComponent 16/BitsPerFlag 8/Decode[%s]", pdffile.Numbers(ranges...)), data)), nil
 	}
 	data, err := p.readAll(source)
 	if err != nil {
 		return "", err
 	}
-	return fmt.Sprintf("%d 0 R", p.stream(b.String(), data)), nil
+	return fmt.Sprintf("%d 0 R", p.Stream(b.String(), data)), nil
 }
 
 // packMesh changes the numbers of a mesh to bytes. It returns also the ranges of the numbers.
@@ -310,7 +312,7 @@ func (p *painter) spaceText(s space) (string, error) {
 			}
 			table = appendBytes(table, c.rgb())
 		}
-		return fmt.Sprintf("[/Indexed/DeviceRGB %d %s]", s.last, hexText(table)), nil
+		return fmt.Sprintf("[/Indexed/DeviceRGB %d %s]", s.last, pdffile.HexText(table)), nil
 	}
 	n := s.inks()
 	size := map[int]int{1: 256, 2: 17, 3: 9, 4: 5}[n]
@@ -340,7 +342,7 @@ func (p *painter) spaceText(s space) (string, error) {
 		fmt.Fprintf(&names, "/Ink%d", i)
 		fmt.Fprintf(&sizes, "%d ", size)
 	}
-	function := p.stream(fmt.Sprintf("/FunctionType 0/Domain[%s]/Range[0 1 0 1 0 1]/Size[%s]/BitsPerSample 8", numbers(ranges...),
+	function := p.Stream(fmt.Sprintf("/FunctionType 0/Domain[%s]/Range[0 1 0 1 0 1]/Size[%s]/BitsPerSample 8", pdffile.Numbers(ranges...),
 		sizes.String()), table)
 	return fmt.Sprintf("[/DeviceN[%s]/DeviceRGB %d 0 R]", names.String(), function), nil
 }
@@ -359,9 +361,9 @@ func plainText(o postscript.Object) (string, error) {
 	case bool:
 		return fmt.Sprint(v), nil
 	case postscript.Name:
-		return nameText(string(v)), nil
+		return pdffile.NameText(string(v)), nil
 	case postscript.String:
-		return hexText(v), nil
+		return pdffile.HexText(v), nil
 	case postscript.Array:
 		b := []byte{'['}
 		for _, part := range v {
@@ -377,7 +379,7 @@ func plainText(o postscript.Object) (string, error) {
 		return string(append(b, ']')), nil
 	}
 	if v, ok := o.Number(); ok {
-		return number(v), nil
+		return pdffile.Number(v), nil
 	}
 	return "", postscript.ErrTypeCheck
 }
@@ -425,15 +427,15 @@ func (p *painter) function(o postscript.Object, depth int) (string, error) {
 		if err != nil {
 			return "", err
 		}
-		b.WriteString(nameText(string(name)) + " " + text)
+		b.WriteString(pdffile.NameText(string(name)) + " " + text)
 	}
 	source, found := d.Get("DataSource")
 	if !found {
-		return fmt.Sprintf("%d 0 R", p.add(fmt.Appendf(nil, "<<%s>>", b.Bytes()))), nil
+		return fmt.Sprintf("%d 0 R", p.Add(fmt.Appendf(nil, "<<%s>>", b.Bytes()))), nil
 	}
 	data, err := p.readAll(source)
 	if err != nil {
 		return "", err
 	}
-	return fmt.Sprintf("%d 0 R", p.stream(b.String(), data)), nil
+	return fmt.Sprintf("%d 0 R", p.Stream(b.String(), data)), nil
 }

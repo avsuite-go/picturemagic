@@ -40,6 +40,34 @@ func newPicture(width, height, components int) (*Picture, error) {
 	return &Picture{width, height, components, make([]byte, width*height*components)}, nil
 }
 
+// Reduce returns a smaller picture. It replaces blocks of pixels with their average color.
+//
+// Parameters:
+//   - columns, rows: the size of a block. The last blocks of the picture can be smaller.
+func (p *Picture) Reduce(columns, rows int) *Picture {
+	small := &Picture{Width: (p.Width + columns - 1) / columns, Height: (p.Height + rows - 1) / rows, Components: p.Components}
+	small.Pix = make([]byte, 0, small.Width*small.Height*p.Components)
+	sums := make([]int, small.Width*p.Components)
+	for y := range p.Height {
+		row := p.Pix[y*p.Width*p.Components:][:p.Width*p.Components]
+		for x := range p.Width {
+			sum := sums[x/columns*p.Components:][:p.Components]
+			for c, v := range row[x*p.Components:][:p.Components] {
+				sum[c] += int(v)
+			}
+		}
+		if y%rows < rows-1 && y < p.Height-1 {
+			continue
+		}
+		for k, sum := range sums {
+			count := min(columns, p.Width-k/p.Components*columns) * (y%rows + 1)
+			small.Pix = append(small.Pix, byte((sum+count/2)/count))
+		}
+		clear(sums)
+	}
+	return small
+}
+
 // JPEG decompresses a JPEG picture. If the data is not complete, the remaining part is black.
 //
 // Parameters:

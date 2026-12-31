@@ -17,113 +17,41 @@ import (
 	"fmt"
 	"math"
 
-	"github.com/avsuite-go/imagelibs/freetype"
 	"github.com/avsuite-go/picturemagic/media/internal/postscript"
+	"github.com/avsuite-go/picturemagic/media/internal/typeface"
 )
 
 // face has the shapes of the letters of a font.
 type face struct {
-	font   *freetype.Font
+	*typeface.Face
 	names  map[postscript.Name]int
-	scale  float64                     // Changes the units of the shapes to those of the font in the program.
 	widths map[postscript.Name]float64 // The widths that are different from those of the shapes, or nil.
 	count  int                         // The number of letters in the dictionary of the font when the program made the face.
-	shapes map[int]*shape
-}
-
-// shape is the shape of a letter.
-type shape struct {
-	path  path
-	width float64
 }
 
 // newFace opens a font.
 //
 // Parameters:
-//   - file: the font file.
-//   - size: the size of the square of a letter in the units of the font in the program. The value 0 selects the units of the file.
+//   - file, size: refer to [typeface.Open].
 func newFace(file []byte, size float64) (*face, error) {
-	font, err := freetype.Open(file, 0)
+	f, err := typeface.Open(file, 0, size)
 	if err != nil {
 		return nil, postscript.ErrInvalidFont
 	}
-	units := font.Info().UnitsPerEM
-	if units <= 0 || units > 1<<15 {
-		return nil, postscript.ErrInvalidFont
-	}
-	// With this size, a unit of the font is a pixel. The positions keep the fractions of a unit.
-	if _, err := font.SetSize(units*64, units*64, 72, 72); err != nil {
-		return nil, postscript.ErrInvalidFont
-	}
-	f := &face{font: font, scale: 1, shapes: map[int]*shape{}}
-	if size != 0 {
-		f.scale = size / float64(units)
-	}
-	return f, nil
+	return &face{Face: f}, nil
 }
 
 // readNames finds the names of all letters in the font.
 func (f *face) readNames() {
-	n := f.font.Info().Glyphs
+	n := f.Font.Info().Glyphs
 	f.names = make(map[postscript.Name]int, n)
 	for i := range n {
-		if name := postscript.Name(f.font.GlyphName(i)); name != "" {
+		if name := postscript.Name(f.Font.GlyphName(i)); name != "" {
 			if _, found := f.names[name]; !found {
 				f.names[name] = i
 			}
 		}
 	}
-}
-
-// tracer copies the shape of a letter to a path. It is a [freetype.Sink].
-type tracer struct {
-	*path
-	scale float64
-}
-
-// at changes a position of the font library.
-func (t tracer) at(v freetype.Vector) point {
-	return point{float64(v.X) * t.scale, float64(v.Y) * t.scale}
-}
-
-// MoveTo starts a line.
-func (t tracer) MoveTo(to freetype.Vector) {
-	t.closeLine()
-	t.move(t.at(to))
-}
-
-// LineTo adds a straight line.
-func (t tracer) LineTo(to freetype.Vector) { t.line(t.at(to)) }
-
-// ConicTo adds a curve with one control point.
-func (t tracer) ConicTo(control, to freetype.Vector) {
-	a, b, c := t.current, t.at(control), t.at(to)
-	t.curve(point{(a.x + 2*b.x) / 3, (a.y + 2*b.y) / 3}, point{(c.x + 2*b.x) / 3, (c.y + 2*b.y) / 3}, c)
-}
-
-// CubicTo adds a curve with two control points.
-func (t tracer) CubicTo(a, b, to freetype.Vector) { t.curve(t.at(a), t.at(b), t.at(to)) }
-
-// shape returns the shape of a letter. A letter that the font does not have is empty.
-//
-// Parameters:
-//   - index: the number of the letter in the font.
-func (f *face) shape(index int) *shape {
-	if s, found := f.shapes[index]; found {
-		return s
-	}
-	s := &shape{}
-	if g, err := f.font.Load(index, freetype.LoadOptions{NoHinting: true, NoAutoHint: true, NoBitmap: true}); err == nil {
-		s.width = float64(g.Metrics.Advance) / 64 * f.scale
-		if len(g.Outline.Points) > 0 && len(g.Outline.Contours) > 0 {
-			if g.Outline.Decompose(tracer{&s.path, f.scale / 64}) != nil {
-				s.path = path{}
-			}
-			s.path.closeLine()
-		}
-	}
-	f.shapes[index] = s
-	return s
 }
 
 // letters returns the dictionary "CharStrings" of a font.

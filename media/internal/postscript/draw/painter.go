@@ -20,7 +20,9 @@ import (
 	"math"
 	"slices"
 
+	"github.com/avsuite-go/picturemagic/media/internal/pdffile"
 	"github.com/avsuite-go/picturemagic/media/internal/postscript"
+	"github.com/avsuite-go/picturemagic/media/internal/shape"
 )
 
 // maxPages is the largest number of pages.
@@ -44,7 +46,7 @@ type Options struct {
 //   - o: the options.
 func Document(program io.Reader, o Options) ([]byte, error) {
 	in := postscript.New(o.Limits)
-	p := &painter{in: in, document: newDocument(o.Box), canvas: newCanvas(), faces: map[*postscript.Dict]*face{},
+	p := &painter{in: in, Document: pdffile.New(), canvas: newCanvas(), faces: map[*postscript.Dict]*face{},
 		patterns: map[*postscript.Dict]*pattern{}, maps: map[*postscript.Dict]*characterMap{},
 		numbered: map[*postscript.Dict]*numbered{}, box: o.Box, pixel: o.Pixel}
 	if err := p.reset(); err != nil {
@@ -66,28 +68,24 @@ func Document(program io.Reader, o Options) ([]byte, error) {
 		}
 		return nil, fmt.Errorf("PostScript error: %w", err)
 	}
-	if len(p.pages) == 0 {
-		p.document.page(p.canvas.finish())
+	if p.Pages() == 0 {
+		p.Page(p.canvas.finish(), p.box)
 	}
-	return p.document.file(), nil
+	return p.File(), nil
 }
 
 // state is the graphics state. The operator "gsave" keeps a copy of it.
 type state struct {
-	matrix    matrix
-	path      path
-	clip      *clip
-	paint     paint
-	width     float64
-	cap, join int
-	miter     float64
-	dash      []float64
-	dashStart float64
-	font      *postscript.Dict
-	other     map[postscript.Name]postscript.Object // The values of settings without an effect. No code changes the map itself.
-	fixed     bool                                  // The program cannot change the color, because it draws the shape of a letter or a pattern.
-	clips     []*clip                               // The areas from "clipsave".
-	null      bool                                  // Nothing is visible.
+	matrix shape.Matrix
+	path   shape.Path
+	clip   *clip
+	paint  paint
+	shape.Pen
+	font  *postscript.Dict
+	other map[postscript.Name]postscript.Object // The values of settings without an effect. No code changes the map itself.
+	fixed bool                                  // The program cannot change the color, because it draws the shape of a letter or a pattern.
+	clips []*clip                               // The areas from "clipsave".
+	null  bool                                  // Nothing is visible.
 }
 
 // saved is an entry of the stack for the operator "gsave".
@@ -98,7 +96,7 @@ type saved struct {
 
 // painter executes the graphics operators of a program.
 type painter struct {
-	*document
+	*pdffile.Document
 	*canvas
 	state
 	in       *postscript.Interpreter
@@ -123,7 +121,7 @@ const maxStack = 10000
 // reset gives the settings the values that they have at the start of a page.
 func (p *painter) reset() error {
 	font, other := p.font, p.other
-	p.state = state{matrix: identity, width: 1, miter: 10, font: font, other: other}
+	p.state = state{matrix: shape.Identity, Pen: shape.Pen{Width: 1, Miter: 10}, font: font, other: other}
 	return p.setDevice(0)
 }
 
@@ -132,7 +130,7 @@ func (p *painter) save(all bool) error {
 	if len(p.stack) >= maxStack {
 		return postscript.ErrLimitCheck
 	}
-	p.path.segments = slices.Clip(p.path.segments) // The two paths must not share new parts.
+	p.path.Segments = slices.Clip(p.path.Segments) // The two paths must not share new parts.
 	p.stack = append(p.stack, saved{p.state, all})
 	return nil
 }
@@ -193,12 +191,12 @@ func (p *painter) painted(before int) error {
 // Parameters:
 //   - area: the path.
 //   - evenOdd: an area with an even number of lines around it is not a part of the path.
-func (p *painter) fill(area *path, evenOdd bool) error {
+func (p *painter) fill(area *shape.Path, evenOdd bool) error {
 	before := len(p.commands)
-	if len(area.segments) == 0 || !p.visible() {
+	if len(area.Segments) == 0 || !p.visible() {
 		return nil
 	}
-	p.set(&p.top().fill, p.paint.command(p.document, false))
+	p.set(&p.top().fill, p.paint.command(p.Document, false))
 	p.canvas.trace(area)
 	if evenOdd {
 		p.commands = append(p.commands, "f*\n"...)
@@ -213,35 +211,31 @@ func (p *painter) fill(area *path, evenOdd bool) error {
 // Parameters:
 //   - line: the path.
 //   - m: the matrix for the shape of the pen.
-func (p *painter) stroke(line *path, m matrix) error {
+func (p *painter) stroke(line *shape.Path, m shape.Matrix) error {
 	before := len(p.commands)
-	scale := math.Sqrt(math.Abs(m.determinant()))
-	if len(line.segments) == 0 || scale == 0 || math.IsNaN(scale) || math.IsInf(scale, 0) || !p.visible() {
+	scale := math.Sqrt(math.Abs(m.Determinant()))
+	if len(line.Segments) == 0 || scale == 0 || math.IsNaN(scale) || math.IsInf(scale, 0) || !p.visible() {
 		return nil
 	}
-	// The library draws thin lines with the width of a pixel, and it always has a round pen. Ghostscript paints each quarter of a pixel
-	// that a line touches, thus the lines are a little wider.
-	const more = 0.25
-	if width := p.width * scale; width < p.pixel || !m.uniform() {
-		s := p.state
-		s.width = max(width, min(width+more*p.pixel, p.pixel)) / scale
-		if err := p.in.Use(len(line.segments) * 1000); err != nil {
+	if p.Width*scale < p.pixel || !m.Uniform() { // The pen of the library is always round.
+		pen := p.Pen.Visible(scale, p.pixel)
+		if err := p.in.Use(len(line.Segments) * 1000); err != nil {
 			return err
 		}
-		return p.fill(line.outline(m, &s), false)
+		return p.fill(line.Outline(m, &pen), false)
 	}
-	p.set(&p.top().stroke, p.paint.command(p.document, true))
-	pen := fmt.Appendf(nil, "%s w %d J %d j %s M [", number(p.width*scale), p.cap, p.join, number(max(p.miter, 1)))
+	p.set(&p.top().stroke, p.paint.command(p.Document, true))
+	pen := fmt.Appendf(nil, "%s w %d J %d j %s M [", pdffile.Number(p.Width*scale), p.Cap, p.Join, pdffile.Number(max(p.Miter, 1)))
 	total := 0.0
-	for _, v := range p.dash {
+	for _, v := range p.Dash {
 		total += v * scale
 	}
 	if total > 1e-3 { // The lines have no visible spaces if the pattern is too small.
-		for _, v := range p.dash {
-			pen = append(appendNumber(pen, v*scale, 5), ' ')
+		for _, v := range p.Dash {
+			pen = append(pdffile.AppendNumber(pen, v*scale, 5), ' ')
 		}
 	}
-	pen = append(append(pen, "] "...), number(p.dashStart*scale)...)
+	pen = append(append(pen, "] "...), pdffile.Number(p.DashStart*scale)...)
 	p.set(&p.top().pen, string(append(pen, " d"...)))
 	p.canvas.trace(line)
 	p.commands = append(p.commands, "S\n"...)
@@ -253,12 +247,12 @@ func (p *painter) stroke(line *path, m matrix) error {
 // Parameters:
 //   - area: the area.
 //   - evenOdd: refer to [painter.fill].
-func (p *painter) limitTo(area path, evenOdd bool) {
+func (p *painter) limitTo(area shape.Path, evenOdd bool) {
 	depth := 1
 	if p.clip != nil {
 		depth += p.clip.depth
 	}
-	area.segments = slices.Clip(area.segments)
+	area.Segments = slices.Clip(area.Segments)
 	p.clip = &clip{before: p.clip, path: &area, evenOdd: evenOdd, depth: depth}
 }
 
@@ -271,7 +265,7 @@ const maxClips = 4000
 //   - m: the matrix at the start.
 //   - fixed: the part cannot select colors.
 //   - run: executes the part.
-func (p *painter) within(m matrix, fixed bool, run func() error) ([]byte, error) {
+func (p *painter) within(m shape.Matrix, fixed bool, run func() error) ([]byte, error) {
 	if p.depth >= maxDepth {
 		return nil, postscript.ErrLimitCheck
 	}
@@ -300,11 +294,11 @@ func (p *painter) showPage(keep bool) error {
 	if p.depth > 0 {
 		return postscript.ErrUndefined
 	}
-	if len(p.pages) >= maxPages {
+	if p.Pages() >= maxPages {
 		return postscript.ErrLimitCheck
 	}
 	text := p.canvas.finish()
-	p.document.page(text)
+	p.Page(text, p.box)
 	marked := p.marked
 	p.canvas = newCanvas()
 	if keep {
