@@ -1,0 +1,31 @@
+kind,name,state,tolerance,note
+format,3FR,done,,The reader is in the module media
+format,ARW,done,,The reader is in the module media
+format,CR2,done,,The reader is in the module media
+format,CR3,done,,The reader is in the module media
+format,CRW,done,,The reader is in the module media
+format,DCR,done,,The reader is in the module media
+format,DCRAW,partial,,The reader is in the module media. It does not start the program dcraw
+format,DNG,partial,,The reader is in the module media. It cannot read JPEG XL data
+format,ERF,done,,The reader is in the module media
+format,FFF,done,,The reader is in the module media
+format,IIQ,done,,The reader is in the module media
+format,K25,done,,The reader is in the module media
+format,KDC,done,,The reader is in the module media
+format,MDC,done,,The reader is in the module media
+format,MEF,done,,The reader is in the module media
+format,MOS,done,,The reader is in the module media
+format,MRW,done,,The reader is in the module media
+format,NEF,partial,,The reader is in the module media. It cannot read files with the high-efficiency compression
+format,NRW,done,,The reader is in the module media
+format,ORF,done,,The reader is in the module media
+format,PEF,done,,The reader is in the module media
+format,RAF,done,,The reader is in the module media
+format,RAW,done,,The reader is in the module media
+format,RMF,done,,The reader is in the module media
+format,RW2,done,,The reader is in the module media
+format,RWL,done,,The reader is in the module media
+format,SR2,done,,The reader is in the module media
+format,SRF,done,,The reader is in the module media
+format,SRW,done,,The reader is in the module media
+format,STI,done,,The reader is in the module media
