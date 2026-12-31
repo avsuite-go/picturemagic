@@ -59,7 +59,7 @@ func decodeGroup4(s *format.Source, o *format.DecodeOptions) ([]*raster.Image, e
 }
 
 // encodeGroup4 writes the raw data of CCITT Group 4. It is the function [format.Format.Encode] of GROUP4.
-func encodeGroup4(w io.Writer, images []*raster.Image, _ *format.EncodeOptions) error {
+func encodeGroup4(w io.Writer, images []*raster.Image, o *format.EncodeOptions) error {
 	if len(images) > 1 {
 		return fmt.Errorf("%d images in one file: %w", len(images), format.ErrUnsupported)
 	}
@@ -67,7 +67,7 @@ func encodeGroup4(w io.Writer, images []*raster.Image, _ *format.EncodeOptions) 
 	if err != nil {
 		return err
 	}
-	e := &encoder{EncodeOptions: &format.EncodeOptions{Compression: raster.CompressionGroup4}}
+	e := &encoder{EncodeOptions: &format.EncodeOptions{Compression: raster.CompressionGroup4, Defines: o.Defines}}
 	if err := e.prepare(m); err != nil {
 		return err
 	}

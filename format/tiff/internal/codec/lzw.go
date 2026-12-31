@@ -20,7 +20,7 @@ import (
 	"bytes"
 	"encoding/binary"
 
-	"github.com/avsuite-go/picturemagic/format/internal/bitio"
+	"github.com/avsuite-go/picturemagic/format/internal/lzw"
 )
 
 // These are the special codes and the limits of LZW.
@@ -30,7 +30,6 @@ const (
 	lzwFirst = 258 // The first code for a string.
 	lzwBits  = 9   // The number of bits of the first codes.
 	lzwWide  = 12  // The highest number of bits of a code.
-	lzwFull  = 1<<lzwWide - 2
 )
 
 // decodeLZW reads the codes of LZW. Files of very old programs have the first bit of a code in the low bits of a byte, and
@@ -130,48 +129,11 @@ func reverseCode(code, width int) int {
 	return result
 }
 
-// lzwHash is the number of bits for the hash of a string in the writer.
-const lzwHash = 14
+// lzwFull is the number of codes after which the writer of libtiff starts again.
+const lzwFull = 1<<lzwWide - 2
 
 // encodeLZW writes the codes of LZW.
 func encodeLZW(_ *Block, dst *bytes.Buffer, src []byte) error {
-	// An element has the string in the high part and its code in the low part. The value 0 is for no string.
-	var table [1 << lzwHash]uint32
-	w := bitio.Writer{Out: dst.AvailableBuffer()}
-	width, next := lzwBits, lzwFirst
-	put := func(code int) {
-		w.Put(uint32(code), width)
-		next++
-		switch {
-		case next == lzwFull:
-			w.Put(lzwClear, width)
-			clear(table[:])
-			width, next = lzwBits, lzwFirst
-		case next >= 1<<width:
-			width++
-		}
-	}
-	w.Put(lzwClear, width)
-	if len(src) > 0 {
-		prefix := int(src[0])
-	bytes:
-		for _, v := range src[1:] {
-			text := uint32(prefix)<<8 | uint32(v)
-			h := text * 2654435761 >> (32 - lzwHash)
-			for ; table[h] != 0; h = (h + 1) % (1 << lzwHash) {
-				if table[h]>>lzwWide == text {
-					prefix = int(table[h] & (1<<lzwWide - 1))
-					continue bytes
-				}
-			}
-			table[h] = text<<lzwWide | uint32(next)
-			put(prefix)
-			prefix = int(v)
-		}
-		put(prefix)
-	}
-	w.Put(lzwEnd, width)
-	w.Align(8)
-	dst.Write(w.Out)
+	dst.Write(lzw.Encode(dst.AvailableBuffer(), src, lzwFull))
 	return nil
 }

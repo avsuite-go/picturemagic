@@ -307,6 +307,9 @@ func (s *Session) encode(w io.Writer, images []*Picture, scenes int, f *format.F
 	options := &format.EncodeOptions{
 		Defines: s.Settings.Properties.Clone(), Path: first.File, BaseWidth: first.BaseWidth, BaseHeight: first.BaseHeight,
 	}
+	if s.Settings.newPage != "" { // The size of the paper for a document.
+		options.Defines.Set("page", s.Settings.newPage)
+	}
 	setName(&options.Compression, "compress", s.Settings.Text("compress"))
 	setName(&options.Interlace, "interlace", s.Settings.Text("interlace"))
 	options.Defines.Set("precision", strconv.Itoa(s.Precision()))

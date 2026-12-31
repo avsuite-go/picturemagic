@@ -28,6 +28,7 @@ import (
 
 	"github.com/avsuite-go/picturemagic/colors"
 	"github.com/avsuite-go/picturemagic/format"
+	"github.com/avsuite-go/picturemagic/internal/notation"
 	"github.com/avsuite-go/picturemagic/metadata"
 	"github.com/avsuite-go/picturemagic/raster"
 	"github.com/avsuite-go/picturemagic/statistics"
@@ -376,7 +377,7 @@ func (r *report) captions(data []byte) {
 		length = min(length, len(data)-i)
 		text, _, _ := strings.Cut(string(data[i:i+length]), "\x00")
 		fmt.Fprintf(r, "      %s[%d,%d]: ", name, set, record)
-		for _, line := range textLines(text) {
+		for _, line := range notation.Lines(text) {
 			fmt.Fprintln(r, line)
 		}
 		i += length

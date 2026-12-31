@@ -1,0 +1,13 @@
+kind,name,state,tolerance,note
+format,EPS,partial,,Only a writer.
+format,EPSF,partial,,Only a writer.
+format,EPSI,partial,,Only a writer.
+format,EPI,partial,,Only a writer.
+format,EPT,partial,,Only a writer.
+format,EPT2,partial,,Only a writer.
+format,EPT3,partial,,Only a writer.
+format,PS,partial,,Only a writer.
+format,EPS2,done,,
+format,PS2,done,,
+format,EPS3,partial,,The clip path from the name of a file is not available.
+format,PS3,partial,,The clip path from the name of a file is not available.

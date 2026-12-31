@@ -1,0 +1,29 @@
+<?xpacket begin="﻿" id="W5M0MpCehiHzreSzNTczkc9d"?>
+<x:xmpmeta xmlns:x="adobe:ns:meta/" x:xmptk="Adobe XMP Core 4.0-c316 44.253921, Sun Oct 01 2006 17:08:23">
+   <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+      <rdf:Description rdf:about=""
+            xmlns:xap="http://ns.adobe.com/xap/1.0/"
+            xmlns:dc="http://purl.org/dc/elements/1.1/"
+            xmlns:xapMM="http://ns.adobe.com/xap/1.0/mm/"
+            xmlns:pdf="http://ns.adobe.com/pdf/1.3/"
+            xmlns:pdfaid="http://www.aiim.org/pdfa/ns/id/">
+         <xap:CreateDate>{created}</xap:CreateDate>
+         <xap:ModifyDate>{modified}</xap:ModifyDate>
+         <xap:MetadataDate>{now}</xap:MetadataDate>
+         <xap:CreatorTool>{creator}</xap:CreatorTool>
+         <dc:format>application/pdf</dc:format>
+         <dc:title>
+           <rdf:Alt>
+              <rdf:li xml:lang="x-default">{title}</rdf:li>
+           </rdf:Alt>
+         </dc:title>
+         <xapMM:DocumentID>uuid:6ec119d7-7982-4f56-808d-dfe64f5b35cf</xapMM:DocumentID>
+         <xapMM:InstanceID>uuid:a79b99b4-6235-447f-9f6c-ec18ef7555cb</xapMM:InstanceID>
+         <pdf:Producer>{producer}</pdf:Producer>
+         <pdf:Keywords>{keywords}</pdf:Keywords>
+         <pdfaid:part>3</pdfaid:part>
+         <pdfaid:conformance>B</pdfaid:conformance>
+      </rdf:Description>
+   </rdf:RDF>
+</x:xmpmeta>
+<?xpacket end="w"?>
