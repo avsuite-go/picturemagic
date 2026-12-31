@@ -126,12 +126,24 @@ func TestLedger(t *testing.T) {
 
 // TestDocument changes a picture to a document, and then its page to a picture.
 func TestDocument(t *testing.T) {
-	name := filepath.Join(t.TempDir(), "a.pdf")
+	// ImageMagick makes the pages of PostScript files a little smaller.
+	for extension, want := range map[string]string{"pdf": "PDF 40 20", "ps": "PS 39 19"} {
+		testDocument(t, filepath.Join(t.TempDir(), "a."+extension), want)
+	}
+}
+
+// testDocument examines one type of document.
+//
+// Parameters:
+//   - name: the name of the new file.
+//   - want: the format and the size of a page with 144 dots in an inch.
+func testDocument(t *testing.T, name, want string) {
+	t.Helper()
 	if code, output := port([]string{"-size", "20x10", "xc:red", "xc:blue", name}); code != 0 {
 		t.Fatalf("the exit code is %d and the output is %q", code, output)
 	}
 	args := []string{"-density", "144", name + "[1]", "-format", "%m %w %h %x %n %[pixel:p{5,5}]", "info:"}
-	if code, output := port(args); code != 0 || string(output) != "PDF 40 20 144 1 srgba(0,0,255,1)" {
+	if code, output := port(args); code != 0 || string(output) != want+" 144 1 srgba(0,0,255,1)" {
 		t.Errorf("the exit code is %d and the output is %q", code, output)
 	}
 }

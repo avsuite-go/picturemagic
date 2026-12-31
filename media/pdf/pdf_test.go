@@ -95,6 +95,22 @@ func TestGeometry(t *testing.T) {
 	}
 }
 
+// TestSoftMask makes sure that a picture with a soft mask is not opaque.
+func TestSoftMask(t *testing.T) {
+	const picture = "/Subtype /Image /Width 1 /Height 1 /BitsPerComponent 8 /Filter /ASCIIHexDecode"
+	data := bytes.Replace(file([2]string{"/MediaBox [0 0 20 20] /Resources << /XObject << /A 8 0 R >> >>", "q 10 0 0 20 0 0 cm /A Do Q"}),
+		[]byte("trailer"), []byte("8 0 obj\n<< "+picture+" /ColorSpace /DeviceRGB /SMask 9 0 R /Length 7 >>\nstream\nff0000>\nendstream\nendobj\n"+
+			"9 0 obj\n<< "+picture+" /ColorSpace /DeviceGray /Length 3 >>\nstream\n80>\nendstream\nendobj\ntrailer"), 1)
+	m := read(t, data, "")[0]
+	c := m.ColorAt(5, 5)
+	if got := [4]uint8{raster.To8(c.Red), raster.To8(c.Green), raster.To8(c.Blue), raster.To8(c.Alpha)}; got != [4]uint8{255, 0, 0, 128} {
+		t.Errorf("the color is %d", got)
+	}
+	if alpha := m.ColorAt(15, 5).Alpha; alpha != 0 {
+		t.Errorf("the empty part has the alpha value %g", alpha)
+	}
+}
+
 // TestScenes makes sure that the reader draws only the selected pages.
 func TestScenes(t *testing.T) {
 	data := file(red, red, red)

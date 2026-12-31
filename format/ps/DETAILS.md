@@ -1,7 +1,7 @@
 # PostScript writer
 
 This package writes PostScript documents of the levels 1, 2 and 3 (PS, PS2, PS3), the encapsulated formats (EPS, EPS2, EPS3, EPSF, EPSI,
-EPI), and the formats with a TIFF preview (EPT, EPT2, EPT3). It does not read files. The bytes are the same as those of ImageMagick, but
+EPI), and the formats with a TIFF preview (EPT, EPT2, EPT3). The reader is in the [module media](../../media/ps/DETAILS.md). The bytes are the same as those of ImageMagick, but
 the compressed bytes of the method Zip can be different.
 
 ## Structure
