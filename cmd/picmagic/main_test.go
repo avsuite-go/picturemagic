@@ -507,8 +507,8 @@ func TestModules(t *testing.T) {
 		}
 	}
 	for _, f := range format.All() {
-		if f.Module == "JBIG" {
-			continue // The reference build does not have the library for this module.
+		if f.Module == "JBIG" || f.Module == "WMF" {
+			continue // The reference build does not have the libraries for these modules.
 		}
 		group, found := want[f.Name]
 		if !found {
