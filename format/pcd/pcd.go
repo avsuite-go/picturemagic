@@ -20,12 +20,9 @@ package pcd
 
 import (
 	"fmt"
-	"math"
-	"strconv"
 	"strings"
 
 	"github.com/avsuite-go/picturemagic/format"
-	"github.com/avsuite-go/picturemagic/geometry"
 	"github.com/avsuite-go/picturemagic/raster"
 	"github.com/avsuite-go/picturemagic/transform"
 )
@@ -82,16 +79,10 @@ type photo struct {
 // Parameters:
 //   - o: the options.
 func sceneOf(o *format.DecodeOptions) int {
-	if digits := strings.IndexFunc(o.Scenes+" ", func(c rune) bool { return c < '0' || c > '9' }); digits > 0 {
-		number, err := strconv.Atoi(o.Scenes[:digits])
-		if err != nil {
-			number = math.MaxInt
-		}
+	if number, found := o.FirstScene(); found {
 		return min(number, largestScene)
 	}
-	text, _ := o.Defines.Get("size")
-	var size geometry.Rect
-	geometry.Absolute(text, &size)
+	size := o.TargetSize()
 	if size.Width == 0 || size.Height == 0 {
 		return usualScene
 	}

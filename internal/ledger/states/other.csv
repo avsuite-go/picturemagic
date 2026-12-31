@@ -20,3 +20,4 @@ format,GV,done,,"The reader is in the module media. It is the same as that of DO
 format,DJVU,partial,,"The reader is in the module media. Layers with the compression MMR are not supported"
 format,LOTTIE,done,,"The reader is in the module media. The library is ThorVG 1.1.4, as in ImageMagick"
 format,PANGO,partial,,"No shaping, no text from right to left, and no slanted letters from an upright font"
+format,FPX,partial,,"The settings for the view have no effect. Refer to format/fpx/DETAILS.md"

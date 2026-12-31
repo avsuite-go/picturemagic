@@ -14,7 +14,10 @@ package format
 import (
 	"fmt"
 	"math"
+	"strconv"
+	"strings"
 
+	"github.com/avsuite-go/picturemagic/geometry"
 	"github.com/avsuite-go/picturemagic/raster"
 )
 
@@ -62,4 +65,26 @@ func (o *DecodeOptions) Reserve(count, width, height, channels int) error {
 	}
 	o.used += row * int64(height) * int64(count)
 	return nil
+}
+
+// FirstScene returns the first number in the list of images that the user selected. It is for the formats that have the same image in
+// several sizes. The second result is false if the user selected nothing.
+func (o *DecodeOptions) FirstScene() (int, bool) {
+	digits := strings.IndexFunc(o.Scenes+" ", func(c rune) bool { return c < '0' || c > '9' })
+	if digits == 0 {
+		return 0, false
+	}
+	number, err := strconv.Atoi(o.Scenes[:digits])
+	if err != nil {
+		number = math.MaxInt
+	}
+	return number, true
+}
+
+// TargetSize returns the size from the setting "size". A value that the user did not give is 0.
+func (o *DecodeOptions) TargetSize() geometry.Rect {
+	text, _ := o.Defines.Get("size")
+	var size geometry.Rect
+	geometry.Absolute(text, &size)
+	return size
 }
