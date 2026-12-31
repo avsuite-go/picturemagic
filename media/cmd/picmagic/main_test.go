@@ -123,3 +123,15 @@ func TestLedger(t *testing.T) {
 		}
 	}
 }
+
+// TestDocument changes a picture to a document, and then its page to a picture.
+func TestDocument(t *testing.T) {
+	name := filepath.Join(t.TempDir(), "a.pdf")
+	if code, output := port([]string{"-size", "20x10", "xc:red", "xc:blue", name}); code != 0 {
+		t.Fatalf("the exit code is %d and the output is %q", code, output)
+	}
+	args := []string{"-density", "144", name + "[1]", "-format", "%m %w %h %x %n %[pixel:p{5,5}]", "info:"}
+	if code, output := port(args); code != 0 || string(output) != "PDF 40 20 144 1 srgba(0,0,255,1)" {
+		t.Errorf("the exit code is %d and the output is %q", code, output)
+	}
+}
