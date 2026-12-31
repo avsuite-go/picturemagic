@@ -27,6 +27,7 @@ import (
 const (
 	anyText = ""
 	numbers = "geometry" // The argument is a geometry or a number.
+	pattern = "pattern"  // The argument is a text with a "%".
 	color   = "color"
 	toggle  = "toggle" // The option has no argument. The value is "true" for the sign "-" and "false" for "+".
 )
@@ -55,7 +56,7 @@ var pure = map[string]setting{
 	"illuminant": {store: "color:illuminant"}, "intensity": {check: "pixelintensity", plus: "undefined"},
 	"intent": {check: "intent", plus: "undefined"}, "interlace": {check: "interlace", plus: "undefined"},
 	"interline-spacing": {check: numbers}, "interpolate": {check: "interpolate", plus: "undefined"},
-	"interword-spacing": {check: numbers}, "kerning": {check: numbers}, "label": {}, "log": {},
+	"interword-spacing": {check: numbers}, "kerning": {check: numbers}, "label": {}, "log": {check: pattern},
 	"loop": {check: numbers, plus: "0"}, "lowlight-color": {store: "compare:lowlight-color"}, "mattecolor": {check: color},
 	"monitor": {check: toggle}, "monochrome": {check: toggle}, "orient": {check: "orientation"}, "pointsize": {check: numbers},
 	"precision": {check: numbers}, "quality": {check: numbers}, "quantize": {check: "colorspace"},
@@ -109,6 +110,10 @@ func (s setting) set(c *Call) error {
 	case anyText:
 	case numbers:
 		if !geometry.IsValid(text) {
+			return c.Invalid(text)
+		}
+	case pattern:
+		if !strings.Contains(text, "%") {
 			return c.Invalid(text)
 		}
 	case color:

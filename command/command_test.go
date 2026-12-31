@@ -52,7 +52,8 @@ func TestTables(t *testing.T) {
 		}
 	}
 	for name, s := range pure {
-		if special := s.check == anyText || s.check == numbers || s.check == color || s.check == toggle; !special && Names(s.check) == nil {
+		special := []string{anyText, numbers, pattern, color, toggle}
+		if !slices.Contains(special, s.check) && Names(s.check) == nil {
 			t.Errorf("%s: there is no list %s", name, s.check)
 		}
 	}
@@ -128,6 +129,7 @@ func TestErrors(t *testing.T) {
 		"xc:red -foo null:":               "unrecognized option '-foo'",
 		"xc:red -resize null:":            "missing required argument '-resize'",
 		"xc:red -gravity zz null:":        "unrecognized gravity type '-gravity' 'zz'",
+		"-log abc xc:red null:":           "invalid argument for option '-log' 'abc'",
 		"xc:red -fuzz zz null:":           "invalid argument for option '-fuzz' 'zz'",
 		"-repage 5x5 null:":               "no images found for operation '-repage'",
 		"xc:red -swap 0,1 null:":          "invalid image index",

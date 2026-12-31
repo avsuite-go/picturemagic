@@ -251,3 +251,7 @@ command,-white-balance,done,,
 command,-white-point,done,,
 command,-white-threshold,done,,
 command,-write,done,,
+command,+log,done,,"ImageMagick 7 gives an error, because the option is deprecated"
+command,+mask,done,,The same as +log
+command,+metric,done,,The same as +log
+command,-mask,done,,"The same as +log. The option -write-mask replaces it"
