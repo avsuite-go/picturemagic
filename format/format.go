@@ -50,6 +50,9 @@ type Format struct {
 	// ByName tells that a file with this format can have the same start as a file with the format whose name is [Format.Module]. If
 	// the caller gives the name of this format, it then has priority.
 	ByName bool
+	// Explicit tells that the extension of a file selects the format, whatever the start of the file is. It is for formats whose files
+	// have the start of a different format, such as the raw files of cameras, which are usually TIFF files.
+	Explicit bool
 	// Locate returns the file for a name that is not a file, such as the name of a font. The result is empty if there is none. The value
 	// nil tells that the format has no such names.
 	Locate func(name string) string
@@ -164,13 +167,16 @@ func All() []*Format {
 	return list
 }
 
-// Detect returns the format of a file. The start of the file has priority over the name.
+// Detect returns the format of a file. The start of the file has priority over the name, but not if [Format.Explicit] is true.
 //
 // Parameters:
 //   - data: the file.
 //   - name: the name of the format that the caller expects, or an empty string.
 func Detect(data []byte, name string) (*Format, error) {
 	named := Find(name)
+	if named != nil && named.Explicit {
+		return named, nil
+	}
 	for _, f := range All() {
 		if f.Detect != nil && f.Detect(data) {
 			if named != nil && named.ByName && named.Module == f.Name {

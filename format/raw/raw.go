@@ -100,7 +100,7 @@ func init() {
 	format.Register(
 		&format.Format{HostOrder: true, Name: "BAYER", Description: "Raw mosaiced samples", Decode: decodeBayer, Encode: encodeBayer},
 		&format.Format{HostOrder: true, Name: "BAYERA", Module: "BAYER", Description: "Raw mosaiced and alpha samples", Decode: decodeBayer, Encode: encodeBayer},
-		&format.Format{HostOrder: true, Name: "MAP", Description: "Colormap intensities and indices", Single: true, Decode: decodeMap, Encode: encodeMap},
+		&format.Format{HostOrder: true, Name: "MAP", Explicit: true, Description: "Colormap intensities and indices", Single: true, Decode: decodeMap, Encode: encodeMap},
 		&format.Format{HostOrder: true, Name: "MONO", Description: "Raw bi-level bitmap", Single: true, Decode: decodeMono, Encode: encodeMono},
 		&format.Format{HostOrder: true, Name: "PAL", Module: "UYVY", Description: "16bit/pixel interleaved YUV", Single: true, Decode: decodeUYVY, Encode: encodeUYVY},
 		&format.Format{HostOrder: true, Name: "RGB565", Module: "RGB", Description: "Raw red, green, blue samples in 565 format", Decode: decode565},
