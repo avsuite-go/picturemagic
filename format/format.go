@@ -67,6 +67,9 @@ type Format struct {
 	HostOrder bool
 	// Hidden tells that the list of the formats does not show the format, because it has no pixels.
 	Hidden bool
+	// Outside has the letter "r" or "w", or the two, if the command line reads or writes the format, because the work needs other images or
+	// settings. The functions below are then nil.
+	Outside string
 	// Generate makes images from the text after the name, such as "red" for "xc:red". It is nil if the format has files.
 	Generate func(text string, o *DecodeOptions) ([]*raster.Image, error)
 	// Decode reads all images of a file. It is nil if the port cannot read the format.
@@ -84,7 +87,12 @@ func (f *Format) Group() string {
 }
 
 // CanRead tells if the port can get images from the format.
-func (f *Format) CanRead() bool { return f.Decode != nil || f.Generate != nil }
+func (f *Format) CanRead() bool {
+	return f.Decode != nil || f.Generate != nil || strings.Contains(f.Outside, "r")
+}
+
+// CanWrite tells if the port can write images in the format.
+func (f *Format) CanWrite() bool { return f.Encode != nil || strings.Contains(f.Outside, "w") }
 
 // DecodeOptions has the options for all readers. The value nil is not permitted for a [Format], but [Decode] accepts it.
 type DecodeOptions struct {
@@ -132,6 +140,9 @@ type EncodeOptions struct {
 	// BaseWidth and BaseHeight are the size that the first image had in the file from which it comes, or 0. If the image has a different
 	// size now, DPX does not write the position that the image had in a larger image.
 	BaseWidth, BaseHeight int
+	// Beside writes a second file that has the name of the image file, but a different extension such as ".cache". It is for the formats
+	// that need two files. It is nil if there is no file name.
+	Beside func(extension string, data []byte) error
 }
 
 // Type returns the type of the image that the setting "type" selects, or [raster.TypeUnknown].
@@ -235,7 +246,7 @@ func (f *Format) Read(data []byte, o *DecodeOptions) ([]*raster.Image, error) {
 		o = &DecodeOptions{}
 	}
 	f.setOrder(images)
-	file := &raster.File{Format: f.Name}
+	file := &raster.File{Format: f.Name, Size: int64(len(data))}
 	for _, m := range images {
 		m.File = file
 		metadata.Load(m, !Disabled(&o.Defines, "exif:sync-image"), !Disabled(&o.Defines, "tiff:sync-image"))

@@ -13,7 +13,7 @@
 
 // Changed: ported to Go from coders/miff.c in ImageMagick 7.1.2-39.
 
-// Package miff reads and writes the format of ImageMagick.
+// Package miff reads and writes the formats of ImageMagick: MIFF, and MPC, which has the samples in a second file.
 //
 // A file has one or more images. Each image has a header with words such as "columns=640", the profiles, the palette and the
 // samples. The header ends with a colon and one more byte.
@@ -28,19 +28,28 @@ import (
 	"github.com/avsuite-go/picturemagic/raster"
 )
 
-// signature is the start of a file. The case of the letters has no effect.
-const signature = "id=ImageMagick"
+// identifier is the first value in the header of each image.
+const identifier = "ImageMagick"
+
+// begins returns a function that tells if a file starts with an identifier. The case of the letters has no effect.
+//
+// Parameters:
+//   - id: the identifier.
+func begins(id string) func(start []byte) bool {
+	id = "id=" + id
+	return func(start []byte) bool {
+		return len(start) >= len(id) && strings.EqualFold(string(start[:len(id)]), id)
+	}
+}
 
 // init registers the format.
 func init() {
 	format.Register(&format.Format{
 		Name:        "MIFF",
 		Description: "Magick Image File Format",
-		Detect: func(start []byte) bool {
-			return len(start) >= len(signature) && strings.EqualFold(string(start[:len(signature)]), signature)
-		},
-		Decode: decode,
-		Encode: encode,
+		Detect:      begins(identifier),
+		Decode:      decode,
+		Encode:      encode,
 	})
 }
 

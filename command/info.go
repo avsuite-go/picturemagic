@@ -91,7 +91,7 @@ func listFormats(w io.Writer) {
 		if f.Hidden {
 			continue
 		}
-		mode := mark(f.CanRead(), "r") + mark(f.Encode != nil, "w") + mark(!f.Single, "+")
+		mode := mark(f.CanRead(), "r") + mark(f.CanWrite(), "w") + mark(!f.Single, "+")
 		fmt.Fprintf(w, "%9s  %s   %s\n", f.Name, mode, f.Description)
 	}
 	fmt.Fprint(w, "\nr read support\nw write support\n+ support for multiple images\n")

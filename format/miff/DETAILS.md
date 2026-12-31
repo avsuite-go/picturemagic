@@ -9,12 +9,25 @@ samples. A file can have many images.
 | `decode.go` | Reads the profiles, the palette and the samples. |
 | `compress.go` | Removes the compression. |
 | `encode.go` | Writes files. |
+| `cache.go` | Reads and writes the format MPC. |
 
 ## Samples
 
 A sample has 8, 16, 32 or 64 bits. The reader increases other depths to the next of these values, as ImageMagick does. The writer uses
 floating-point samples if the image has more than 8 bits and if a sample is not an integer from 0 to 65535. The setting
 `quantum:format` selects the type of the samples: `floating-point` or `unsigned`.
+
+## The format MPC
+
+MPC is for temporary files that a program reads again quickly. It has two files:
+
+- `name.mpc` has the headers, the profiles and the palettes. The first word is `id=MagickPixelCache`. The number `magick-signature` tells
+  which version of ImageMagick wrote the file. The reader accepts only the number of the usual 64-bit version with 16 bits and HDRI.
+- `name.cache` has the samples as floating-point numbers with 32 bits, as they are in the memory. Each image starts at a multiple of 4096
+  bytes.
+
+ImageMagick and the port can read the files of each other. The samples are identical in all bytes. The port reads the full second file into
+the memory. ImageMagick maps the file.
 
 ## Compression
 
@@ -51,5 +64,6 @@ The times are for a gradient of 1920×1080 pixels with three colors, on a shared
 | 16 bits | 6 ms | 15 ms |
 | 8 bits, RLE | 8 ms | 20 ms |
 | 8 bits, Zip | 15 ms | 26 ms |
+| MPC, 24 MB | 10 ms | 23 ms |
 
 Run the benchmarks with `go test -run '^$' -bench . ./format/miff`.

@@ -100,6 +100,7 @@ type Session struct {
 	lists      [][]*Picture    // The lists outside of the open parentheses.
 	settings   []Settings      // The settings outside of the open braces and parentheses.
 	registry   raster.Properties
+	memory     map[string][]*Picture // The images from "mpr:", by name in small letters.
 	start      time.Time
 	failure    error // The problem in an expression in a percent escape. The program stops after the option.
 }
