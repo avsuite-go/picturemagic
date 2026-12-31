@@ -29,11 +29,24 @@ import (
 	"github.com/avsuite-go/picturemagic/raster"
 )
 
+// errNumber is the error for a pixel whose color is not in the palette.
+var errNumber = fmt.Errorf("a color number is not in the palette: %w", format.ErrCorrupt)
+
 // maxColors is the largest number of colors in a palette.
 const maxColors = raster.Max + 1
 
 // decode reads all images of a file. It is the function [format.Format.Decode].
 func decode(s *format.Source, o *format.DecodeOptions) ([]*raster.Image, error) {
+	return readAll(s, identifier, func(h *header) (*raster.Image, error) { return h.readImage(s, o) })
+}
+
+// readAll reads the headers of a file one after the other.
+//
+// Parameters:
+//   - s: the file.
+//   - id: the text that each header must have.
+//   - read: the function that reads the parts of an image after the header.
+func readAll(s *format.Source, id string, read func(h *header) (*raster.Image, error)) ([]*raster.Image, error) {
 	usual, err := raster.New(1, 1, raster.SRGB) // Its metadata are the usual values for a header.
 	if err != nil {
 		return nil, err
@@ -49,13 +62,13 @@ func decode(s *format.Source, o *format.DecodeOptions) ([]*raster.Image, error) 
 				return images, nil
 			}
 		}
-		h := header{Metadata: usual.Metadata.Clone(), version: version, depth: 8}
+		h := header{Metadata: usual.Metadata.Clone(), version: version, depth: 8, wanted: id}
 		h.Compression = raster.CompressionNone
 		if err := readHeader(s, c, &h); err != nil {
 			return nil, err
 		}
 		version = h.version
-		m, err := h.readImage(s, o)
+		m, err := read(&h)
 		if err != nil {
 			return nil, fmt.Errorf("image %d: %w", len(images), err)
 		}
@@ -63,12 +76,11 @@ func decode(s *format.Source, o *format.DecodeOptions) ([]*raster.Image, error) 
 	}
 }
 
-// readImage reads the parts of an image after the header.
+// readProfiles reads the parts of an image between the header and the palette.
 //
 // Parameters:
 //   - s: the file.
-//   - o: the options with the settings.
-func (h *header) readImage(s *format.Source, o *format.DecodeOptions) (*raster.Image, error) {
+func (h *header) readProfiles(s *format.Source) {
 	if h.montage { // The names of the images in the montage end with a zero.
 		for c, found := s.Byte(); found && c != 0; {
 			c, found = s.Byte()
@@ -79,6 +91,41 @@ func (h *header) readImage(s *format.Source, o *format.DecodeOptions) (*raster.I
 			h.Profiles.Set(name, slices.Clone(data))
 		}
 	}
+}
+
+// newImage makes the image for the header, without its samples.
+//
+// Parameters:
+//   - palette: the palette, or nil.
+//   - o: the options with the limits.
+func (h *header) newImage(palette []raster.Color, o *format.DecodeOptions) (*raster.Image, error) {
+	var more []raster.Channel
+	if h.alpha {
+		more = append(more, raster.Alpha)
+	}
+	if h.palette {
+		more = append(more, raster.Index)
+	}
+	m, err := o.NewImage(h.width, h.height, h.space, more...)
+	if err != nil {
+		return nil, err
+	}
+	m.Metadata, m.Depth, m.Palette = h.Metadata, h.depth, palette
+	m.LittleEndian = strings.EqualFold(h.endian, "LSB")
+	m.Interlace, m.Type = raster.InterlaceNone, h.imageType()
+	if h.space != raster.SRGB { // The value nil has a different meaning for these color spaces.
+		m.Chromaticities = h.primaries()
+	}
+	return m, nil
+}
+
+// readImage reads the parts of an image after the header.
+//
+// Parameters:
+//   - s: the file.
+//   - o: the options with the settings.
+func (h *header) readImage(s *format.Source, o *format.DecodeOptions) (*raster.Image, error) {
+	h.readProfiles(s)
 	h.depth = wholeDepth(h.depth)
 	palette, err := h.readPalette(s)
 	if err != nil {
@@ -95,13 +142,6 @@ func (h *header) readImage(s *format.Source, o *format.DecodeOptions) (*raster.I
 	if runs && (e.Float || e.Depth > 32) || e.Depth > h.depth {
 		return nil, fmt.Errorf("the compression and the samples do not agree: %w", format.ErrCorrupt)
 	}
-	var more []raster.Channel
-	if h.alpha {
-		more = append(more, raster.Alpha)
-	}
-	if h.palette {
-		more = append(more, raster.Index)
-	}
 	unpack, err := h.unpacker(s)
 	if err != nil {
 		return nil, err
@@ -109,15 +149,9 @@ func (h *header) readImage(s *format.Source, o *format.DecodeOptions) (*raster.I
 	if runs && h.width/256 > s.Left()/h.height || h.Compression == raster.CompressionNone && h.width > s.Left()/h.height {
 		return nil, errPixels // A pixel, or a run of 256 pixels, has one byte or more.
 	}
-	m, err := o.NewImage(h.width, h.height, h.space, more...)
+	m, err := h.newImage(palette, o)
 	if err != nil {
 		return nil, err
-	}
-	m.Metadata, m.Depth, m.Palette = h.Metadata, h.depth, palette
-	m.LittleEndian = strings.EqualFold(h.endian, "LSB")
-	m.Interlace, m.Type = raster.InterlaceNone, h.imageType()
-	if h.space != raster.SRGB { // The value nil has a different meaning for these color spaces.
-		m.Chromaticities = h.primaries()
 	}
 	p := newPacket(e, m, h.palette, runs)
 	if h.width > math.MaxInt/64/h.height { // The number of bytes must fit into the address range.
@@ -244,7 +278,7 @@ func (p *packet) fill(m *raster.Image, data []byte) error {
 		}
 	})
 	if wrong.Load() {
-		return fmt.Errorf("a color number is not in the palette: %w", format.ErrCorrupt)
+		return errNumber
 	}
 	return nil
 }

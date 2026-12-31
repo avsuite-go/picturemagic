@@ -96,7 +96,7 @@ func TestFormats(t *testing.T) {
 		}
 		f, ported := formats[e.Name], !e.InMedia() && (e.State == ledger.Done || e.State == ledger.Partial)
 		delete(formats, e.Name)
-		if e.InMedia() && f != nil && f.Encode != nil && !f.CanRead() {
+		if e.InMedia() && f != nil && f.CanWrite() && !f.CanRead() {
 			continue // The module media adds only the reader. Its own test examines this.
 		}
 		if ported != (f != nil) {
@@ -104,7 +104,7 @@ func TestFormats(t *testing.T) {
 			continue
 		}
 		if ported && e.State == ledger.Done &&
-			(strings.Contains(e.Modes, "r") && !f.CanRead() || strings.Contains(e.Modes, "w") && f.Encode == nil) {
+			(strings.Contains(e.Modes, "r") && !f.CanRead() || strings.Contains(e.Modes, "w") && !f.CanWrite()) {
 			t.Errorf("%s: the state is %q, but the port has not all of %q", e.Name, e.State, e.Modes)
 		}
 	}

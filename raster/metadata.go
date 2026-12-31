@@ -51,6 +51,7 @@ type Metadata struct {
 // File describes a file with one or more images. It does not change after the program reads the file.
 type File struct {
 	Format string // The name of the format, such as "PNG".
+	Size   int64  // The number of bytes.
 }
 
 // Clone returns a separate copy.

@@ -160,6 +160,19 @@ func (s *Session) readFile(source, name string) ([]*Picture, error) {
 	if isScenes(n.part) {
 		options.Scenes = n.part
 	}
+	if load := s.special(f, explicit); load != nil {
+		if err := s.Policy.CheckFormat(policy.Read, f.Name, f.Group()); err != nil {
+			return nil, err
+		}
+		pictures, err := load(path)
+		if err != nil {
+			return nil, err
+		}
+		for _, p := range pictures {
+			p.Source, p.File = source, path
+		}
+		return s.complete(pictures, n, &settings, fileInfo{modified: time.Now()}, false)
+	}
 	var images []*raster.Image
 	var err error
 	info := fileInfo{modified: time.Now()}
@@ -194,6 +207,9 @@ func (s *Session) readFile(source, name string) ([]*Picture, error) {
 	pictures := make([]*Picture, len(images))
 	for i, m := range images {
 		pictures[i] = &Picture{Image: m, Source: source, File: path, Format: f.Name, Scene: i, Mode: info.mode}
+		if file := m.File; explicit && f.Generate != nil && file != nil { // A file in the program, such as "rose:".
+			pictures[i].Format, pictures[i].Bytes = file.Format, file.Size
+		}
 		pictures[i].adoptLayer()
 		if m.Vectors != "" {
 			pictures[i].Artifacts.Set(mvg.Setting, m.Vectors)
@@ -201,11 +217,24 @@ func (s *Session) readFile(source, name string) ([]*Picture, error) {
 		}
 	}
 	layered := len(pictures) > 1 && pictures[1].Layer != nil // For a file with layers, it is the first image.
-	if layered || f.SizeInFirst && len(pictures) > 0 {
+	if info.size == 0 || len(pictures) == 0 {                // There is no file.
+	} else if layered || f.SizeInFirst {
 		pictures[0].Bytes = info.size
-	} else if len(pictures) > 0 {
+	} else {
 		pictures[len(pictures)-1].Bytes = info.size
 	}
+	return s.complete(pictures, n, &settings, info, layered)
+}
+
+// complete selects the images that the user wants, and adds the settings to them.
+//
+// Parameters:
+//   - pictures: the images of a file.
+//   - n: the parts of the argument.
+//   - settings: the settings for the file.
+//   - info: the information of the file.
+//   - layered: tells that the images are layers.
+func (s *Session) complete(pictures []*Picture, n fileName, settings *Settings, info fileInfo, layered bool) (_ []*Picture, err error) {
 	if isScenes(n.part) && len(pictures) != 1 {
 		if pictures, err = cloneScenes(pictures, n.part, settings.Text("frames:step")); err != nil {
 			return nil, err
@@ -217,7 +246,7 @@ func (s *Session) readFile(source, name string) ([]*Picture, error) {
 		}
 	}
 	for i := range pictures {
-		if pictures[i], err = s.finish(pictures[i], &settings, info); err != nil {
+		if pictures[i], err = s.finish(pictures[i], settings, info); err != nil {
 			return nil, err
 		}
 	}
@@ -359,16 +388,44 @@ func (s *Session) extract(p *Picture, text string) (*Picture, error) {
 	if flags.Has(geometry.HasX | geometry.HasY) {
 		name = "-crop"
 	}
+	return s.operate(p, name, text)
+}
+
+// operate does the work of an option on an image.
+//
+// Parameters:
+//   - p: the image.
+//   - name: the name of the option with its sign.
+//   - args: the arguments of the option.
+func (s *Session) operate(p *Picture, name string, args ...string) (*Picture, error) {
 	o := FindOption(name)
 	h := o.handler()
 	if h.Image == nil {
 		return nil, fmt.Errorf("the option %s: %w", name, format.ErrUnsupported)
 	}
-	images, err := h.Image(&Call{Session: s, Option: o, Args: []string{text}}, p)
+	images, err := h.Image(&Call{Session: s, Option: o, Args: args}, p)
 	if err != nil || len(images) == 0 {
 		return nil, err
 	}
 	return images[0], nil
+}
+
+// special returns the function that reads the images of a format whose work the session does, or nil for the other formats.
+//
+// Parameters:
+//   - f: the format, or nil.
+//   - explicit: tells that the user gave the name of the format before a colon.
+func (s *Session) special(f *format.Format, explicit bool) func(name string) ([]*Picture, error) {
+	if f == nil || !explicit {
+		return nil
+	}
+	if f.Group() == memoryGroup {
+		return s.recall
+	}
+	if d := derivations[f.Name]; d != nil && d.read != nil {
+		return func(name string) ([]*Picture, error) { return d.read(s, name) }
+	}
+	return nil
 }
 
 // rangePattern agrees with one range in a list of scenes.

@@ -29,6 +29,17 @@ gives exit code 11. A warning does not stop the program.
 
 The options `-extract` and `file[50x50]` call the functions of `-crop` and `-resize`.
 
+## Formats that the session does
+
+Some formats need the images or the settings of the session. Thus they have a name in the package `format`, but no functions there.
+
+| Formats | File | Work |
+|---|---|---|
+| `MPR`, `MPRI` | `memory.go` | `mpr:name` keeps copies of the images in the memory until the end of the command line. |
+| `HISTOGRAM`, `CLIP`, `MASK`, `THUMBNAIL` | `derived.go` | Each makes new pictures from the image, and writes them in the format that the name gives. |
+
+To add a format that makes new pictures, add a line to the table `derivations`.
+
 ## Tools
 
 `identify`, `convert`, `mogrify`, `compare`, `composite`, `stream` and `conjure` are tools with their own rules. The name of the tool is the
@@ -125,6 +136,10 @@ go run ./internal/tools/options PATH_TO_IMAGEMAGICK_SOURCE
 - The messages of `-bench` do not have the time of the processor.
 - An error in a script shows the line, but not the column.
 - An unmatched bracket in a percent escape is always an error.
+
+- `clip:out%d.png` writes one file for each image. ImageMagick writes all images to the first file.
+- `mask:in.png` gives the exact mask. ImageMagick mixes the mask with the picture, because the mask is still active.
+- `mpc:-` is an error, because the format has two files. ImageMagick writes the samples to a file with a strange name.
 
 ## Measured speed
 

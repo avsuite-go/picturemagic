@@ -1,0 +1,15 @@
+kind,name,state,tolerance,note
+format,CACHE,done,,
+format,CLIP,done,,"If the name has %d, each image gets its own file. ImageMagick writes all to one file."
+format,GRANITE,done,,
+format,H,done,,
+format,LOGO,done,,
+format,MAGICK,done,,
+format,MASK,partial,,The reader gives the exact mask. ImageMagick mixes the mask with the picture.
+format,MPC,done,,The name must be a file and not the standard output.
+format,MPR,done,,
+format,MPRI,done,,
+format,NETSCAPE,done,,
+format,ROSE,done,,
+format,THUMBNAIL,done,,
+format,WIZARD,done,,

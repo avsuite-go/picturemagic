@@ -32,8 +32,10 @@ import (
 // header has the values from the header of an image.
 type header struct {
 	raster.Metadata
-	id                   string
-	version              float64 // The value 0 is for old files, which have no lengths in the compressed data.
+	id, wanted           string      // The text at the start, and the text that must be there.
+	signature            string      // It is only in the format MPC.
+	kind                 raster.Type // The reader for MIFF does not use it, because it finds the type from the channels.
+	version              float64     // The value 0 is for old files, which have no lengths in the compressed data.
 	width, height, depth int
 	space                raster.Colorspace
 	palette, alpha       bool
@@ -83,6 +85,7 @@ var setters = map[string]func(h *header, text string){
 	"green-primary":        func(h *header, text string) { h.primaries().Green = point(text) },
 	"id":                   func(h *header, text string) { h.id, h.repeated = text, h.id != "" },
 	"iterations":           func(h *header, text string) { h.Animation.Iterations = count(text) },
+	"magick-signature":     func(h *header, text string) { h.signature = text },
 	"matte":                func(h *header, text string) { choose(&h.alpha, text, "False", "True", "1") },
 	"mattecolor":           ignore,
 	"montage":              func(h *header, _ string) { h.montage = true },
@@ -102,7 +105,7 @@ var setters = map[string]func(h *header, text string){
 	"scene":                ignore,
 	"ticks-per-second":     func(h *header, text string) { h.Animation.Ticks = count(text) },
 	"tile-offset":          ignore,
-	"type":                 ignore, // The reader finds the type from the channels.
+	"type":                 func(h *header, text string) { set(&h.kind, text) },
 	"units":                func(h *header, text string) { set(&h.Resolution.Unit, text) },
 	"version":              func(h *header, text string) { h.version, _ = number.Parse(text) },
 	"white-point":          func(h *header, text string) { h.primaries().White = point(text) },
@@ -276,7 +279,7 @@ func (s *scanner) word(h *header) {
 // check returns an error if the values of a header are not possible.
 func (h *header) check() error {
 	switch {
-	case !strings.EqualFold(h.id, "ImageMagick"), h.repeated, h.undefined, h.width == 0, h.height == 0, h.depth < 1, h.depth > 64,
+	case !strings.EqualFold(h.id, h.wanted), h.repeated, h.undefined, h.width == 0, h.height == 0, h.depth < 1, h.depth > 64,
 		h.meta > raster.Max:
 		return fmt.Errorf("the header has values that are not possible: %w", format.ErrCorrupt)
 	case h.meta > 0:

@@ -39,6 +39,7 @@ type writer struct {
 	*raster.Image
 	packet
 	endian      string // The order of the bytes for the header, or an empty string for the usual order.
+	isCache     bool   // The file has the format MPC.
 	palette     bool   // The file gets the palette of the image.
 	compression raster.Compression
 	quality     int
@@ -50,12 +51,9 @@ func encode(w io.Writer, images []*raster.Image, o *format.EncodeOptions) error 
 	for i, m := range images {
 		w := newWriter(out, i, m, o)
 		w.header(i, len(images))
-		for _, p := range w.profiles() {
-			w.Write(binary.BigEndian.AppendUint32(nil, uint32(len(p.data))))
-			w.Write(p.data)
-		}
+		w.writeProfiles()
 		if w.palette {
-			w.writePalette()
+			w.writePalette(w.encoding.Depth)
 		}
 		if err := w.pixels(); err != nil {
 			return err
@@ -136,10 +134,16 @@ func (w *writer) header(number, count int) {
 	if w.palette {
 		channels++
 	}
-	line("id=ImageMagick version=1.0")
+	if w.isCache {
+		line("id=%s\nmagick-signature=%s", cacheIdentifier, cacheSignature)
+		channels = len(w.channels)
+	} else {
+		line("id=%s version=1.0", identifier)
+		channels += m.Masks()
+	}
 	line("class=%v colors=%d alpha-trait=%s", isPseudo(w.palette), len(m.Palette), trait)
-	line("number-channels=%d number-meta-channels=0 channel-mask=0x%016x", channels+m.Masks(), 0x7ffffff)
-	if m.Has(raster.Alpha) {
+	line("number-channels=%d number-meta-channels=0 channel-mask=0x%016x", channels, 0x7ffffff)
+	if m.Has(raster.Alpha) && !w.isCache {
 		line("matte=True")
 	}
 	line("columns=%d rows=%d depth=%d", m.Width(), m.Height(), min(wholeDepth(m.Depth), 32))
@@ -151,7 +155,7 @@ func (w *writer) header(number, count int) {
 		line("endian=%s", w.endian)
 	}
 	if w.compression != raster.CompressionUnknown {
-		line("compression=%v  quality=%d", w.compression, w.quality)
+		line("compression=%v%s quality=%d", w.compression, gap(!w.isCache), w.quality)
 	}
 	if m.Resolution.Unit != raster.UnitUnknown {
 		line("units=%v", m.Resolution.Unit)
@@ -186,6 +190,17 @@ func (w *writer) header(number, count int) {
 	w.WriteString("\f\n:\x1a")
 }
 
+// gap returns the second space between two words. The formats have it at different words, and it has no effect for a reader.
+//
+// Parameters:
+//   - wide: there is a second space.
+func gap(wide bool) string {
+	if wide {
+		return " "
+	}
+	return ""
+}
+
 // animation writes the time information.
 //
 // Parameters:
@@ -198,7 +213,7 @@ func (w *writer) animation(line func(text string, values ...any), number, count 
 		if number > 0 {
 			fmt.Fprintf(w, "scene=%d  ", number)
 		}
-		line("iterations=%d delay=%d ticks-per-second=%d", a.Iterations, a.Delay, a.Ticks)
+		line("iterations=%d delay=%d%s ticks-per-second=%d", a.Iterations, a.Delay, gap(w.isCache), a.Ticks)
 	} else {
 		if a.Iterations != 0 {
 			line("iterations=%d", a.Iterations)
@@ -229,6 +244,14 @@ func (w *writer) profiles() []profile {
 	}
 	slices.SortFunc(list, func(a, b profile) int { return strings.Compare(a.name, b.name) })
 	return list
+}
+
+// writeProfiles writes the contents of the profiles, each with its length.
+func (w *writer) writeProfiles() {
+	for _, p := range w.profiles() {
+		w.Write(binary.BigEndian.AppendUint32(nil, uint32(len(p.data))))
+		w.Write(p.data)
+	}
 }
 
 // properties writes the properties in alphabetical order.
@@ -263,12 +286,15 @@ func quote(value string) string {
 }
 
 // writePalette writes the colors of the palette.
-func (w *writer) writePalette() {
+//
+// Parameters:
+//   - depth: the number of bits of a sample.
+func (w *writer) writePalette(depth int) {
 	parts := make([]float32, 0, 3*len(w.Palette))
 	for _, c := range w.Palette {
 		parts = append(parts, c.Red, c.Green, c.Blue)
 	}
-	layout := samples.Layout{Depth: w.encoding.Depth}
+	layout := samples.Layout{Depth: depth}
 	data := make([]byte, layout.RowSize(len(parts)))
 	layout.Packer()(data, parts)
 	w.Write(data)

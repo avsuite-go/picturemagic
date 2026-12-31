@@ -22,13 +22,12 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/avsuite-go/picturemagic/format"
-	"github.com/avsuite-go/picturemagic/format/histogram"
-	"github.com/avsuite-go/picturemagic/geometry"
 	"github.com/avsuite-go/picturemagic/metadata"
 	"github.com/avsuite-go/picturemagic/policy"
 	"github.com/avsuite-go/picturemagic/raster"
@@ -78,18 +77,15 @@ func (s *Session) Write(images []*Picture, name string) error {
 			return fmt.Errorf("no encode delegate for this image format '%s'", images[0].Format)
 		}
 	}
+	if f.Group() == memoryGroup {
+		return s.remember(path, images)
+	}
 	images = numbered(images)
 	for _, p := range images {
 		p.File = path
 	}
-	if f.Name == histogram.Name {
-		// As in ImageMagick, all pictures get the same name, and the last one stays.
-		for _, p := range images {
-			if err := s.writeHistogram(p, s.fillName(p, path, p.Scene)); err != nil {
-				return err
-			}
-		}
-		return nil
+	if d := derivations[f.Name]; d != nil {
+		return s.writeDerived(d, images, path)
 	}
 	separate := f.Single || s.Settings.Text("adjoin") == "false" || s.fillName(images[0], path, images[0].Scene) != path
 	if f.Name == "NULL" || len(images) == 1 || !separate {
@@ -201,41 +197,6 @@ func (s *Session) writeFile(images []*Picture, f *format.Format, path string, sc
 	return nil
 }
 
-// writeHistogram writes a picture with the number of the samples for each intensity. The name of the file selects its format.
-//
-// Parameters:
-//   - p: the image.
-//   - path: the name of the file. If it has no format, the file is a MIFF file.
-func (s *Session) writeHistogram(p *Picture, path string) error {
-	size := geometry.Rect{Width: histogram.Width, Height: histogram.Height}
-	if text := s.Settings.Text("density"); text != "" {
-		size = geometry.Rect{Width: p.Width(), Height: p.Height()} // A number that is missing comes from the image.
-		geometry.Absolute(text, &size)
-	}
-	m, err := histogram.New(p.Image, size.Width, size.Height, p.Selection)
-	if err != nil {
-		return err
-	}
-	unique, _ := s.Setting(p, "histogram:unique-colors")
-	_, text := s.Settings.Get("format")
-	if text || isTrue(unique) || histogram.Few(p.Image) {
-		m.Properties.Set("comment", histogram.Comment(p.Image, s.Precision()))
-	}
-	p.File = path
-	result := p.Clone()
-	result.Image = m
-	if f, _, _ := splitWritten(path).find(path); f == nil || f.Name == histogram.Name {
-		path = "miff:" + path
-	}
-	if err := s.Write([]*Picture{result}, path); err != nil {
-		return err
-	}
-	if s.Verbose() {
-		fmt.Fprintln(s.Stdout, s.describe(p, 0, 1))
-	}
-	return nil
-}
-
 // checkWrite returns an error if the security rules do not permit to write a file.
 //
 // Parameters:
@@ -306,6 +267,11 @@ func (s *Session) encode(w io.Writer, images []*Picture, scenes int, f *format.F
 	first := images[0]
 	options := &format.EncodeOptions{
 		Defines: s.Settings.Properties.Clone(), Path: first.File, BaseWidth: first.BaseWidth, BaseHeight: first.BaseHeight,
+	}
+	if first.File != "" && first.File != "-" {
+		options.Beside = func(extension string, data []byte) error {
+			return s.WriteData(strings.TrimSuffix(first.File, filepath.Ext(first.File))+extension, data)
+		}
 	}
 	if s.Settings.newPage != "" { // The size of the paper for a document.
 		options.Defines.Set("page", s.Settings.newPage)
