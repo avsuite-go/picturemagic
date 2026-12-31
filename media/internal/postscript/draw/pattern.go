@@ -161,9 +161,9 @@ func fillShading(p *painter) error {
 	if err != nil || p.fixed || p.hidden > 0 || p.null {
 		return err
 	}
-	before := len(p.commands)
-	p.canvas.limit(p.clip)
-	p.commands = fmt.Appendf(p.commands, "q %s cm %s sh Q\n", pdffile.Numbers(p.matrix[:]...), p.Resource("Shading", fmt.Appendf(nil, "%s", shading)))
+	before := len(p.Commands)
+	p.Canvas.Limit(p.clip)
+	p.Commands = fmt.Appendf(p.Commands, "q %s cm %s sh Q\n", pdffile.Numbers(p.matrix[:]...), p.Resource("Shading", fmt.Appendf(nil, "%s", shading)))
 	return p.painted(before)
 }
 

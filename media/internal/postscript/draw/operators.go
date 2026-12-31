@@ -15,6 +15,7 @@ import (
 	"math"
 	"slices"
 
+	"github.com/avsuite-go/picturemagic/media/internal/pdffile"
 	"github.com/avsuite-go/picturemagic/media/internal/postscript"
 	"github.com/avsuite-go/picturemagic/media/internal/shape"
 )
@@ -595,8 +596,8 @@ var pathOperators = operators{
 	"strokepath":  func(p *painter) error { return p.replacePath(p.path.Outline(p.matrix, &p.Pen)) },
 	"clippath": func(p *painter) error {
 		if p.clip != nil {
-			return p.replacePath(&shape.Path{Segments: slices.Clone(p.clip.path.Segments), Start: p.clip.path.Start,
-				Current: p.clip.path.Current, Open: p.clip.path.Open})
+			return p.replacePath(&shape.Path{Segments: slices.Clone(p.clip.Path.Segments), Start: p.clip.Path.Start,
+				Current: p.clip.Path.Current, Open: p.clip.Path.Open})
 		}
 		p.path = shape.Path{}
 		p.path.Rectangle(shape.Identity, p.box[0], p.box[1], p.box[2]-p.box[0], p.box[3]-p.box[1])
@@ -670,7 +671,7 @@ func (p *painter) replacePath(area *shape.Path) error {
 //   - area: the area.
 //   - evenOdd: refer to [painter.fill].
 func (p *painter) clipTo(area shape.Path, evenOdd bool) error {
-	if p.clip != nil && p.clip.depth >= maxClips {
+	if p.clip != nil && p.clip.Depth >= maxClips {
 		return postscript.ErrLimitCheck
 	}
 	p.limitTo(area, evenOdd)
@@ -1054,7 +1055,7 @@ var pageOperators = operators{
 	"copypage": func(p *painter) error { return p.showPage(true) },
 	"erasepage": func(p *painter) error {
 		if p.depth == 0 {
-			p.canvas = newCanvas()
+			p.Canvas = pdffile.NewCanvas()
 		}
 		return nil
 	},

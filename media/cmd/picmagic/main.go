@@ -21,6 +21,7 @@ import (
 	_ "github.com/avsuite-go/picturemagic/command/operators"
 	_ "github.com/avsuite-go/picturemagic/format/all"
 	_ "github.com/avsuite-go/picturemagic/media/heic"
+	_ "github.com/avsuite-go/picturemagic/media/pcl"
 	_ "github.com/avsuite-go/picturemagic/media/pdf"
 	_ "github.com/avsuite-go/picturemagic/media/ps"
 	_ "github.com/avsuite-go/picturemagic/media/xps"

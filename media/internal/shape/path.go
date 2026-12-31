@@ -104,6 +104,42 @@ func (p *Path) Rectangle(m Matrix, x, y, width, height float64) {
 	p.Polygon(m.Apply(Point{x, y}), m.Apply(Point{x + width, y}), m.Apply(Point{x + width, y + height}), m.Apply(Point{x, y + height}))
 }
 
+// Dots adds an area that has a rectangle for each dot of a black and white picture. Adjacent dots become one rectangle.
+//
+// Parameters:
+//   - m: changes the coordinates of the picture to those of the page. A dot has the size 1.
+//   - width, height: the size of the picture.
+//   - dark: tells if a dot is a part of the area.
+func (p *Path) Dots(m Matrix, width, height int, dark func(x, y int) bool) {
+	type run struct{ start, end, top int } // Adjacent dots, which can continue in the next rows.
+	var open, row []run
+	for y := range height + 1 {
+		row = row[:0]
+		for x := range width {
+			if y == height || !dark(x, y) {
+				continue
+			}
+			if last := len(row) - 1; last >= 0 && row[last].end == x {
+				row[last].end++
+			} else {
+				row = append(row, run{x, x + 1, y})
+			}
+		}
+		k := 0
+		for _, o := range open { // The two lists have the same order.
+			for k < len(row) && row[k].start < o.start {
+				k++
+			}
+			if k < len(row) && row[k].start == o.start && row[k].end == o.end {
+				row[k].top = o.top
+				continue
+			}
+			p.Rectangle(m, float64(o.start), float64(o.top), float64(o.end-o.start), float64(y-o.top))
+		}
+		open, row = row, open
+	}
+}
+
 // Add adds all lines of a different path.
 //
 // Parameters:

@@ -293,13 +293,13 @@ func (p *painter) draw(i *picture, dictionary string, data []byte) error {
 	if !ok {
 		return postscript.ErrUndefinedResult
 	}
-	before := len(p.commands)
+	before := len(p.Commands)
 	if i.width == 0 || i.height == 0 || p.hidden > 0 || p.null {
 		return nil
 	}
-	p.canvas.limit(p.clip)
+	p.Canvas.Limit(p.clip)
 	name := p.Resource("XObject", pdffile.StreamObject(p.pictureText(i)+dictionary, data))
-	p.commands = append(append(append(p.commands, "q "...), pdffile.Numbers(m[:]...)...), " cm "+name+" Do Q\n"...)
+	p.Commands = append(append(append(p.Commands, "q "...), pdffile.Numbers(m[:]...)...), " cm "+name+" Do Q\n"...)
 	return p.painted(before)
 }
 
@@ -670,7 +670,7 @@ func imageMask(p *painter) error {
 	if p.fixed && i.width*i.height <= maxLetter {
 		return p.fillMask(i, data)
 	}
-	p.set(&p.top().fill, p.paint.command(p.Document, false))
+	p.Set(&p.Top().Fill, p.paint.command(p.Document, false))
 	decode := "0 1"
 	if len(i.decode) > 0 && i.decode[0] != 0 {
 		decode = "1 0"
@@ -693,37 +693,10 @@ func (p *painter) fillMask(i *picture, data []byte) error {
 	if len(i.decode) > 0 && i.decode[0] != 0 {
 		painted = 1
 	}
-	m, area := inverse.Then(p.matrix), &shape.Path{}
-	type run struct{ start, end, top int } // Adjacent samples, which can continue in the next rows.
-	var open, row []run
-	for y := range i.height + 1 {
-		row = row[:0]
-		if y < i.height {
-			r := bitReader{data: data[y*((i.width+7)/8):]}
-			for x := range i.width {
-				if r.next(1) != painted {
-					continue
-				}
-				if last := len(row) - 1; last >= 0 && row[last].end == x {
-					row[last].end++
-				} else {
-					row = append(row, run{x, x + 1, y})
-				}
-			}
-		}
-		k := 0
-		for _, o := range open { // The two lists have the same order.
-			for k < len(row) && row[k].start < o.start {
-				k++
-			}
-			if k < len(row) && row[k].start == o.start && row[k].end == o.end {
-				row[k].top = o.top
-				continue
-			}
-			area.Rectangle(m, float64(o.start), float64(o.top), float64(o.end-o.start), float64(y-o.top))
-		}
-		open, row = row, open
-	}
+	area, stride := &shape.Path{}, (i.width+7)/8
+	area.Dots(inverse.Then(p.matrix), i.width, i.height, func(x, y int) bool {
+		return int(data[y*stride+x/8]>>(7-x%8)&1) == painted
+	})
 	return p.fill(area, false)
 }
 

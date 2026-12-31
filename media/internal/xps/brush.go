@@ -437,23 +437,7 @@ func pictureFormat(data []byte) string {
 //   - p: the picture.
 //   - m: changes a square with the size 1 to its area on the page.
 func (d *drawing) object(p *picture, m shape.Matrix) string {
-	count := func(size int, x, y float64) int {
-		return int(max(1, min(float64(size), float64(size)*d.options.Pixel/math.Hypot(x, y))))
-	}
-	columns, rows := count(p.colors.Width, m[0], m[1]), count(p.colors.Height, m[2], m[3])
-	// text returns the dictionary and the samples for one of the two pictures.
-	text := func(s *samples.Picture, space string) (string, []byte) {
-		if columns*rows > 1 {
-			s = s.Reduce(columns, rows)
-		}
-		return fmt.Sprintf("/Subtype/Image/BitsPerComponent 8/Width %d/Height %d/ColorSpace/%s", s.Width, s.Height, space), s.Pix
-	}
-	mask := ""
-	if p.shades != nil {
-		mask = fmt.Sprintf("/SMask %d 0 R", d.Stream(text(p.shades, "DeviceGray")))
-	}
-	dictionary, pixels := text(p.colors, "DeviceRGB")
-	return d.Resource("XObject", pdffile.StreamObject(dictionary+mask, pixels))
+	return d.Picture(p.colors, p.shades, m, d.options.Pixel)
 }
 
 // picture reads a picture. The result is nil if the reader does not know its format.

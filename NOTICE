@@ -77,7 +77,7 @@ PictureMagic also uses these Go modules, which have their own licences:
 - github.com/klauspost/compress (BSD 3-Clause, Apache 2.0 and MIT)
 - github.com/ulikunitz/xz (BSD 3-Clause)
 
-The program in the directory media also uses these Go modules for PDF, PostScript and XPS files:
+The program in the directory media also uses these Go modules for PDF, PostScript, XPS and PCL files:
 
 - github.com/go-pdfkit/render, reader and pdffont (BSD 3-Clause)
 - github.com/go-gfx/gfx (BSD 3-Clause)

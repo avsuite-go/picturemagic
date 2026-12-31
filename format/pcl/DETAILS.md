@@ -1,7 +1,7 @@
 # PCL writer
 
 This package writes the Printer Control Language, version 5c. Many laser printers use it. The bytes are the same as those of ImageMagick.
-The reader is in the [module media](../../media/README.md).
+The reader is in the [module media](../../media/pcl/DETAILS.md).
 
 Each image is a page of its own. The writer selects the smallest type of pixels that has all colors: black and white, a palette with not
 more than 256 colors, or 24 bits for each pixel.
