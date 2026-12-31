@@ -14,9 +14,11 @@ package pdf_test
 import (
 	"bytes"
 	"fmt"
+	"image"
 	"math"
 	"testing"
 
+	"github.com/avsuite-go/imagelibs/openjpeg"
 	"github.com/avsuite-go/picturemagic/format"
 	_ "github.com/avsuite-go/picturemagic/format/jp2"  // For the compression JPEG 2000.
 	_ "github.com/avsuite-go/picturemagic/format/jpeg" // For the compression JPEG.
@@ -95,19 +97,53 @@ func TestGeometry(t *testing.T) {
 	}
 }
 
-// TestSoftMask makes sure that a picture with a soft mask is not opaque.
-func TestSoftMask(t *testing.T) {
-	const picture = "/Subtype /Image /Width 1 /Height 1 /BitsPerComponent 8 /Filter /ASCIIHexDecode"
-	data := bytes.Replace(file([2]string{"/MediaBox [0 0 20 20] /Resources << /XObject << /A 8 0 R >> >>", "q 10 0 0 20 0 0 cm /A Do Q"}),
-		[]byte("trailer"), []byte("8 0 obj\n<< "+picture+" /ColorSpace /DeviceRGB /SMask 9 0 R /Length 7 >>\nstream\nff0000>\nendstream\nendobj\n"+
-			"9 0 obj\n<< "+picture+" /ColorSpace /DeviceGray /Length 3 >>\nstream\n80>\nendstream\nendobj\ntrailer"), 1)
-	m := read(t, data, "")[0]
-	c := m.ColorAt(5, 5)
-	if got := [4]uint8{raster.To8(c.Red), raster.To8(c.Green), raster.To8(c.Blue), raster.To8(c.Alpha)}; got != [4]uint8{255, 0, 0, 128} {
-		t.Errorf("the color is %d", got)
+// withPictures makes a page with 20 x 20 points that shows the first picture in its left half.
+//
+// Parameters:
+//   - pictures: for each picture, the entries of its dictionary and its data. The first one has the object number 8, the next one 9.
+func withPictures(pictures ...[2]string) []byte {
+	var b bytes.Buffer
+	for i, p := range pictures {
+		fmt.Fprintf(&b, "%d 0 obj\n<< /Subtype /Image /BitsPerComponent 8 %s /Length %d >>\nstream\n%s\nendstream\nendobj\n", 8+i, p[0], len(p[1]), p[1])
 	}
-	if alpha := m.ColorAt(15, 5).Alpha; alpha != 0 {
-		t.Errorf("the empty part has the alpha value %g", alpha)
+	page := file([2]string{"/MediaBox [0 0 20 20] /Resources << /XObject << /A 8 0 R >> >>", "q 10 0 0 20 0 0 cm /A Do Q"})
+	return bytes.Replace(page, []byte("trailer"), append(b.Bytes(), "trailer"...), 1)
+}
+
+// TestPictures examines pictures with masks and with special color spaces.
+func TestPictures(t *testing.T) {
+	numbers := []int32{0, 1, 1, 0} // The numbers of the colors.
+	jp2, err := openjpeg.Encode(&openjpeg.Image{Bounds: image.Rect(0, 0, 2, 2), ColorSpace: openjpeg.ColorGray,
+		Components: []openjpeg.Component{{Width: 2, Height: 2, Precision: 8, Samples: numbers, Stride: 2}}}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const large = "/Width 2 /Height 2 /ColorSpace /DeviceGray"
+	type color = [4]uint8
+	for name, c := range map[string]struct {
+		pictures [][2]string
+		want     [4]color // The colors of the left upper, right upper, left lower and right lower part.
+	}{
+		"soft mask": {[][2]string{{"/Width 1 /Height 1 /ColorSpace /DeviceRGB /SMask 9 0 R", "\xff\x00\x00"},
+			{"/Width 1 /Height 1 /ColorSpace /DeviceGray", "\x80"}}, [4]color{{255, 0, 0, 128}, {255, 0, 0, 128}, {255, 0, 0, 128}, {255, 0, 0, 128}}},
+		"larger mask": {[][2]string{{"/Width 1 /Height 1 /ColorSpace /DeviceRGB /SMask 9 0 R", "\x00\x00\xff"}, {large, "\xff\x00\x00\xff"}},
+			[4]color{{0, 0, 255, 255}, {}, {}, {0, 0, 255, 255}}},
+		"larger mask with bits": {[][2]string{{"/Width 2 /Height 1 /BitsPerComponent 1 /ColorSpace /DeviceGray /SMask 9 0 R", "\x40"},
+			{large, "\xff\xff\xff\x00"}}, [4]color{{0, 0, 0, 255}, {255, 255, 255, 255}, {0, 0, 0, 255}, {}}},
+		"JPEG 2000 with a palette": {[][2]string{{"/Width 2 /Height 2 /ColorSpace [/Indexed /DeviceRGB 1 <ff000000ff00>] /Filter /JPXDecode", string(jp2)}},
+			[4]color{{255, 0, 0, 255}, {0, 255, 0, 255}, {0, 255, 0, 255}, {255, 0, 0, 255}}},
+	} {
+		m := read(t, withPictures(c.pictures...), "")[0]
+		for i, want := range c.want {
+			q := m.ColorAt(2+5*(i%2), 5+10*(i/2))
+			got := color{raster.To8(q.Red), raster.To8(q.Green), raster.To8(q.Blue), raster.To8(q.Alpha)}
+			if got != want && (got[3] != 0 || want[3] != 0) {
+				t.Errorf("%s: the part %d has the color %d, not %d", name, i, got, want)
+			}
+		}
+		if alpha := m.ColorAt(15, 5).Alpha; alpha != 0 {
+			t.Errorf("%s: the empty part has the alpha value %g", name, alpha)
+		}
 	}
 }
 

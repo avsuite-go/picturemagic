@@ -13,12 +13,13 @@ package draw
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"io"
 	"math"
 
-	"github.com/avsuite-go/imagelibs/jpeg"
 	"github.com/avsuite-go/picturemagic/media/internal/postscript"
+	"github.com/avsuite-go/picturemagic/media/internal/samples"
 	"github.com/go-pdfkit/reader"
 )
 
@@ -841,41 +842,14 @@ func decodeJPEG(source *postscript.File, parameters *postscript.Dict) ([]byte, e
 	if err != nil {
 		return nil, postscript.ErrIO
 	}
-	d := jpeg.NewDecoder(data)
-	header, err := d.ReadHeader()
-	if err != nil {
-		return nil, postscript.ErrIO
-	}
-	o := jpeg.DecodeOptions{MaxScans: 1000}
-	if transform := parameters.Integer("ColorTransform", -1); transform >= 0 && !header.HasAdobe { // The picture has priority.
-		switch {
-		case len(header.Components) == 3 && transform == 0:
-			o.SourceColorSpace = jpeg.ColorRGB
-		case len(header.Components) == 3:
-			o.SourceColorSpace = jpeg.ColorYCbCr
-		case len(header.Components) == 4 && transform == 0:
-			o.SourceColorSpace = jpeg.ColorCMYK
-		case len(header.Components) == 4:
-			o.SourceColorSpace = jpeg.ColorYCCK
-		}
-	}
-	f, err := d.Start(o)
-	if err != nil {
-		return nil, postscript.ErrIO
-	}
-	row := f.Width * f.Components
-	if row <= 0 || f.Height > (1<<30)/row {
+	picture, err := samples.JPEG(data, parameters.Integer("ColorTransform", -1))
+	if errors.Is(err, samples.ErrSize) {
 		return nil, postscript.ErrLimitCheck
 	}
-	out := make([]byte, row*f.Height)
-	for y := 0; y < f.Height; {
-		n, err := d.ReadRows(out[y*row:], row, f.Height-y)
-		if err != nil || n == 0 {
-			break // The rest of the picture stays black.
-		}
-		y += n
+	if err != nil {
+		return nil, postscript.ErrIO
 	}
-	return out, nil
+	return picture.Pix, nil
 }
 
 // recorder keeps the bytes that a program reads from a file.

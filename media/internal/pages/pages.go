@@ -36,9 +36,6 @@ const Points = 72
 // maxPages is the largest number of pages.
 const maxPages = 1 << 16
 
-// maxParts is the largest number of parts of a page that the search for pictures examines.
-const maxParts = 1 << 12
-
 // Document is an open file with the settings for its pages.
 type Document struct {
 	*reader.Document
@@ -138,7 +135,9 @@ func (d *Document) page(number int) (*raster.Image, error) {
 		})
 	}
 	var drawn, light *library.Image
-	if d.hasPictures(number) {
+	pictures := d.prepare(number)
+	defer pictures.restore()
+	if pictures.found { // On a transparent page, the library makes all pixels of a picture opaque, also those at the edge of a clipping area.
 		if drawn, err = draw(color.RGBA{A: math.MaxUint8}); err == nil {
 			light, err = draw(color.RGBA{math.MaxUint8, math.MaxUint8, math.MaxUint8, math.MaxUint8})
 		}
@@ -162,52 +161,6 @@ func (d *Document) page(number int) (*raster.Image, error) {
 	m.Resolution = d.Resolution
 	d.Finish(m, bounds)
 	return m, nil
-}
-
-// hasPictures tells if a page, or a part that it uses, can contain pictures. On a transparent page, the library makes all pixels of a
-// picture opaque, also those at the edge of a clipping area and those with a soft mask.
-//
-// Parameters:
-//   - number: the number of the page.
-func (d *Document) hasPictures(number int) bool {
-	page, err := d.Page(number)
-	if err != nil {
-		return false
-	}
-	resources, _ := d.GetDict(page, "Resources")
-	left := maxParts
-	return d.contains(resources, &left)
-}
-
-// contains looks for pictures in a dictionary of resources.
-//
-// Parameters:
-//   - resources: the dictionary.
-//   - left: the number of parts that the function can still examine. If it is 0, the result is true.
-func (d *Document) contains(resources reader.Dict, left *int) bool {
-	for _, kind := range []reader.Name{"XObject", "Pattern"} {
-		parts, _ := d.GetDict(resources, kind)
-		for _, entry := range parts {
-			if *left--; *left < 0 {
-				return true
-			}
-			o, err := d.Resolve(entry)
-			if err != nil {
-				continue
-			}
-			part, ok := reader.ToStream(o)
-			if !ok {
-				continue
-			}
-			if subtype, _ := reader.ToName(part.Dict.Get("Subtype")); subtype == "Image" {
-				return true
-			}
-			if own, ok := d.GetDict(part.Dict, "Resources"); ok && d.contains(own, left) {
-				return true
-			}
-		}
-	}
-	return false
 }
 
 // restoreAlpha calculates the alpha values of a page from its pixels on a black page and on a white page.
