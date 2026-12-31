@@ -43,7 +43,6 @@ type header struct {
 	meta                 int // The number of channels that are not colors or alpha.
 	endian, quantum      string
 	profiles             []string // The names of the profiles after the header.
-	montage              bool     // There is a list of names after the header.
 	undefined, repeated  bool     // A value is not permitted, or there are two identifiers.
 }
 
@@ -88,7 +87,7 @@ var setters = map[string]func(h *header, text string){
 	"magick-signature":     func(h *header, text string) { h.signature = text },
 	"matte":                func(h *header, text string) { choose(&h.alpha, text, "False", "True", "1") },
 	"mattecolor":           ignore,
-	"montage":              func(h *header, _ string) { h.montage = true },
+	"montage":              func(h *header, text string) { h.Montage = &raster.Montage{Geometry: text} },
 	"number-channels":      ignore,
 	"number-meta-channels": func(h *header, text string) { h.meta = count(text) },
 	"orientation":          func(h *header, text string) { set(&h.Orientation, text) },

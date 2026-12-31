@@ -69,7 +69,7 @@ var written = map[string]string{
 	"numbers":      head("delay=7 ticks-per-second=50 iterations=3 gamma=0.7 resolution=300x150 page=20x10-2+1 quality=33") + ramp(36),
 	"paper":        head("page=A4 resolution=96 units=PixelsPerCentimeter") + ramp(36),
 	"primaries":    head("depth=16 red-primary=0.6,0.3 green-primary=0.2 blue-primary=0.1,0.2 white-point=0.3,0.4 background-color=#FFFFA5A50000") + ramp(72),
-	"montage":      head("montage=4x3+0+0") + "a.png\nb.png\n\x00" + ramp(36),
+	"montage":      head("montage=4x3+0+0") + "a.png\xffb.png\xff\x00" + ramp(36),
 	"profiles":     head("profile=xmp profile=iptc profile=other") + "\x00\x00\x00\x03abc\x00\x00\x00\x00\x00\x00\x00\x02xy" + ramp(36),
 	"two images":   head("") + ramp(36) + " \n\x00" + head("depth=16 colorspace=Gray") + ramp(24) + "end",
 	"other spaces": head("colorspace=YCbCr") + ramp(36),
@@ -161,9 +161,6 @@ func TestEncodeReference(t *testing.T) {
 		options = append(options, o)
 	}
 	each(t, magick, func(t *testing.T, data []byte) {
-		if bytes.Contains(data, []byte("montage=")) {
-			return // An image of the port does not have this information.
-		}
 		for _, o := range options {
 			if kind, _ := o.Defines.Get("quantum:format"); kind == "floating-point" && bytes.Contains(data, []byte("PseudoClass")) {
 				continue // The port writes integers for the numbers of colors.

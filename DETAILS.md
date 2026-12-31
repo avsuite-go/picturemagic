@@ -138,8 +138,8 @@ go run ./internal/tools/ledger update PROGRAM SOURCE   # Get the parts of a new 
 
 A pull request tests only the changed packages and the packages that import them. `internal/tools/affected` finds them. A change to
 `go.mod`, `scripts` or `.github` tests all packages. A merge to `main` tests all packages and builds for Windows, macOS and
-WebAssembly. CI uses the vector code, and also tests the packages that use them with each of the other levels.
-CI keeps the compiled Go packages and the C program between runs.
+WebAssembly. The two workflows use `test.yml` for the tests. On amd64, four jobs divide the packages between them. CI uses the vector
+code, and a different job tests the packages that use it with each of the other levels. CI keeps the compiled Go packages and the C program between runs.
 
 The workflow `nightly.yml` replaces the release `nightly` each night at 03:47 UTC. The release has the newest commit of `main` that passed
 the workflow `Main`, in the editions `cmd/picmagic` and `media/cmd/picmagic`. Before the release, the workflow starts the programs on each

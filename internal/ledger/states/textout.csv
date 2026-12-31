@@ -1,0 +1,11 @@
+kind,name,state,tolerance,note
+format,BRF,done,,"The dots are the dark pixels. ImageMagick uses incorrect pixels for most pictures, in all formats for Braille."
+format,HTM,partial,,"The links have no directory, and the map is in the directory of the page. The writer needs a file name."
+format,HTML,partial,,"The links have no directory, and the map is in the directory of the page. The writer needs a file name."
+format,ISOBRL,done,,
+format,ISOBRL6,done,,
+format,SHTML,done,,
+format,STRIMG,done,,
+format,UBRL,done,,
+format,UBRL6,done,,
+format,UIL,done,,

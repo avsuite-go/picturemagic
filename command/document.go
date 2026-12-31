@@ -473,6 +473,14 @@ func (d *document) settings() {
 		d.plain("quality", fmt.Sprint(d.Quality))
 	}
 	d.text("orientation", d.Orientation.String())
+	if d.Montage != nil {
+		d.text("montage", d.Montage.Geometry)
+		names := make(notation.Groups, len(d.Montage.Names))
+		for i, name := range d.Montage.Names {
+			names[i] = (&notation.Group{}).Add("name", notation.Text(name))
+		}
+		d.image.Add("montageDirectory", names)
+	}
 }
 
 // table adds a list of texts with names.

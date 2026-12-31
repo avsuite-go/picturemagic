@@ -186,6 +186,9 @@ func (w *writer) header(number, count int) {
 	for _, p := range w.profiles() {
 		line("profile=%s", p.name)
 	}
+	if m.Montage != nil {
+		line("montage=%s", m.Montage.Geometry)
+	}
 	w.properties(line)
 	w.WriteString("\f\n:\x1a")
 }
@@ -246,8 +249,14 @@ func (w *writer) profiles() []profile {
 	return list
 }
 
-// writeProfiles writes the contents of the profiles, each with its length.
+// writeProfiles writes the names of the images in a montage, and the contents of the profiles, each with its length.
 func (w *writer) writeProfiles() {
+	if w.Montage != nil {
+		for _, name := range w.Montage.Names {
+			w.WriteString(name + nameEnd)
+		}
+		w.WriteByte(0)
+	}
 	for _, p := range w.profiles() {
 		w.Write(binary.BigEndian.AppendUint32(nil, uint32(len(p.data))))
 		w.Write(p.data)

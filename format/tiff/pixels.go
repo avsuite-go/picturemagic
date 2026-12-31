@@ -20,7 +20,6 @@ import (
 	"fmt"
 	"math"
 	"slices"
-	"strings"
 
 	"github.com/avsuite-go/picturemagic/format"
 	"github.com/avsuite-go/picturemagic/internal/parallel"
@@ -113,22 +112,12 @@ func (l *loader) findAlpha(colors int, defines *raster.Properties) {
 		l.alphaName, l.associated = "associated", true
 	case i >= 0:
 		l.alphaName = "unassociated"
-	case len(l.extras) > 0 && isTrue(assume):
+	case len(l.extras) > 0 && format.IsTrue(assume):
 		i, l.alphaName = 0, "unspecified"
 	default:
 		return
 	}
 	l.more, l.sources = append(l.more, raster.Alpha), append(l.sources, colors+i)
-}
-
-// isTrue tells if a setting has one of the words for "yes".
-func isTrue(text string) bool {
-	return slices.Contains([]string{"true", "on", "yes", "1"}, strings.ToLower(text))
-}
-
-// isFalse tells if a setting has one of the words for "no".
-func isFalse(text string) bool {
-	return slices.Contains([]string{"false", "off", "no", "0"}, strings.ToLower(text))
 }
 
 // hasAlpha tells if the image has an alpha channel.

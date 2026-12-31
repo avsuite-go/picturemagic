@@ -37,6 +37,7 @@ func init() {
 		Run:       conjure,
 		ErrorCode: 1,
 	})
+	command.RegisterReader("MSL", "Magick Scripting Language", readScript)
 }
 
 // conjure does the scripts of a command line. A problem in one script does not stop the work on the subsequent scripts.
@@ -127,6 +128,30 @@ func file(s *command.Session, name string) error {
 	if err := s.Policy.CheckFormat(policy.Read, "MSL", "MSL"); err != nil {
 		return err
 	}
+	_, err := runFile(s, path)
+	return err
+}
+
+// readScript does a script that is an image for the command line. As in ImageMagick, the result is an image with one pixel, because the
+// script itself writes its images.
+//
+// Parameters:
+//   - s: the session.
+//   - path: the name of the file.
+func readScript(s *command.Session, path string) ([]*command.Picture, error) {
+	picture, err := runFile(s, path)
+	if err != nil {
+		return nil, err
+	}
+	return []*command.Picture{picture}, nil
+}
+
+// runFile does the script in a file. It returns the image that represents the script.
+//
+// Parameters:
+//   - s: the session.
+//   - path: the name of the file, or "-" for the standard input.
+func runFile(s *command.Session, path string) (*command.Picture, error) {
 	var data []byte
 	var err error
 	if path == "-" {
@@ -137,12 +162,12 @@ func file(s *command.Session, name string) error {
 		data, err = s.ReadData(path)
 	}
 	if err != nil {
-		return fmt.Errorf("unable to open file '%s': %w", path, err)
+		return nil, fmt.Errorf("unable to open file '%s': %w", path, err)
 	}
 	settings := s.Settings.Clone()
-	s.Settings.Set("filename", name)
+	s.Settings.Set("filename", prefix+path)
 	defer func() { s.Settings = settings }()
-	return Run(s, path, data)
+	return run(s, path, data)
 }
 
 // cutPrefix removes the prefix "msl:" from a file argument. The second result tells if there is such a prefix.

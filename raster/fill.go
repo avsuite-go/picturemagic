@@ -165,9 +165,8 @@ func (m *Image) NewFilled(width, height int, color Color) (*Image, error) {
 		return nil, err
 	}
 	result.Depth, result.Metadata = m.Depth, m.Metadata.Clone()
-	values := [channelCount]float32{Red: color.Red, Green: color.Green, Blue: color.Blue, Black: color.Black, Alpha: color.Alpha}
 	for i, channel := range result.channels {
-		result.Pix[i] = values[channel]
+		result.Pix[i] = color.Channel(channel)
 	}
 	// Each step copies all pixels that are ready, thus their number doubles.
 	for done := len(result.channels); done < len(result.Pix); done *= 2 {

@@ -84,7 +84,7 @@ func (s *Session) Write(images []*Picture, name string) error {
 	for _, p := range images {
 		p.File = path
 	}
-	if d := derivations[f.Name]; d != nil {
+	if d := derivations[f.Name]; f.CanWrite() && d != nil {
 		return s.writeDerived(d, images, path)
 	}
 	separate := f.Single || s.Settings.Text("adjoin") == "false" || s.fillName(images[0], path, images[0].Scene) != path

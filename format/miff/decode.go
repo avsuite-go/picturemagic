@@ -76,14 +76,21 @@ func readAll(s *format.Source, id string, read func(h *header) (*raster.Image, e
 	}
 }
 
+// nameEnd is the byte after each name in the list of a montage.
+const nameEnd = "\xff"
+
 // readProfiles reads the parts of an image between the header and the palette.
 //
 // Parameters:
 //   - s: the file.
 func (h *header) readProfiles(s *format.Source) {
-	if h.montage { // The names of the images in the montage end with a zero.
-		for c, found := s.Byte(); found && c != 0; {
-			c, found = s.Byte()
+	if h.Montage != nil { // The list of the names ends with a zero.
+		var list []byte
+		for c, found := s.Byte(); found && c != 0; c, found = s.Byte() {
+			list = append(list, c)
+		}
+		if len(list) > 0 {
+			h.Montage.Names = strings.Split(strings.TrimSuffix(string(list), nameEnd), nameEnd)
 		}
 	}
 	for _, name := range h.profiles {

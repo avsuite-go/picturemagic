@@ -75,8 +75,9 @@ func (s *Session) limitLetters(limit string) string {
 // expandText is [Session.Expand] for the text of a format such as LABEL. The escapes such as "%w" give the size that the user selected.
 //
 // Parameters:
+//   - name: the name of the format.
 //   - text: the text.
-func (s *Session) expandText(text string) (string, error) {
+func (s *Session) expandText(name, text string) (string, error) {
 	if !strings.Contains(text, "%") {
 		return s.Expand(nil, text)
 	}
@@ -95,7 +96,9 @@ func (s *Session) expandText(text string) (string, error) {
 			text = strings.NewReplacer("%%", "%%", side.escape, "0").Replace(text)
 		}
 	}
-	return s.Expand(&Picture{Image: m}, text)
+	p := &Picture{Image: m, Source: text, File: text}
+	p.Format = name
+	return s.Expand(p, text)
 }
 
 // listFonts writes the fonts that have a name.

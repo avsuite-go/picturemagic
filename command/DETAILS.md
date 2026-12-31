@@ -37,12 +37,13 @@ Some formats need the images or the settings of the session. Thus they have a na
 |---|---|---|
 | `MPR`, `MPRI` | `memory.go` | `mpr:name` keeps copies of the images in the memory until the end of the command line. |
 | `HISTOGRAM`, `CLIP`, `MASK`, `THUMBNAIL` | `derived.go` | Each makes new pictures from the image, and writes them in the format that the name gives. |
+| `HTTP`, `HTTPS`, `FILE` | `remote.go` | They read a file from the internet or by its address. `FTP` is an error, as in ImageMagick on Linux. |
 
 To add a format that makes new pictures, add a line to the table `derivations`.
 
 ## Tools
 
-`identify`, `convert`, `mogrify`, `compare`, `composite`, `stream` and `conjure` are tools with their own rules. The name of the tool is the
+`identify`, `convert`, `mogrify`, `compare`, `composite`, `montage`, `stream` and `conjure` are tools with their own rules. The name of the tool is the
 first argument. `command.RegisterTool` adds a tool. `convert` has the usual rules, but it replaces percent escapes only in the options for texts, such as `-set`.
 
 `identify` and `mogrify` work on one file after the other with `Session.files`. All options before the name of a file change its
@@ -61,6 +62,9 @@ for different images and 2 for an error.
 `composite` puts the first image on the second image. The third image is a mask. It also uses `Session.Collect`, but it does the
 operations for the full list first. The options `-blend`, `-dissolve`, `-displace`, `-distort` and `-watermark` select a method and its
 numbers. The options `-blur` and `-unsharp` do this too, and they also change the images before the composition.
+
+`montage` makes an overview with the package [montage](../montage/DETAILS.md). The options `-border`, `-frame`, `-shadow` and `-tile`
+have a different function for this tool, and `-shadow` has no argument. Between parentheses, they have their usual function.
 
 `stream` writes the samples of each file when it reads the file. Thus an option after a file has no effect on it. The area of `-extract` or
 of a name such as `a.png[50x50+10+10]` is a part of the image, and the tool never changes the size of the image. See the
@@ -139,6 +143,10 @@ go run ./internal/tools/options PATH_TO_IMAGEMAGICK_SOURCE
 
 - `clip:out%d.png` writes one file for each image. ImageMagick writes all images to the first file.
 - `mask:in.png` gives the exact mask. ImageMagick mixes the mask with the picture, because the mask is still active.
+- The program reads addresses of the internet itself. ImageMagick starts the program `curl`. If the server reports an error, the
+  message shows it. The limit `memory` is also for the size of the file.
+- A file cannot use the address of a different file, such as a picture in an SVG file. Thus a file from a person that you do not know
+  cannot read data from your network.
 - `mpc:-` is an error, because the format has two files. ImageMagick writes the samples to a file with a strange name.
 
 ## Measured speed

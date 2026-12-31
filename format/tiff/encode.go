@@ -119,7 +119,7 @@ func (e *encoder) prepare(m *raster.Image) error {
 		}
 	}
 	compression := e.Compression
-	if text, _ := e.Defines.Get("tiff:preserve-compression"); isTrue(text) {
+	if text, _ := e.Defines.Get("tiff:preserve-compression"); format.IsTrue(text) {
 		compression = m.Compression
 	}
 	switch compression {

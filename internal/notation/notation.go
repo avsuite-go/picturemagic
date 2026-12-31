@@ -248,6 +248,21 @@ func (g *Group) lines(level int) string {
 	return b.String()
 }
 
+// Groups is a list of groups.
+type Groups []*Group
+
+func (l Groups) json(level int) string {
+	return "[" + join(l, ", ", func(g *Group) string { return g.json(level) }) + "]"
+}
+
+func (l Groups) yaml(level int) string {
+	return join(l, "", func(g *Group) string {
+		text := strings.TrimSuffix(g.lines(level+1), "\n")
+		start := indent(level + 2)
+		return "\n" + strings.TrimSuffix(start, "  ") + "- " + strings.TrimPrefix(text, start)
+	})
+}
+
 // JSON returns a list of groups as JSON.
 func JSON(list []*Group) string {
 	return "[" + join(list, ",\n", func(g *Group) string { return g.json(0) }) + "]"

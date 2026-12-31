@@ -1,0 +1,79 @@
+# Test Go packages. The workflows for pull requests and for the branch main call this workflow.
+name: Test
+
+on:
+  workflow_call:
+    inputs:
+      packages:
+        description: The packages or their patterns, with a space between them.
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  # On amd64, the tests start the C program many times. Thus four jobs divide these packages between them.
+  # The part 0 has the slowest tests, which are those of the command line.
+  compare:
+    name: Compare (part ${{ matrix.part }})
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1, 2, 3]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup
+        with:
+          cache: part-${{ matrix.part }}
+      - name: Select the packages of this part
+        id: part
+        env:
+          PACKAGES: ${{ inputs.packages }}
+          PART: ${{ matrix.part }}
+        run: |
+          read -ra packages <<< "$PACKAGES"
+          go list "${packages[@]}" | awk -v part="$PART" \
+            '/\/cmd\/picmagic$/ { if (part == 0) print; next } n++ % 3 == part - 1' > part.txt
+          cat part.txt
+          echo "packages=$(tr '\n' ' ' < part.txt | sed 's/ $//')" >> "$GITHUB_OUTPUT"
+      - if: steps.part.outputs.packages != ''
+        uses: ./.github/actions/test
+        with:
+          packages: ${{ steps.part.outputs.packages }}
+
+  arm:
+    name: Test (arm64)
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup
+      - uses: ./.github/actions/test
+        with:
+          packages: ${{ inputs.packages }}
+
+  # The other jobs use the best version of each function. This job tests the other levels: no vector package, as after "go install"
+  # without settings, then no assembly, and then only plain Go.
+  levels:
+    name: Test the plain code (${{ matrix.runner }})
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup
+      - name: Test the packages that have several versions of a function
+        env:
+          PACKAGES: ${{ inputs.packages }}
+        run: |
+          read -ra packages <<< "$PACKAGES"
+          GOEXPERIMENT=nosimd go build ./cmd/picmagic
+          mapfile -t packages < <(go list "${packages[@]}" | grep -E '/picturemagic/(composite|effects|morphology|transform)$')
+          if [ "${#packages[@]}" -gt 0 ]; then
+            GOEXPERIMENT=nosimd go test "${packages[@]}"
+            go test -tags purego "${packages[@]}"
+            GOEXPERIMENT=nosimd go test -tags purego "${packages[@]}"
+          fi

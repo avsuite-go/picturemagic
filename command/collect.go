@@ -38,6 +38,7 @@ type Collection struct {
 	// Own does the options that only this tool has. It tells if it knows the option. If not, the option has its usual function.
 	Own        func(o *Option, args []string) (bool, error)
 	Arguments  map[string]int          // The number of arguments for the options for which this number is not usual. The names have a sign.
+	Switches   map[string]bool         // The options that have no arguments if they are not between parentheses. The names have a sign.
 	Read       func(name string) error // Reads a file in place of the option -read. It can be nil.
 	ListsFirst bool                    // Do the operations for the full list before the operations for single images.
 }
@@ -55,6 +56,9 @@ func (c *Collection) find(name string) *Option {
 	}
 	return o
 }
+
+// Nested tells if the session is between parentheses.
+func (s *Session) Nested() bool { return len(s.lists) > 0 }
 
 // collector reads the images for a tool that needs all images before its work, such as "compare". The options that change images wait in
 // a list. The next file, parenthesis or option with the flag [Fire] starts them.
@@ -103,13 +107,22 @@ func (s *Session) Collect(args []string, tool Collection) (bool, error) {
 			if o == nil {
 				return false, fmt.Errorf("unrecognized option '%s'", name)
 			}
+			if tool.Switches[strings.ToLower(name)] && !s.Nested() {
+				o = &Option{Name: o.Name, Flags: o.Flags}
+			}
 			if len(args) < o.Args {
 				return false, fmt.Errorf("missing required argument '%s'", name)
 			}
 			if strings.EqualFold(name, "-list") || strings.EqualFold(name, "-version") {
 				return true, s.Do(name, args[:o.Args]...)
 			}
-			err = c.option(o, args[:o.Args])
+			if strings.EqualFold(name[1:], "clone") { // It adds images, as a file does, so it cannot wait.
+				if err = c.finish(); err == nil {
+					err = s.Do(name, args[:o.Args]...)
+				}
+			} else {
+				err = c.option(o, args[:o.Args])
+			}
 			args = args[o.Args:]
 		}
 		if err != nil {

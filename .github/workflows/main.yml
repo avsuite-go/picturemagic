@@ -11,21 +11,27 @@ permissions:
 
 jobs:
   test:
-    name: Test (${{ matrix.runner }})
-    runs-on: ${{ matrix.runner }}
+    name: Test
+    uses: ./.github/workflows/test.yml
+    with:
+      packages: ./... ./media/...
+
+  build:
+    name: Build for ${{ matrix.system }}
+    runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
-        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+        include:
+          - { system: windows, processor: amd64 }
+          - { system: darwin, processor: arm64 }
+          - { system: js, processor: wasm }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup
-      - name: Build for other systems
-        if: runner.arch == 'X64'
-        run: |
-          GOOS=windows GOARCH=amd64 go build ./... ./media/...
-          GOOS=darwin GOARCH=arm64 go build ./... ./media/...
-          GOOS=js GOARCH=wasm go build ./... ./media/...
-      - uses: ./.github/actions/test
         with:
-          packages: ./... ./media/...
+          cache: ${{ matrix.system }}
+      - env:
+          GOOS: ${{ matrix.system }}
+          GOARCH: ${{ matrix.processor }}
+        run: go build ./... ./media/...

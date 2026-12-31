@@ -156,6 +156,13 @@ func (s *Session) fillName(p *Picture, text string, number int) string {
 	return b.String()
 }
 
+// FillScene replaces the part "%d" in the name of a file with a number.
+//
+// Parameters:
+//   - name: the file argument.
+//   - number: the number of the scene.
+func (s *Session) FillScene(name string, number int) string { return s.fillName(nil, name, number) }
+
 // formatNumber writes a number with a pattern such as "%03d".
 func formatNumber(pattern string, number int) string {
 	digits := pattern[1 : len(pattern)-1]

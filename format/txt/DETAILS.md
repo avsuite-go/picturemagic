@@ -6,8 +6,8 @@
 |---|---|---|---|
 | TXT | yes | yes | A line for each pixel: the position, the samples, the hexadecimal color and the name of the color |
 | SPARSE-COLOR | no | yes | The opaque pixels in the form that the option `-sparse-color` reads |
-
-The format TEXT of ImageMagick draws a text file as a picture. The port does not have it, because the port cannot draw text yet.
+| DEBUG | no | yes | A line for each pixel with the exact samples |
+| FTXT | yes | yes | A text for each pixel that agrees with a pattern |
 
 ## Rules of the reader
 
@@ -23,6 +23,29 @@ The format TEXT of ImageMagick draws a text file as a picture. The port does not
 - The samples are integers with 8 or 16 bits.
 - The option `-channel` changes only the number of the samples in a line, and not which samples these are. ImageMagick has the same
   result.
+
+## Patterns
+
+The setting `ftxt:format` has the pattern for the format FTXT. The usual pattern is `\x,\y:\c\n`. These are the escapes:
+
+| Escape | Text |
+|---|---|
+| `\x`, `\y` | The position of the pixel |
+| `\c`, `\v` | The samples, from 0 to 65535. With `\c`, the reader also accepts the subsequent four forms |
+| `\p` | The samples as percentages |
+| `\o` | The samples from 0 to 1 |
+| `\h` | The samples as hexadecimal integers, such as `#ff` |
+| `\f` | The samples as hexadecimal numbers with a fraction. This text is exact |
+| `\s`, `\H` | The color as a function, or as a hexadecimal color |
+| `\j` | The reader ignores the text before the next character of the pattern. The writer writes nothing |
+| `\n`, `\\` | The end of a line, and a backslash |
+
+- The setting `ftxt:chsep` is the character between two samples. The usual character is a comma.
+- The reader must have the option `-size`. The option `-colorspace` gives the color space of the numbers, and the usual one is sRGB.
+  In ImageMagick, the usual color space is not known.
+- The setting `ftxt:hasalpha` tells that the text has alpha samples.
+- The reader does not have the setting `ftxt:nummeta`, because an image of the port has no meta channels.
+- If the pattern has no position, the pixels are in the usual order. The pixels without a text are black, or transparent.
 
 ## Measured speed
 

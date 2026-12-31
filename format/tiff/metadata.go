@@ -23,6 +23,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/avsuite-go/picturemagic/format"
 	"github.com/avsuite-go/picturemagic/format/tiff/internal/codec"
 	"github.com/avsuite-go/picturemagic/format/tiff/internal/ifd"
 	"github.com/avsuite-go/picturemagic/raster"
@@ -112,10 +113,10 @@ func readMetadata(m *raster.Image, p *page, defines *raster.Properties) {
 	}
 	readProfiles(m, p.dir)
 	readTexts(properties, p.dir)
-	if text, _ := defines.Get("tiff:exif-properties"); !isFalse(text) {
+	if text, _ := defines.Get("tiff:exif-properties"); !format.IsFalse(text) {
 		readPhotoTags(properties, p, tagExif, exifPrefix, exifTags)
 	}
-	if text, _ := defines.Get("tiff:gps-properties"); !isFalse(text) {
+	if text, _ := defines.Get("tiff:gps-properties"); !format.IsFalse(text) {
 		readPhotoTags(properties, p, tagGPS, gpsPrefix, gpsTags)
 	}
 	readGeometry(m, p.dir)

@@ -1,5 +1,9 @@
 name: Set up Go
 description: Install the pinned Go version and get the compiled packages of the last run.
+inputs:
+  cache:
+    description: A name that separates the cache of a job from those of the other jobs with the same identifier.
+    default: usual
 runs:
   using: composite
   steps:
@@ -13,8 +17,8 @@ runs:
         path: |
           ~/.cache/go-build
           ~/go/pkg/mod
-        key: go-${{ github.job }}-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('go.work', '**/go.sum') }}-${{ github.sha }}
-        restore-keys: go-${{ github.job }}-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('go.work', '**/go.sum') }}-
+        key: go-${{ github.job }}-${{ inputs.cache }}-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('go.work', '**/go.sum') }}-${{ github.sha }}
+        restore-keys: go-${{ github.job }}-${{ inputs.cache }}-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('go.work', '**/go.sum') }}-
     - shell: bash
       # Go has its vector package only with this experiment. The Makefile uses the same setting.
       run: |

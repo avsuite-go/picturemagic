@@ -73,7 +73,6 @@ command,+strokewidth,done,,
 command,+swap,done,,
 command,+synchronize,partial,,Only the setting. No operation uses it
 command,+taint,partial,,Only the setting. No operation uses it
-command,+texture,partial,,Only the setting. No operation uses it
 command,+threshold,done,,
 command,+tint,done,,
 command,+transparent,done,,
@@ -231,7 +230,6 @@ command,-strokewidth,done,,
 command,-swap,done,,
 command,-synchronize,partial,,Only the setting. No operation uses it
 command,-taint,partial,,Only the setting. No operation uses it
-command,-texture,partial,,Only the setting. No operation uses it
 command,-threshold,done,,
 command,-thumbnail,partial,,Does not write the property software
 command,-tint,done,,

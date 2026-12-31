@@ -32,6 +32,7 @@ var ErrFrame = errors.New("the frame is less than the image size")
 // The light comes from the top left. The outer edge is above the frame, and the inner edge goes down to the image.
 type Frame struct {
 	Width, Height int          // The width of the frame at the sides, and its height at the top and at the bottom.
+	Right, Bottom int          // More pixels for the frame at the right and at the bottom. The numbers can be negative.
 	Outer, Inner  int          // The width of the outer edge and of the inner edge. They are parts of the frame.
 	Color         raster.Color // The color of the frame. The edges have brighter and darker colors.
 	Inside        raster.Color // The color behind the image.
@@ -64,10 +65,11 @@ func AddBorder(m *raster.Image, width, height int, color raster.Color, method co
 //   - method: the method that puts the image on the area in the frame.
 //   - o: the settings for the method. The function sets the position and the area.
 func AddFrame(m *raster.Image, f Frame, method composite.Method, o composite.Options) (*raster.Image, error) {
-	if f.Outer < 0 || f.Inner < 0 || f.Width-f.Outer < f.Inner || f.Height-f.Outer < f.Inner {
+	if f.Outer < 0 || f.Inner < 0 || f.Width-f.Outer < f.Inner || f.Height-f.Outer < f.Inner ||
+		f.Width+f.Right-f.Outer < f.Inner || f.Height+f.Bottom-f.Outer < f.Inner {
 		return nil, ErrFrame
 	}
-	width, height := m.Width()+2*f.Width, m.Height()+2*f.Height
+	width, height := m.Width()+2*f.Width+f.Right, m.Height()+2*f.Height+f.Bottom
 	if width < m.Width() || height < m.Height() {
 		return nil, raster.ErrSize
 	}

@@ -371,20 +371,30 @@ func frame(c *command.Call, p *command.Picture) (*raster.Image, error) {
 	if err != nil {
 		return nil, err
 	}
-	f := layers.Frame{Width: r.Width, Height: r.Height, Outer: r.X, Inner: r.Y, Inside: borderColor(c, p),
-		Color: raster.Color{Red: 0xbdbd, Green: 0xbdbd, Blue: 0xbdbd, Alpha: raster.Max}}
-	if color := colorOf(c, p, "mattecolor"); color != nil {
-		f.Color = *color
-	}
+	f := layers.Frame{Width: r.Width, Height: r.Height, Outer: r.X, Inner: r.Y, Inside: borderColor(c, p), Color: frameColor(c, p)}
 	return layers.AddFrame(p.Image, f, composeMethod(c.Settings.Get("compose")), composition(c, p))
 }
 
 // borderColor returns the color of a border, which is light gray if the user does not set it.
 func borderColor(c *command.Call, p *command.Picture) raster.Color {
-	if color := colorOf(c, p, "bordercolor"); color != nil {
+	return colorOrGray(c, p, "bordercolor", 0xdfdf)
+}
+
+// frameColor returns the color of a frame, which is gray if the user does not set it.
+func frameColor(c *command.Call, p *command.Picture) raster.Color {
+	return colorOrGray(c, p, "mattecolor", 0xbdbd)
+}
+
+// colorOrGray returns the color of a setting. If the setting has no color, the result is gray.
+//
+// Parameters:
+//   - name: the name of the setting.
+//   - gray: the brightness of the usual color.
+func colorOrGray(c *command.Call, p *command.Picture, name string, gray float32) raster.Color {
+	if color := colorOf(c, p, name); color != nil {
 		return *color
 	}
-	return raster.Color{Red: 0xdfdf, Green: 0xdfdf, Blue: 0xdfdf, Alpha: raster.Max}
+	return raster.Color{Red: gray, Green: gray, Blue: gray, Alpha: raster.Max}
 }
 
 // appendImages puts all images side by side. The option "+append" goes from the left to the right.

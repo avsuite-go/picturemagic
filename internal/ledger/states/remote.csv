@@ -1,0 +1,5 @@
+kind,name,state,tolerance,note
+format,FILE,done,,
+format,FTP,done,,Reading is an error. ImageMagick can read these addresses only on Windows
+format,HTTP,done,,"A file cannot use the address of a different file, such as in SVG"
+format,HTTPS,done,,"A file cannot use the address of a different file, such as in SVG"

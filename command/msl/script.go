@@ -70,9 +70,15 @@ type script struct {
 //   - path: the name of the file, for the percent escapes.
 //   - data: the contents of the file.
 func Run(s *command.Session, path string, data []byte) error {
+	_, err := run(s, path, data)
+	return err
+}
+
+// run does the same as [Run]. It also returns an image with one pixel, which represents the script.
+func run(s *command.Session, path string, data []byte) (*command.Picture, error) {
 	base, err := raster.New(1, 1, raster.SRGB)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	values := &command.Picture{Image: base, Source: prefix + path, File: path, Format: "MSL", BaseWidth: 1, BaseHeight: 1}
 	r := &script{Session: s, levels: []*level{{settings: s.Settings.Clone(), values: values}}}
@@ -86,7 +92,7 @@ func Run(s *command.Session, path string, data []byte) error {
 		_, start := token.(xml.StartElement)
 		switch position := int(d.InputOffset()); {
 		case position > end || err == io.EOF && started:
-			return r.result
+			return values, r.result
 		case err == io.EOF:
 			err = errors.New("the document is empty")
 		case start && started && r.depth == 0:
@@ -102,7 +108,7 @@ func Run(s *command.Session, path string, data []byte) error {
 			continue
 		}
 		r.fail(command.ExitError{Err: fmt.Errorf("'%s': %w", path, err), Code: syntaxCode})
-		return r.result
+		return values, r.result
 	}
 }
 
