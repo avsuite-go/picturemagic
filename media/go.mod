@@ -13,6 +13,7 @@ require (
 	github.com/go-pdfkit/pdffont v0.5.0
 	github.com/go-pdfkit/reader v0.23.0
 	github.com/go-pdfkit/render v0.72.1
+	github.com/tetratelabs/wazero v1.12.0
 	golang.org/x/text v0.45.0
 )
 
