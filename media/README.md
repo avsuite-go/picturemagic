@@ -1,12 +1,13 @@
 # PictureMagic with more formats
 
-This directory has a second version of the PictureMagic program. It also reads the pictures of current telephones and websites, and the pages of PDF, PostScript, XPS and PCL documents. It writes HEIC and AVIF files.
+This directory has a second version of the PictureMagic program. It also reads the pictures of current telephones and websites, the raw photos of digital cameras, and the pages of PDF, PostScript, XPS and PCL documents. It writes HEIC and AVIF files.
 
 ## What it can do
 
 - **HEIC and HEIF**, the format of photographs from iPhones and many other cameras.
 - **AVIF**, a format of websites with very small files.
 - **AVCI**, an older format of some cameras.
+- **Camera RAW**, the original photos of digital cameras from Canon, Nikon, Sony, Fujifilm, Panasonic, Olympus and many other makers. DNG files are also possible.
 - **PDF** and Adobe Illustrator documents. Each page becomes a picture.
 - **XPS** documents from Windows.
 - **PCL** files, which programs send to laser printers.
@@ -46,6 +47,12 @@ Make a small AVIF file for a website:
 picmagic photo.jpg -quality 60 photo.avif
 ```
 
+Change a raw photo of a camera to JPEG:
+
+```
+picmagic photo.nef photo.jpg
+```
+
 Change the first page of a document to a picture with 150 dots per inch:
 
 ```
@@ -54,11 +61,11 @@ picmagic -density 150 "document.pdf[0]" page.png
 
 ## Why this is separate
 
-HEIC, AVIF and AVCI use the decoders of [ffmpeg-go](https://github.com/avsuite-go/ffmpeg), which have the LGPL licence. The standard PictureMagic program does not contain them, thus its more permissive licence stays the same. The readers for documents need several other libraries and fonts, which make the program larger.
+HEIC, AVIF and AVCI use the decoders of [ffmpeg-go](https://github.com/avsuite-go/ffmpeg), which have the LGPL licence. The reader for camera photos is a port of LibRaw, which also has the LGPL licence. The standard PictureMagic program does not contain them, thus its more permissive licence stays the same. The readers for documents need several other libraries and fonts, which make the program larger.
 
 ## Licence
 
-The files use three types of licences: the [ImageMagick License](../LICENSE), the [LGPL](internal/heif/LICENSE) for the directory `internal/heif`, and BSD licences for the encoders in [internal/kvazaar](internal/kvazaar/LICENSE) and [internal/rav1e](internal/rav1e/LICENSE). If you give this program to other people, obey the LGPL.
+The files use three types of licences: the [ImageMagick License](../LICENSE), the LGPL for the directories [internal/heif](internal/heif/LICENSE) and [internal/libraw](internal/libraw/LICENSE), and BSD licences for the encoders in [internal/kvazaar](internal/kvazaar/LICENSE) and [internal/rav1e](internal/rav1e/LICENSE). If you give this program to other people, obey the LGPL.
 
 Patents can apply to HEVC, which HEIC files use. The rules are different in each country. AVIF has a [free patent licence](internal/rav1e/PATENTS).
 

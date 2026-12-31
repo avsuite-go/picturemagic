@@ -1,0 +1,299 @@
+// Copyright 2019-2025 LibRaw LLC (info@libraw.org)
+// Copyright (dcraw.c) 1997-2018 by Dave Coffin
+// Copyright 2026 The PictureMagic authors
+//
+// This file is free software: you can redistribute it and/or modify it under the terms of the GNU Lesser General Public
+// License version 2.1 as published by the Free Software Foundation.
+//
+// This file is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied
+// warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the file LICENSE for more details.
+
+// Changed: ported to Go from decoders_dcraw.cpp in LibRaw 0.22.3.
+
+package libraw
+
+import "strings"
+
+// crwFirstTrees has the Huffman tables for the first sample of a block of a CRW file.
+var crwFirstTrees = [3][29]byte{
+	{
+		0, 1, 4, 2, 3, 1, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+		0x04, 0x03, 0x05, 0x06, 0x02, 0x07, 0x01, 0x08, 0x09, 0x00, 0x0a, 0x0b, 0xff,
+	}, {
+		0, 2, 2, 3, 1, 1, 1, 1, 2, 0, 0, 0, 0, 0, 0, 0,
+		0x03, 0x02, 0x04, 0x01, 0x05, 0x00, 0x06, 0x07, 0x09, 0x08, 0x0a, 0x0b, 0xff,
+	}, {
+		0, 0, 6, 3, 1, 1, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+		0x06, 0x05, 0x07, 0x04, 0x08, 0x03, 0x09, 0x02, 0x00, 0x0a, 0x01, 0x0b, 0xff,
+	},
+}
+
+// crwOtherTrees has the Huffman tables for the other samples of a block.
+var crwOtherTrees = [3][180]byte{
+	{
+		0, 2, 2, 2, 1, 4, 2, 1, 2, 5, 1, 1, 0, 0, 0, 139,
+		0x03, 0x04, 0x02, 0x05, 0x01, 0x06, 0x07, 0x08, 0x12, 0x13, 0x11, 0x14, 0x09, 0x15, 0x22, 0x00,
+		0x21, 0x16, 0x0a, 0xf0, 0x23, 0x17, 0x24, 0x31, 0x32, 0x18, 0x19, 0x33, 0x25, 0x41, 0x34, 0x42,
+		0x35, 0x51, 0x36, 0x37, 0x38, 0x29, 0x79, 0x26, 0x1a, 0x39, 0x56, 0x57, 0x28, 0x27, 0x52, 0x55,
+		0x58, 0x43, 0x76, 0x59, 0x77, 0x54, 0x61, 0xf9, 0x71, 0x78, 0x75, 0x96, 0x97, 0x49, 0xb7, 0x53,
+		0xd7, 0x74, 0xb6, 0x98, 0x47, 0x48, 0x95, 0x69, 0x99, 0x91, 0xfa, 0xb8, 0x68, 0xb5, 0xb9, 0xd6,
+		0xf7, 0xd8, 0x67, 0x46, 0x45, 0x94, 0x89, 0xf8, 0x81, 0xd5, 0xf6, 0xb4, 0x88, 0xb1, 0x2a, 0x44,
+		0x72, 0xd9, 0x87, 0x66, 0xd4, 0xf5, 0x3a, 0xa7, 0x73, 0xa9, 0xa8, 0x86, 0x62, 0xc7, 0x65, 0xc8,
+		0xc9, 0xa1, 0xf4, 0xd1, 0xe9, 0x5a, 0x92, 0x85, 0xa6, 0xe7, 0x93, 0xe8, 0xc1, 0xc6, 0x7a, 0x64,
+		0xe1, 0x4a, 0x6a, 0xe6, 0xb3, 0xf1, 0xd3, 0xa5, 0x8a, 0xb2, 0x9a, 0xba, 0x84, 0xa4, 0x63, 0xe5,
+		0xc5, 0xf3, 0xd2, 0xc4, 0x82, 0xaa, 0xda, 0xe4, 0xf2, 0xca, 0x83, 0xa3, 0xa2, 0xc3, 0xea, 0xc2,
+		0xe2, 0xe3, 0xff, 0xff,
+	}, {
+		0, 2, 2, 1, 4, 1, 4, 1, 3, 3, 1, 0, 0, 0, 0, 140,
+		0x02, 0x03, 0x01, 0x04, 0x05, 0x12, 0x11, 0x06, 0x13, 0x07, 0x08, 0x14, 0x22, 0x09, 0x21, 0x00,
+		0x23, 0x15, 0x31, 0x32, 0x0a, 0x16, 0xf0, 0x24, 0x33, 0x41, 0x42, 0x19, 0x17, 0x25, 0x18, 0x51,
+		0x34, 0x43, 0x52, 0x29, 0x35, 0x61, 0x39, 0x71, 0x62, 0x36, 0x53, 0x26, 0x38, 0x1a, 0x37, 0x81,
+		0x27, 0x91, 0x79, 0x55, 0x45, 0x28, 0x72, 0x59, 0xa1, 0xb1, 0x44, 0x69, 0x54, 0x58, 0xd1, 0xfa,
+		0x57, 0xe1, 0xf1, 0xb9, 0x49, 0x47, 0x63, 0x6a, 0xf9, 0x56, 0x46, 0xa8, 0x2a, 0x4a, 0x78, 0x99,
+		0x3a, 0x75, 0x74, 0x86, 0x65, 0xc1, 0x76, 0xb6, 0x96, 0xd6, 0x89, 0x85, 0xc9, 0xf5, 0x95, 0xb4,
+		0xc7, 0xf7, 0x8a, 0x97, 0xb8, 0x73, 0xb7, 0xd8, 0xd9, 0x87, 0xa7, 0x7a, 0x48, 0x82, 0x84, 0xea,
+		0xf4, 0xa6, 0xc5, 0x5a, 0x94, 0xa4, 0xc6, 0x92, 0xc3, 0x68, 0xb5, 0xc8, 0xe4, 0xe5, 0xe6, 0xe9,
+		0xa2, 0xa3, 0xe3, 0xc2, 0x66, 0x67, 0x93, 0xaa, 0xd4, 0xd5, 0xe7, 0xf8, 0x88, 0x9a, 0xd7, 0x77,
+		0xc4, 0x64, 0xe2, 0x98, 0xa5, 0xca, 0xda, 0xe8, 0xf3, 0xf6, 0xa9, 0xb2, 0xb3, 0xf2, 0xd2, 0x83,
+		0xba, 0xd3, 0xff, 0xff,
+	}, {
+		0, 0, 6, 2, 1, 3, 3, 2, 5, 1, 2, 2, 8, 10, 0, 117,
+		0x04, 0x05, 0x03, 0x06, 0x02, 0x07, 0x01, 0x08, 0x09, 0x12, 0x13, 0x14, 0x11, 0x15, 0x0a, 0x16,
+		0x17, 0xf0, 0x00, 0x22, 0x21, 0x18, 0x23, 0x19, 0x24, 0x32, 0x31, 0x25, 0x33, 0x38, 0x37, 0x34,
+		0x35, 0x36, 0x39, 0x79, 0x57, 0x58, 0x59, 0x28, 0x56, 0x78, 0x27, 0x41, 0x29, 0x77, 0x26, 0x42,
+		0x76, 0x99, 0x1a, 0x55, 0x98, 0x97, 0xf9, 0x48, 0x54, 0x96, 0x89, 0x47, 0xb7, 0x49, 0xfa, 0x75,
+		0x68, 0xb6, 0x67, 0x69, 0xb9, 0xb8, 0xd8, 0x52, 0xd7, 0x88, 0xb5, 0x74, 0x51, 0x46, 0xd9, 0xf8,
+		0x3a, 0xd6, 0x87, 0x45, 0x7a, 0x95, 0xd5, 0xf6, 0x86, 0xb4, 0xa9, 0x94, 0x53, 0x2a, 0xa8, 0x43,
+		0xf5, 0xf7, 0xd4, 0x66, 0xa7, 0x5a, 0x44, 0x8a, 0xc9, 0xe8, 0xc8, 0xe7, 0x9a, 0x6a, 0x73, 0x4a,
+		0x61, 0xc7, 0xf4, 0xc6, 0x65, 0xe9, 0x72, 0xe6, 0x71, 0x91, 0x93, 0xa6, 0xda, 0x92, 0x85, 0x62,
+		0xf3, 0xc5, 0xb2, 0xa4, 0x84, 0xba, 0x64, 0xa5, 0xb3, 0xd2, 0x81, 0xe5, 0xd3, 0xaa, 0xc4, 0xca,
+		0xf2, 0xb1, 0xe4, 0xd1, 0x83, 0x63, 0xea, 0xc3, 0xe2, 0x82, 0xf1, 0xa3, 0xc2, 0xa1, 0xc1, 0xe3,
+		0xa2, 0xe1, 0xff, 0xff,
+	},
+}
+
+// canonHasLowbits tells if a CRW file has a part with the two low bits of each sample.
+func (lr *libRaw) canonHasLowbits() bool {
+	lr.source.input.seek(0, 0)
+	var test [0x4000]byte
+	lr.source.input.read(test[:])
+	found := true
+	for i := 540; i < len(test)-1; i++ {
+		if test[i] == 0xff {
+			if test[i+1] != 0 {
+				return true
+			}
+			found = false
+		}
+	}
+	return found
+}
+
+// crwInitTables makes the decoders for the first and for the other samples of a block of a CRW file.
+//
+// Parameters:
+//   - table: the number of the table.
+func crwInitTables(table uint32) (first, other []uint16) {
+	table = min(table, 2)
+	return makeDecoder(crwFirstTrees[table][:]), makeDecoder(crwOtherTrees[table][:])
+}
+
+// canonLoadRaw decodes the raw data of a CRW file: blocks of 64 differences.
+func (lr *libRaw) canonLoadRaw() {
+	first, other := crwInitTables(lr.unpacker.tiffCompress)
+	lowbits := lr.canonHasLowbits()
+	in, width := lr.source.input, lr.sizes.rawWidth
+	start := int64(540)
+	if lowbits {
+		start += int64(lr.sizes.rawHeight * width / 4)
+	} else {
+		lr.color.maximum = 0x3ff
+	}
+	in.seek(start, 0)
+	lr.unpacker.zeroAfterFf = 1
+	lr.resetBits()
+	carry, count := 0, 0
+	var base [2]int
+	for row := 0; row < lr.sizes.rawHeight; row += 8 {
+		pixel := lr.rawData.rawImage[row*width:]
+		blocks := min(8, lr.sizes.rawHeight-row) * width >> 6
+		for block := range blocks {
+			var diffs [64]int
+			huff := first
+			for i := 0; i < 64; i++ {
+				leaf := lr.gethuff(huff)
+				huff = other
+				if leaf == 0 && i > 0 {
+					break
+				}
+				if leaf == 0xff {
+					continue
+				}
+				i += leaf >> 4
+				length := leaf & 15
+				if length == 0 {
+					continue
+				}
+				diff := signExtend(int(lr.getbits(length)), length)
+				if i < 64 {
+					diffs[i] = diff
+				}
+			}
+			diffs[0] += carry
+			carry = diffs[0]
+			for i, d := range diffs {
+				if count%width == 0 {
+					base = [2]int{512, 512}
+				}
+				count++
+				base[i&1] += d
+				v := uint16(base[i&1])
+				pixel[block<<6+i] = v
+				if v>>10 != 0 {
+					lr.derror()
+				}
+			}
+		}
+		if lowbits {
+			save := in.tell()
+			in.seek(int64(26+row*width/4), 0)
+			at := 0
+			for range width * 2 {
+				c := in.getChar()
+				for r := 0; r < 8; r += 2 {
+					v := int(pixel[at])<<2 + c>>r&3
+					if width == 2672 && v < 512 {
+						v += 2
+					}
+					pixel[at] = uint16(v)
+					at++
+				}
+			}
+			in.seek(save, 0)
+		}
+	}
+}
+
+// canonSrawLoadRaw decodes the small raw files of Canon cameras, that have brightness and color differences.
+func (lr *libRaw) canonSrawLoadRaw() {
+	if lr.image == nil {
+		panic(errCorrupt)
+	}
+	var jh jhead
+	if !lr.ljpegStart(&jh, false) || jh.clrs < 4 {
+		return
+	}
+	jh.wide >>= 1
+	jwide := jh.wide * jh.clrs
+	if jwide < 32 || jwide > 65535 {
+		panic(errCorrupt)
+	}
+	width, height := lr.sizes.width, lr.sizes.height
+	if lr.unpacker.loadFlags&256 != 0 {
+		width, height = lr.sizes.rawWidth, lr.sizes.rawHeight
+	}
+	pixels := lr.image
+	lights := jh.clrs - 2 // The number of brightness samples in a group.
+	var line []uint16
+	jrow, jcol, end := 0, 0, 0
+	for slice := 0; slice <= int(lr.unpacker.cr2Slice[0]); slice++ {
+		start := end
+		end += int(lr.unpacker.cr2Slice[1]) * 2 / jh.clrs
+		if lr.unpacker.cr2Slice[0] == 0 || end > lr.sizes.rawWidth-1 {
+			end = lr.sizes.rawWidth &^ 1
+		}
+		for row := 0; row < height; row += jh.clrs>>1 - 1 {
+			for col := start; col < end; col, jcol = col+2, jcol+jh.clrs {
+				jcol %= jwide
+				if jcol == 0 {
+					line = lr.ljpegRow(jrow, &jh)
+					jrow++
+				}
+				if col >= width {
+					continue
+				}
+				at := row*width + col
+				for c := range lights {
+					if i := at + c>>1*width + c&1; i < len(pixels) {
+						pixels[i][0] = line[jcol+c]
+					}
+				}
+				pixels[at][1] = line[jcol+lights] - 16384
+				pixels[at][2] = line[jcol+lights+1] - 16384
+			}
+		}
+	}
+	lr.interpolateSraw(width, height, jh.sraw>>1 != 0)
+	lr.srawToRGB(pixels[:width*height], jh.sraw)
+	lr.color.maximum = 0x3fff
+}
+
+// interpolateSraw calculates the color differences between the pixels that have them.
+//
+// Parameters:
+//   - width: the width of the picture.
+//   - height: the height of the picture.
+//   - rows: true if only each second row has color differences.
+func (lr *libRaw) interpolateSraw(width, height int, rows bool) {
+	mean := func(a, b uint16) uint16 { return uint16((int(int16(a)) + int(int16(b)) + 1) >> 1) }
+	for row := range height {
+		at := row * width
+		line := lr.image[at:][:width]
+		if rows && row&1 != 0 {
+			for col := 0; col < width; col += 2 {
+				for c := 1; c < 3; c++ {
+					line[col][c] = lr.image[at+col-width][c]
+					if row < height-1 {
+						line[col][c] = mean(line[col][c], lr.image[at+col+width][c])
+					}
+				}
+			}
+		}
+		for col := 1; col < width; col += 2 {
+			for c := 1; c < 3; c++ {
+				line[col][c] = line[col-1][c]
+				if col < width-1 {
+					line[col][c] = mean(line[col][c], line[col+1][c])
+				}
+			}
+		}
+	}
+}
+
+// srawToRGB changes the pixels of a small Canon file from brightness and color differences to RGB.
+//
+// Parameters:
+//   - pixels: the pixels.
+//   - sraw: the number of brightness samples in a group, minus one.
+func (lr *libRaw) srawToRGB(pixels [][4]uint16, sraw int) {
+	var version [3]int
+	digits := strings.IndexFunc(lr.color.model2, func(r rune) bool { return r >= '0' && r <= '9' })
+	if digits >= 0 {
+		for i, part := range strings.SplitN(lr.color.model2[digits:], ".", 3) {
+			version[i] = atoi(part)
+		}
+	}
+	camera := lr.ident.uniqueId
+	hue := (sraw + 1) << 2
+	if camera >= 0x80000281 || camera == 0x80000218 && (version[0]*1000+version[1])*1000+version[2] > 1000006 {
+		hue = sraw << 1
+	}
+	newColors := camera == 0x80000218 || camera == 0x80000250 || camera == 0x80000261 || camera == 0x80000281 || camera == 0x80000287
+	for i := range pixels {
+		p := &pixels[i]
+		y, cb, cr := int(int16(p[0])), int(int16(p[1])), int(int16(p[2]))
+		var rgb [3]int
+		if newColors {
+			cb, cr = int(int16(cb<<2+hue)), int(int16(cr<<2+hue))
+			rgb = [3]int{y + (50*cb+22929*cr)>>14, y + (-5640*cb-11751*cr)>>14, y + (29040*cb-101*cr)>>14}
+		} else {
+			if camera < 0x80000218 {
+				y = int(int16(y - 512))
+			}
+			rgb = [3]int{y + cr, y + (-778*cb-cr<<11)>>12, y + cb}
+		}
+		for c := range rgb {
+			p[c] = uint16(clip15(rgb[c] * int(lr.unpacker.srawMul[c]) >> 10))
+		}
+	}
+}
