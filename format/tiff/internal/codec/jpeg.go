@@ -18,7 +18,6 @@ package codec
 
 import (
 	"bytes"
-	"encoding/binary"
 	"fmt"
 	"slices"
 
@@ -26,6 +25,7 @@ import (
 
 	"github.com/avsuite-go/picturemagic/format"
 	"github.com/avsuite-go/picturemagic/format/internal/bitio"
+	"github.com/avsuite-go/picturemagic/format/internal/jpegfile"
 )
 
 // JPEGOptions has the settings that only the JPEG method uses.
@@ -42,72 +42,16 @@ type JPEGOptions struct {
 	CommonQuantTables, CommonHuffmanTables bool
 }
 
-// These are markers of JPEG.
-const (
-	markerDHT   = 0xc4
-	markerSOI   = 0xd8
-	markerEOI   = 0xd9
-	markerSOS   = 0xda
-	markerDQT   = 0xdb
-	markerAPP0  = 0xe0
-	markerAPP14 = 0xee
-)
-
 // ycck is the number in the marker of Adobe for the color space YCCK.
 const ycck = 2
 
 // maxScans is the limit for the scans of a progressive picture. More scans only waste time.
 const maxScans = 200
 
-// jpegSegments divides the start of a JPEG file into its segments. A segment starts with its marker. The segment SOS and all bytes
-// after it are not in the list, but in the second result.
-//
-// Parameters:
-//   - data: the file.
-func jpegSegments(data []byte) (list [][]byte, scan []byte) {
-	for len(data) >= 2 && data[0] == 0xff {
-		n := 2
-		switch data[1] {
-		case 0xff: // A byte without a function before the marker.
-			data = data[1:]
-			continue
-		case markerSOS:
-			return list, data
-		case markerSOI, markerEOI:
-		default:
-			if len(data) < 4 {
-				return list, nil
-			}
-			n = min(2+int(binary.BigEndian.Uint16(data[2:])), len(data))
-		}
-		list, data = append(list, data[:n]), data[n:]
-	}
-	return list, nil
-}
-
-// jpegFile returns a complete JPEG file. It puts the common tables at the start of the block.
-//
-// Parameters:
-//   - tables: the value of the tag JPEGTables, or nil.
-//   - src: the data of the block.
-func jpegFile(tables, src []byte) []byte {
-	segments, _ := jpegSegments(tables)
-	if len(segments) == 0 || len(src) < 2 {
-		return src
-	}
-	file := []byte{0xff, markerSOI}
-	for _, s := range segments {
-		if s[1] != markerSOI && s[1] != markerEOI {
-			file = append(file, s...)
-		}
-	}
-	return append(file, src[2:]...)
-}
-
 // decodeJPEG reads a JPEG file. It gives the samples as they are in the file, or changes YCbCr to RGB.
 func decodeJPEG(b *Block, dst, src []byte) error {
 	failed := func(err error) error { return fmt.Errorf("the JPEG data: %w (%v)", format.ErrCorrupt, err) }
-	d := jpeg.NewDecoder(jpegFile(b.JPEG.Tables, src))
+	d := jpeg.NewDecoder(jpegfile.Join(b.JPEG.Tables, src))
 	h, err := d.ReadHeader()
 	if err != nil {
 		return failed(err)
@@ -191,7 +135,7 @@ func ycckToCMYK(pixels []byte) {
 // Parameters:
 //   - marker: the marker of the segment.
 func (o *JPEGOptions) isCommon(marker byte) bool {
-	return marker == markerDQT && o.CommonQuantTables || marker == markerDHT && o.CommonHuffmanTables
+	return marker == jpegfile.DQT && o.CommonQuantTables || marker == jpegfile.DHT && o.CommonHuffmanTables
 }
 
 // compressJPEG returns a complete JPEG file for some rows of samples.
@@ -244,13 +188,8 @@ func encodeJPEG(b *Block, dst *bytes.Buffer, src []byte) error {
 	if err != nil {
 		return err
 	}
-	segments, scan := jpegSegments(file)
-	for _, s := range segments {
-		if m := s[1]; m != markerAPP0 && m != markerAPP14 && !b.JPEG.isCommon(m) {
-			dst.Write(s)
-		}
-	}
-	dst.Write(scan)
+	_, picture := jpegfile.Split(file, b.JPEG.isCommon)
+	dst.Write(picture)
 	return nil
 }
 
@@ -264,12 +203,6 @@ func (b *Block) JPEGTables() ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	tables := []byte{0xff, markerSOI}
-	segments, _ := jpegSegments(file)
-	for _, s := range segments {
-		if b.JPEG.isCommon(s[1]) {
-			tables = append(tables, s...)
-		}
-	}
-	return append(tables, 0xff, markerEOI), nil
+	tables, _ := jpegfile.Split(file, b.JPEG.isCommon)
+	return tables, nil
 }
