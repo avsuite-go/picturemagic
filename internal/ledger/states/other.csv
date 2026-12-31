@@ -18,3 +18,4 @@ format,EMF,partial,,"Refer to format/metafile/DETAILS.md. The C program reads th
 format,DOT,done,,"The reader is in the module media and uses Graphviz as a WebAssembly module"
 format,GV,done,,"The reader is in the module media. It is the same as that of DOT"
 format,DJVU,partial,,"The reader is in the module media. Layers with the compression MMR are not supported"
+format,PANGO,partial,,"No shaping, no text from right to left, and no slanted letters from an upright font"
