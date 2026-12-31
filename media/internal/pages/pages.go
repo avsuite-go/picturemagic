@@ -11,7 +11,7 @@
 // "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the License for the specific
 // language governing permissions and limitations under the License.
 
-// Package pages makes images from the pages of a PDF document. The readers for PDF and PostScript use it.
+// Package pages makes images from the pages of a PDF document. The readers of documents use it.
 package pages
 
 import (
@@ -47,6 +47,31 @@ type Document struct {
 	Finish        func(m *raster.Image, bounds [4]float64)
 	Transparent   bool // The pages can contain transparent parts that the library does not draw correctly on a transparent page.
 	NoAnnotations bool // The images do not have notes and form fields.
+}
+
+// Drawn draws the pages of a document that a different package of this module made. The images have the size of the pages.
+//
+// Parameters:
+//   - document: the PDF file.
+//   - o: the options.
+func Drawn(document []byte, o *format.DecodeOptions) ([]*raster.Image, error) {
+	file, err := reader.Open(document)
+	if err != nil {
+		return nil, err
+	}
+	d := Document{Document: file, Options: o, Resolution: Density(o), Transparent: true, Finish: func(*raster.Image, [4]float64) {}}
+	d.Bounds = func(number int) (box [4]float64, err error) {
+		page, err := file.Page(number)
+		if err != nil {
+			return box, err
+		}
+		list, _ := reader.ToArray(page.Get("MediaBox"))
+		for i := range min(len(list), len(box)) {
+			box[i], _ = reader.ToFloat(list[i])
+		}
+		return box, nil
+	}
+	return d.Images()
 }
 
 // Images draws the pages. It draws only those that the user selected. The others are images with one pixel, as in ImageMagick.

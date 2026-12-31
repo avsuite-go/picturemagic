@@ -46,7 +46,7 @@ type Options struct {
 //   - o: the options.
 func Document(program io.Reader, o Options) ([]byte, error) {
 	in := postscript.New(o.Limits)
-	p := &painter{in: in, Document: pdffile.New(), canvas: newCanvas(), faces: map[*postscript.Dict]*face{},
+	p := &painter{in: in, Document: pdffile.New(), Canvas: pdffile.NewCanvas(), faces: map[*postscript.Dict]*face{},
 		patterns: map[*postscript.Dict]*pattern{}, maps: map[*postscript.Dict]*characterMap{},
 		numbered: map[*postscript.Dict]*numbered{}, box: o.Box, pixel: o.Pixel}
 	if err := p.reset(); err != nil {
@@ -69,7 +69,7 @@ func Document(program io.Reader, o Options) ([]byte, error) {
 		return nil, fmt.Errorf("PostScript error: %w", err)
 	}
 	if p.Pages() == 0 {
-		p.Page(p.canvas.finish(), p.box)
+		p.Page(p.Canvas.Finish(), p.box)
 	}
 	return p.File(), nil
 }
@@ -78,13 +78,13 @@ func Document(program io.Reader, o Options) ([]byte, error) {
 type state struct {
 	matrix shape.Matrix
 	path   shape.Path
-	clip   *clip
+	clip   *pdffile.Clip
 	paint  paint
 	shape.Pen
 	font  *postscript.Dict
 	other map[postscript.Name]postscript.Object // The values of settings without an effect. No code changes the map itself.
 	fixed bool                                  // The program cannot change the color, because it draws the shape of a letter or a pattern.
-	clips []*clip                               // The areas from "clipsave".
+	clips []*pdffile.Clip                       // The areas from "clipsave".
 	null  bool                                  // Nothing is visible.
 }
 
@@ -97,7 +97,7 @@ type saved struct {
 // painter executes the graphics operators of a program.
 type painter struct {
 	*pdffile.Document
-	*canvas
+	*pdffile.Canvas
 	state
 	in       *postscript.Interpreter
 	stack    []saved
@@ -173,7 +173,7 @@ func (p *painter) visible() bool {
 	if s, ok := p.paint.space.(patternSpace); ok && p.paint.pattern == nil && s.space == nil {
 		return false
 	}
-	p.canvas.limit(p.clip)
+	p.Canvas.Limit(p.clip)
 	return true
 }
 
@@ -182,8 +182,8 @@ func (p *painter) visible() bool {
 // Parameters:
 //   - before: the size of the text before the operator.
 func (p *painter) painted(before int) error {
-	p.marked = true
-	return p.in.Use(max(len(p.commands)-before, 0))
+	p.Marked = true
+	return p.in.Use(max(len(p.Commands)-before, 0))
 }
 
 // fill paints the area in a path.
@@ -192,17 +192,12 @@ func (p *painter) painted(before int) error {
 //   - area: the path.
 //   - evenOdd: an area with an even number of lines around it is not a part of the path.
 func (p *painter) fill(area *shape.Path, evenOdd bool) error {
-	before := len(p.commands)
+	before := len(p.Commands)
 	if len(area.Segments) == 0 || !p.visible() {
 		return nil
 	}
-	p.set(&p.top().fill, p.paint.command(p.Document, false))
-	p.canvas.trace(area)
-	if evenOdd {
-		p.commands = append(p.commands, "f*\n"...)
-	} else {
-		p.commands = append(p.commands, "f\n"...)
-	}
+	p.Set(&p.Top().Fill, p.paint.command(p.Document, false))
+	p.Fill(area, evenOdd)
 	return p.painted(before)
 }
 
@@ -212,7 +207,7 @@ func (p *painter) fill(area *shape.Path, evenOdd bool) error {
 //   - line: the path.
 //   - m: the matrix for the shape of the pen.
 func (p *painter) stroke(line *shape.Path, m shape.Matrix) error {
-	before := len(p.commands)
+	before := len(p.Commands)
 	scale := math.Sqrt(math.Abs(m.Determinant()))
 	if len(line.Segments) == 0 || scale == 0 || math.IsNaN(scale) || math.IsInf(scale, 0) || !p.visible() {
 		return nil
@@ -224,7 +219,7 @@ func (p *painter) stroke(line *shape.Path, m shape.Matrix) error {
 		}
 		return p.fill(line.Outline(m, &pen), false)
 	}
-	p.set(&p.top().stroke, p.paint.command(p.Document, true))
+	p.Set(&p.Top().Stroke, p.paint.command(p.Document, true))
 	pen := fmt.Appendf(nil, "%s w %d J %d j %s M [", pdffile.Number(p.Width*scale), p.Cap, p.Join, pdffile.Number(max(p.Miter, 1)))
 	total := 0.0
 	for _, v := range p.Dash {
@@ -236,9 +231,9 @@ func (p *painter) stroke(line *shape.Path, m shape.Matrix) error {
 		}
 	}
 	pen = append(append(pen, "] "...), pdffile.Number(p.DashStart*scale)...)
-	p.set(&p.top().pen, string(append(pen, " d"...)))
-	p.canvas.trace(line)
-	p.commands = append(p.commands, "S\n"...)
+	p.Set(&p.Top().Pen, string(append(pen, " d"...)))
+	p.Trace(line)
+	p.Commands = append(p.Commands, "S\n"...)
 	return p.painted(before)
 }
 
@@ -248,12 +243,7 @@ func (p *painter) stroke(line *shape.Path, m shape.Matrix) error {
 //   - area: the area.
 //   - evenOdd: refer to [painter.fill].
 func (p *painter) limitTo(area shape.Path, evenOdd bool) {
-	depth := 1
-	if p.clip != nil {
-		depth += p.clip.depth
-	}
-	area.Segments = slices.Clip(area.Segments)
-	p.clip = &clip{before: p.clip, path: &area, evenOdd: evenOdd, depth: depth}
+	p.clip = p.clip.Within(area, evenOdd)
 }
 
 // maxClips is the largest number of areas that limit each other. More of them than that are not necessary for a picture.
@@ -269,12 +259,12 @@ func (p *painter) within(m shape.Matrix, fixed bool, run func() error) ([]byte, 
 	if p.depth >= maxDepth {
 		return nil, postscript.ErrLimitCheck
 	}
-	page, hidden, stack, before := p.canvas, p.hidden, p.stack, p.state
+	page, hidden, stack, before := p.Canvas, p.hidden, p.stack, p.state
 	p.depth++
-	p.canvas, p.hidden, p.stack = newCanvas(), 0, slices.Clip(stack)
+	p.Canvas, p.hidden, p.stack = pdffile.NewCanvas(), 0, slices.Clip(stack)
 	defer func() {
 		p.depth--
-		p.canvas, p.hidden, p.stack, p.state = page, hidden, stack, before
+		p.Canvas, p.hidden, p.stack, p.state = page, hidden, stack, before
 	}()
 	if err := p.reset(); err != nil {
 		return nil, err
@@ -283,7 +273,7 @@ func (p *painter) within(m shape.Matrix, fixed bool, run func() error) ([]byte, 
 	if err := run(); err != nil {
 		return nil, err
 	}
-	return p.canvas.finish(), nil
+	return p.Canvas.Finish(), nil
 }
 
 // showPage ends the current page.
@@ -297,16 +287,16 @@ func (p *painter) showPage(keep bool) error {
 	if p.Pages() >= maxPages {
 		return postscript.ErrLimitCheck
 	}
-	text := p.canvas.finish()
+	text := p.Canvas.Finish()
 	p.Page(text, p.box)
-	marked := p.marked
-	p.canvas = newCanvas()
+	marked := p.Marked
+	p.Canvas = pdffile.NewCanvas()
 	if keep {
-		p.commands, p.marked = bytes.Clone(text), marked
+		p.Commands, p.Marked = bytes.Clone(text), marked
 		if err := p.in.Use(len(text)); err != nil {
 			return err
 		}
-		p.commands = append([]byte("q\n"), append(p.commands, "Q\n"...)...)
+		p.Commands = append([]byte("q\n"), append(p.Commands, "Q\n"...)...)
 		return nil
 	}
 	return p.reset()

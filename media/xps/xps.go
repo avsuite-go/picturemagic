@@ -24,7 +24,6 @@ import (
 	"github.com/avsuite-go/picturemagic/media/internal/pages"
 	"github.com/avsuite-go/picturemagic/media/internal/xps"
 	"github.com/avsuite-go/picturemagic/raster"
-	"github.com/go-pdfkit/reader"
 )
 
 // maxPictures is the largest number of bytes for all pictures in a document.
@@ -54,21 +53,5 @@ func decode(s *format.Source, o *format.DecodeOptions) ([]*raster.Image, error) 
 	if err != nil {
 		return nil, err
 	}
-	file, err := reader.Open(document)
-	if err != nil {
-		return nil, err
-	}
-	d := pages.Document{Document: file, Options: o, Resolution: resolution, Transparent: true, Finish: func(*raster.Image, [4]float64) {}}
-	d.Bounds = func(number int) (box [4]float64, err error) {
-		page, err := file.Page(number)
-		if err != nil {
-			return box, err
-		}
-		list, _ := reader.ToArray(page.Get("MediaBox"))
-		for i := range min(len(list), len(box)) {
-			box[i], _ = reader.ToFloat(list[i])
-		}
-		return box, nil
-	}
-	return d.Images()
+	return pages.Drawn(document, o)
 }

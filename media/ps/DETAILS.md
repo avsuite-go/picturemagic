@@ -7,7 +7,7 @@ EPSF, EPSI, EPI, EPT, EPT2 and EPT3.
 
 1. `comments.go` reads the comments at the start of the file: the size, the resolution and the profiles.
 2. `internal/postscript` executes the program. It is an interpreter for the levels 1 to 3 of the language.
-3. `internal/postscript/draw` has the operators that draw. They write a PDF document in the memory.
+3. `internal/postscript/draw` has the operators that draw. They use the package `internal/pdffile` to write a PDF document in the memory.
 4. `internal/pages` draws the pages of this document. The [PDF reader](../pdf/DETAILS.md) uses the same package and library.
 
 ## Structure of the interpreter
@@ -18,7 +18,6 @@ EPSF, EPSI, EPI, EPT, EPT2 and EPT3.
 | `file.go`, `filter.go`, `lzw.go` | The files and the filters for compressed data. |
 | `operators_*.go` | The operators of the language. |
 | `draw/painter.go`, `draw/operators.go` | The graphics state and its operators. |
-| `draw/canvas.go` | Writes the commands for a page. The package `internal/pdffile` writes the PDF document. |
 | `draw/color.go`, `draw/pattern.go`, `draw/image.go` | Color spaces, patterns, shadings and pictures. |
 | `draw/font.go`, `draw/face.go`, `draw/text.go`, `draw/cid.go` | Fonts and text. |
 

@@ -1,6 +1,6 @@
 # PictureMagic with more formats
 
-This directory has a second version of the PictureMagic program. It also reads the pictures of current telephones and websites, and the pages of PDF, PostScript and XPS documents. It writes HEIC and AVIF files.
+This directory has a second version of the PictureMagic program. It also reads the pictures of current telephones and websites, and the pages of PDF, PostScript, XPS and PCL documents. It writes HEIC and AVIF files.
 
 ## What it can do
 
@@ -9,6 +9,7 @@ This directory has a second version of the PictureMagic program. It also reads t
 - **AVCI**, an older format of some cameras.
 - **PDF** and Adobe Illustrator documents. Each page becomes a picture.
 - **XPS** documents from Windows.
+- **PCL** files, which programs send to laser printers.
 - **PostScript** and **EPS** documents. You do not need Ghostscript.
 
 It also reads animations and transparent pictures in the first two formats.

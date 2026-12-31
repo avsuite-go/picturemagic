@@ -19,10 +19,7 @@ import (
 
 	"github.com/avsuite-go/picturemagic/media/internal/postscript"
 	"github.com/avsuite-go/picturemagic/media/internal/shape"
-	"github.com/go-opentype/fonts/arimo"
-	"github.com/go-opentype/fonts/cousine"
-	"github.com/go-opentype/fonts/dejavusans"
-	"github.com/go-opentype/fonts/tinos"
+	"github.com/avsuite-go/picturemagic/media/internal/typeface"
 	"github.com/go-pdfkit/pdffont"
 )
 
@@ -150,15 +147,15 @@ func (p *painter) substitute(name postscript.Name) (*postscript.Dict, error) {
 	var files [4][]byte
 	switch {
 	case has("symbol"):
-		table, files = readSymbols(symbolNames), [4][]byte{dejavusans.TTF, dejavusans.BoldTTF, dejavusans.ItalicTTF, dejavusans.BoldItalicTTF}
+		table, files = readSymbols(typeface.SymbolNames), typeface.Files(typeface.Symbols)
 	case has("dingbat"):
-		table, files = readSymbols(dingbatNames), [4][]byte{dejavusans.TTF, dejavusans.TTF, dejavusans.TTF, dejavusans.TTF}
+		style, table, files = 0, readSymbols(dingbatNames), typeface.Files(typeface.Symbols)
 	case has("helvetica", "arial", "sans", "univers", "frutiger", "futura", "verdana", "avantgarde", "gothic", "myriad", "optima", "swiss"):
-		files = [4][]byte{arimo.TTF, arimo.Bold, arimo.Italic, arimo.BoldItalic}
+		files = typeface.Files(typeface.Sans)
 	case has("times", "roman", "serif", "palatino", "book", "garamond", "georgia", "century", "charter", "minion", "utopia", "chancery"):
-		files = [4][]byte{tinos.TTF, tinos.Bold, tinos.Italic, tinos.BoldItalic}
+		files = typeface.Files(typeface.Serif)
 	default: // This is also the choice of Ghostscript.
-		files = [4][]byte{cousine.TTF, cousine.Bold, cousine.Italic, cousine.BoldItalic}
+		files = typeface.Files(typeface.Mono)
 	}
 	f, err := newFace(files[style], 1000)
 	if err != nil {

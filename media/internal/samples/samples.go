@@ -68,6 +68,38 @@ func (p *Picture) Reduce(columns, rows int) *Picture {
 	return small
 }
 
+// ReduceVisible is the same as [Picture.Reduce] for a picture with alpha values. A transparent pixel has no effect on the average color.
+//
+// Parameters:
+//   - shades: the alpha values. The picture has the same size.
+//   - columns, rows: the size of a block.
+func (p *Picture) ReduceVisible(shades *Picture, columns, rows int) (colors, alpha *Picture) {
+	alpha = shades.Reduce(columns, rows)
+	colors = &Picture{alpha.Width, alpha.Height, p.Components, make([]byte, alpha.Width*alpha.Height*p.Components)}
+	sums := make([]int, p.Components)
+	for y := range alpha.Height {
+		for x := range alpha.Width {
+			clear(sums)
+			total := 0
+			for v := y * rows; v < min((y+1)*rows, p.Height); v++ {
+				for u := x * columns; u < min((x+1)*columns, p.Width); u++ {
+					weight := int(shades.Pix[v*p.Width+u])
+					total += weight
+					for c := range sums {
+						sums[c] += weight * int(p.Pix[(v*p.Width+u)*p.Components+c])
+					}
+				}
+			}
+			for c, sum := range sums {
+				if total > 0 {
+					colors.Pix[(y*alpha.Width+x)*p.Components+c] = byte((sum + total/2) / total)
+				}
+			}
+		}
+	}
+	return colors, alpha
+}
+
 // JPEG decompresses a JPEG picture. If the data is not complete, the remaining part is black.
 //
 // Parameters:
