@@ -1,0 +1,294 @@
+// Copyright 1999 ImageMagick Studio LLC, a non-profit organization dedicated to making software imaging solutions freely
+// available.
+// Copyright 2026 The PictureMagic authors
+//
+// Licensed under the ImageMagick License (the "License"); you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//	https://imagemagick.org/license/
+//
+// Unless required by applicable law or agreed to in writing, software distributed under the License is distributed on an
+// "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the License for the specific
+// language governing permissions and limitations under the License.
+
+// Package pages makes images from the pages of a PDF document. The readers for PDF and PostScript use it.
+package pages
+
+import (
+	"fmt"
+	"image/color"
+	"math"
+	"strconv"
+	"strings"
+
+	"github.com/avsuite-go/picturemagic/format"
+	"github.com/avsuite-go/picturemagic/geometry"
+	"github.com/avsuite-go/picturemagic/raster"
+	"github.com/avsuite-go/picturemagic/transform"
+	library "github.com/go-gfx/gfx/raster"
+	"github.com/go-pdfkit/reader"
+	"github.com/go-pdfkit/render"
+)
+
+// Points is the number of units of a document in an inch. It is also the usual resolution.
+const Points = 72
+
+// maxPages is the largest number of pages.
+const maxPages = 1 << 16
+
+// maxParts is the largest number of parts of a page that the search for pictures examines.
+const maxParts = 1 << 12
+
+// Document is an open file with the settings for its pages.
+type Document struct {
+	*reader.Document
+	Options    *format.DecodeOptions
+	Resolution raster.Resolution
+	// Bounds selects the rectangle of a page that becomes the image, and returns it as the left, lower, right and upper position.
+	Bounds func(page int) ([4]float64, error)
+	// Finish adds the properties of the file to the image of a page.
+	Finish        func(m *raster.Image, bounds [4]float64)
+	NoAnnotations bool // The images do not have notes and form fields.
+}
+
+// Images draws the pages. It draws only those that the user selected. The others are images with one pixel, as in ImageMagick.
+func (d *Document) Images() ([]*raster.Image, error) {
+	count := d.PageCount()
+	if count == 0 || count > maxPages {
+		return nil, fmt.Errorf("the document has %d pages", count)
+	}
+	selected := selection(d.Options.Scenes)
+	images := make([]*raster.Image, count)
+	var err error
+	for i := range images {
+		if selected(i) {
+			images[i], err = d.page(i + 1)
+		} else {
+			images[i], err = d.Options.NewImage(1, 1, raster.SRGB)
+		}
+		if err != nil {
+			return nil, fmt.Errorf("page %d: %w", i+1, err)
+		}
+	}
+	return images, nil
+}
+
+// Density returns the number of pixels in an inch from the setting "density".
+func Density(o *format.DecodeOptions) raster.Resolution {
+	r := raster.Resolution{X: Points, Y: Points}
+	text, _ := o.Defines.Get("density")
+	g, flags := geometry.Parse(text)
+	if flags.Has(geometry.HasWidth) && g.Rho > 0 {
+		r.X, r.Y = g.Rho, g.Rho
+	}
+	if flags.Has(geometry.HasHeight) && g.Sigma > 0 {
+		r.Y = g.Sigma
+	}
+	return r
+}
+
+// selection returns a function that tells if the user selected an image.
+//
+// Parameters:
+//   - scenes: the list, such as "0,2-4". If it is empty or has other forms, all images are selected.
+func selection(scenes string) func(i int) bool {
+	type span struct{ first, last int }
+	var list []span
+	for part := range strings.SplitSeq(scenes, ",") {
+		start, end, found := strings.Cut(part, "-")
+		if !found {
+			end = start
+		}
+		first, err := strconv.ParseUint(start, 10, 31)
+		last, err2 := strconv.ParseUint(end, 10, 31)
+		if err != nil || err2 != nil {
+			return func(int) bool { return true }
+		}
+		list = append(list, span{int(min(first, last)), int(max(first, last))})
+	}
+	return func(i int) bool {
+		for _, s := range list {
+			if s.first <= i && i <= s.last {
+				return true
+			}
+		}
+		return false
+	}
+}
+
+// page draws a page.
+//
+// Parameters:
+//   - number: the number of the page. The first page has the number 1.
+func (d *Document) page(number int) (*raster.Image, error) {
+	bounds, err := d.Bounds(number)
+	if err != nil {
+		return nil, err
+	}
+	larger := max(d.Resolution.X, d.Resolution.Y) // The library has only one resolution.
+	inches := func(v float64) float64 { return v / Points }
+	width, height := math.Ceil(inches(bounds[2]-bounds[0])*larger), math.Ceil(inches(bounds[3]-bounds[1])*larger)
+	if err := d.Options.Reserve(1, int(min(width, math.MaxInt32)), int(min(height, math.MaxInt32)), 4); err != nil {
+		return nil, err
+	}
+	draw := func(background color.RGBA) (*library.Image, error) {
+		return render.Page(d.Document, number, render.Options{
+			DPI: larger, Background: &background, MaxPixels: math.MaxInt, MaxBytes: maxMemory(int(width) * int(height)),
+			NoAnnotations: d.NoAnnotations,
+		})
+	}
+	var drawn, light *library.Image
+	if d.hasPictures(number) {
+		if drawn, err = draw(color.RGBA{A: math.MaxUint8}); err == nil {
+			light, err = draw(color.RGBA{math.MaxUint8, math.MaxUint8, math.MaxUint8, math.MaxUint8})
+		}
+		if err == nil {
+			restoreAlpha(drawn.Pix, light.Pix)
+		}
+	} else {
+		drawn, err = draw(color.RGBA{})
+	}
+	if err != nil {
+		return nil, err
+	}
+	m, err := d.Options.NewImage(drawn.W, drawn.H, raster.SRGB, raster.Alpha)
+	if err != nil {
+		return nil, err
+	}
+	copyPixels(m, drawn.Pix)
+	if m, err = d.fit(m, inches(bounds[2]-bounds[0]), inches(bounds[3]-bounds[1]), larger); err != nil {
+		return nil, err
+	}
+	m.Resolution = d.Resolution
+	d.Finish(m, bounds)
+	return m, nil
+}
+
+// hasPictures tells if a page, or a part that it uses, can contain pictures. On a transparent page, the library makes all pixels of a
+// picture opaque, also those at the edge of a clipping area and those with a soft mask.
+//
+// Parameters:
+//   - number: the number of the page.
+func (d *Document) hasPictures(number int) bool {
+	page, err := d.Page(number)
+	if err != nil {
+		return false
+	}
+	resources, _ := d.GetDict(page, "Resources")
+	left := maxParts
+	return d.contains(resources, &left)
+}
+
+// contains looks for pictures in a dictionary of resources.
+//
+// Parameters:
+//   - resources: the dictionary.
+//   - left: the number of parts that the function can still examine. If it is 0, the result is true.
+func (d *Document) contains(resources reader.Dict, left *int) bool {
+	for _, kind := range []reader.Name{"XObject", "Pattern"} {
+		parts, _ := d.GetDict(resources, kind)
+		for _, entry := range parts {
+			if *left--; *left < 0 {
+				return true
+			}
+			o, err := d.Resolve(entry)
+			if err != nil {
+				continue
+			}
+			part, ok := reader.ToStream(o)
+			if !ok {
+				continue
+			}
+			if subtype, _ := reader.ToName(part.Dict.Get("Subtype")); subtype == "Image" {
+				return true
+			}
+			if own, ok := d.GetDict(part.Dict, "Resources"); ok && d.contains(own, left) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// restoreAlpha calculates the alpha values of a page from its pixels on a black page and on a white page.
+//
+// Parameters:
+//   - dark: the pixels on the black page. They receive the alpha values. Their colors are already multiplied with it.
+//   - light: the pixels on the white page.
+func restoreAlpha(dark, light []byte) {
+	for i := 0; i < len(dark); i += 4 {
+		p, q := dark[i:][:4], light[i:][:4]
+		clear := 0 // The largest difference. A different value than in the other colors is only an effect of a blend mode.
+		for c := range 3 {
+			clear = max(clear, int(q[c])-int(p[c]))
+		}
+		p[3] = byte(math.MaxUint8 - clear)
+	}
+}
+
+// fit gives the image of a page the size that it has in ImageMagick. The library makes one more pixel for a part of a pixel, and it does
+// not have different resolutions for the two directions.
+//
+// Parameters:
+//   - m: the image.
+//   - width, height: the size of the page in inches, before its rotation.
+//   - drawn: the resolution of the image.
+func (d *Document) fit(m *raster.Image, width, height, drawn float64) (*raster.Image, error) {
+	if (m.Width() > m.Height()) != (width > height) {
+		width, height = height, width
+	}
+	size := func(v float64) int { return max(int(math.Ceil(v-0.5)), 1) }
+	m, err := transform.Crop(m, min(size(width*drawn), m.Width()), min(size(height*drawn), m.Height()), 0, 0)
+	if err != nil {
+		return nil, err
+	}
+	m.Page = raster.Page{}
+	if d.Resolution.X == d.Resolution.Y {
+		return m, nil
+	}
+	return transform.Resize(m, size(width*d.Resolution.X), size(height*d.Resolution.Y), transform.FilterOptions{Filter: transform.FilterBox})
+}
+
+// maxMemory returns the largest number of bytes that the library can use for a page.
+//
+// Parameters:
+//   - pixels: the number of pixels of the page.
+func maxMemory(pixels int) int64 { return 1<<30 + 32*int64(pixels) }
+
+// copyPixels changes the pixels of the library to samples. The library multiplies the colors with the alpha value. As in Ghostscript, the
+// transparent pixels are white.
+//
+// Parameters:
+//   - m: the image.
+//   - pixels: four bytes for each pixel.
+func copyPixels(m *raster.Image, pixels []byte) {
+	const step = raster.Max / math.MaxUint8
+	for i := 0; i < len(pixels); i += 4 {
+		p, q := pixels[i:][:4], m.Pix[i:][:4]
+		q[3] = float32(p[3]) * step
+		if p[3] == 0 {
+			q[0], q[1], q[2] = raster.Max, raster.Max, raster.Max
+			continue
+		}
+		for c := range 3 {
+			q[c] = min(float32(p[c])*raster.Max/float32(p[3]), raster.Max)
+		}
+	}
+}
+
+// BoxText returns the size and the position of a rectangle for a property such as "pdf:HiResBoundingBox".
+//
+// Parameters:
+//   - box: the left, lower, right and upper position.
+func BoxText(box [4]float64) string {
+	// signed writes a number that always has a sign.
+	signed := func(v float64) string {
+		text := strconv.FormatFloat(v, 'g', 15, 64)
+		if v < 0 {
+			return text
+		}
+		return "+" + text
+	}
+	size := func(v float64) string { return strconv.FormatFloat(v, 'g', 6, 64) }
+	return size(box[2]-box[0]) + "x" + size(box[3]-box[1]) + signed(box[0]) + signed(box[1])
+}

@@ -1,6 +1,6 @@
 # PictureMagic with more formats
 
-This directory has a second version of the PictureMagic program. It also reads the pictures of current telephones and websites, and the pages of PDF documents. It writes HEIC and AVIF files.
+This directory has a second version of the PictureMagic program. It also reads the pictures of current telephones and websites, and the pages of PDF and PostScript documents. It writes HEIC and AVIF files.
 
 ## What it can do
 
@@ -8,6 +8,7 @@ This directory has a second version of the PictureMagic program. It also reads t
 - **AVIF**, a format of websites with very small files.
 - **AVCI**, an older format of some cameras.
 - **PDF** and Adobe Illustrator documents. Each page becomes a picture.
+- **PostScript** and **EPS** documents. You do not need Ghostscript.
 
 It also reads animations and transparent pictures in the first two formats.
 
@@ -51,7 +52,7 @@ picmagic -density 150 "document.pdf[0]" page.png
 
 ## Why this is separate
 
-HEIC, AVIF and AVCI use the decoders of [ffmpeg-go](https://github.com/avsuite-go/ffmpeg), which have the LGPL licence. The standard PictureMagic program does not contain them, thus its more permissive licence stays the same. The PDF reader needs several other libraries and fonts, which make the program larger.
+HEIC, AVIF and AVCI use the decoders of [ffmpeg-go](https://github.com/avsuite-go/ffmpeg), which have the LGPL licence. The standard PictureMagic program does not contain them, thus its more permissive licence stays the same. The readers for PDF and PostScript need several other libraries and fonts, which make the program larger.
 
 ## Licence
 
