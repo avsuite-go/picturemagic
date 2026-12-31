@@ -18,7 +18,6 @@ package colors
 import (
 	"encoding/xml"
 	"fmt"
-	"math"
 	"strings"
 
 	"github.com/avsuite-go/picturemagic/internal/number"
@@ -77,7 +76,7 @@ func Correct(m *raster.Image, c Correction) *raster.Image {
 	for channel := range tables {
 		for i := range tables[channel] {
 			v := float64(c.Slope[channel]*float64(i)/raster.Max) + c.Offset[channel]
-			tables[channel][i] = float64(float32(clamp(raster.Max * math.Pow(v, c.Power[channel]))))
+			tables[channel][i] = float64(float32(clamp(raster.Max * number.Pow(v, c.Power[channel]))))
 		}
 	}
 	light := func(red, green, blue float32) float64 {

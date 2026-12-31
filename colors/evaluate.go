@@ -89,9 +89,9 @@ var operators = [...]struct {
 		}
 		return p / v
 	}},
-	OpExponential: {"Exponential Exp", func(p, v float64) float64 { return raster.Max * math.Exp(v*scale*p) }},
+	OpExponential: {"Exponential Exp", func(p, v float64) float64 { return raster.Max * number.QuickExp(v*scale*p) }},
 	OpInverseLog: {"InverseLog", func(p, v float64) float64 {
-		return raster.Max * math.Pow(v+1, float64(scale*p)-1) * number.Reciprocal(v)
+		return raster.Max * number.Pow(v+1, float64(scale*p)-1) * number.Reciprocal(v)
 	}},
 	OpLeftShift: {"LeftShift", func(p, v float64) float64 { return math.Ldexp(p, shift(v)) }},
 	OpLog: {"Log", func(p, v float64) float64 {
@@ -121,9 +121,9 @@ var operators = [...]struct {
 		case math.Abs(v) <= epsilon:
 			return 0
 		case p < 0 && v-math.Floor(v) > epsilon:
-			return -(raster.Max * math.Pow(-(scale*p), v))
+			return -(raster.Max * number.Pow(-(scale*p), v))
 		default:
-			return raster.Max * math.Pow(scale*p, v)
+			return raster.Max * number.Pow(scale*p, v)
 		}
 	}},
 	OpRightShift:     {"RightShift", func(p, v float64) float64 { return math.Ldexp(p, -shift(v)) }},

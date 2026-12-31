@@ -70,6 +70,14 @@ All versions give the same bits. Do not use fused operations, and do not change 
 
 `make bench` measures all versions.
 
+Go 1.27 has a fault in builds with the vector package on amd64. When Go interrupts a calculation that is longer than 10 ms, it writes
+the upper halves of the vector registers. After that, functions that use fused operations, such as `math.Pow` and `math.Exp`, can be
+10 times slower on Intel processors. Thus, in a loop over the samples, use `Pow`, `QuickExp` and `Tanh` of `internal/number`. For
+other functions, call `number.ClearUpperHalves` first. The results are the same. To examine an operation, compare its time on one core
+with its time when `GODEBUG=asyncpreemptoff=1` is set. The two times must be almost equal. `go test -run '^$' -bench Pow
+./internal/number` also shows the fault. The development version of Go saves these registers in a different way, so examine this again
+with Go 1.28.
+
 ## Add a format
 
 1. Make the package `format/NAME`. Register each name in `init` with a `format.Format`. If several names use one coder of

@@ -16,8 +16,7 @@
 package statistics
 
 import (
-	"math"
-
+	"github.com/avsuite-go/picturemagic/internal/number"
 	"github.com/avsuite-go/picturemagic/internal/parallel"
 	"github.com/avsuite-go/picturemagic/raster"
 	"github.com/avsuite-go/picturemagic/transform"
@@ -59,7 +58,7 @@ func Polynomial(layers []Layer, terms []Term) (*raster.Image, int, error) {
 					}
 					// As in the C program, the position of the channel in the pixel selects the sum, and not its name.
 					for x := range result.Width() {
-						sums[x*step+j] += float64(t.Factor * math.Pow(unit*float64(row[x*n+j]), t.Exponent))
+						sums[x*step+j] += float64(t.Factor * number.Pow(unit*float64(row[x*n+j]), t.Exponent))
 					}
 				}
 			}

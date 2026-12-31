@@ -226,7 +226,7 @@ func film(properties *raster.Properties) model {
 	}
 	white := max(0, min(property(properties, "reference-white", 685), steps))
 	low := min(max(0, min(property(properties, "reference-black", 95), steps)), white)
-	black := math.Pow(10, (low-white)*0.002*number.Reciprocal(gamma))
+	black := number.Pow(10, (low-white)*0.002*number.Reciprocal(gamma))
 
 	// Each table is made on its first use, because a conversion usually needs only one of them.
 	encode := levels(func(i float64) float64 {
@@ -241,7 +241,7 @@ func film(properties *raster.Properties) model {
 		case i >= last:
 			return raster.Max
 		}
-		return raster.Max * number.Reciprocal(1-black) * (math.Pow(10, (steps*i/raster.Max-white)*0.002*number.Reciprocal(gamma)) - black)
+		return raster.Max * number.Reciprocal(1-black) * (number.Pow(10, (steps*i/raster.Max-white)*0.002*number.Reciprocal(gamma)) - black)
 	})
 	return model{
 		func(p pixel) pixel {

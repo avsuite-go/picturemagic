@@ -42,7 +42,7 @@ func power(v, exponent float64) float64 {
 	if v < 0 {
 		return v
 	}
-	return math.Pow(v, exponent)
+	return number.Pow(v, exponent)
 }
 
 // Level increases the contrast. The samples from black to white get the full range, and the function limits all others.
@@ -309,7 +309,7 @@ func SigmoidalContrast(m *raster.Image, contrast, middle float64, opposite bool,
 	}
 	half := 0.5 * contrast
 	middle *= scale
-	curve := func(v float64) float64 { return math.Tanh(half * (v - middle)) }
+	curve := func(v float64) float64 { return number.Tanh(half * (v - middle)) }
 	low := curve(0)
 	size := curve(1) - low
 	if opposite {

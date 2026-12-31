@@ -177,7 +177,7 @@ func Implode(m *raster.Image, amount float64, o Options) (*raster.Image, error) 
 	return inside(m, o, func(e *ellipse, x, y, squared float64) (float64, float64) {
 		factor := 1.0
 		if squared > 0 {
-			factor = math.Pow(math.Sin(math.Pi*math.Sqrt(squared)*number.Reciprocal(e.radius)/2), -amount)
+			factor = number.Pow(math.Sin(math.Pi*math.Sqrt(squared)*number.Reciprocal(e.radius)/2), -amount)
 		}
 		return factor * x * number.Reciprocal(e.scaleX), factor * y * number.Reciprocal(e.scaleY)
 	})

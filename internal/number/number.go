@@ -10,6 +10,7 @@
 // language governing permissions and limitations under the License.
 
 // Package number reads numbers from texts with the rules of the C library.
+// It also has mathematical functions that are more accurate or faster than those of the package math.
 package number
 
 import (
@@ -185,6 +186,7 @@ func Exp(x float64) float64 {
 	if !(x > -700 && x < 700) {
 		return math.Exp(x)
 	}
+	ClearUpperHalves()
 	// The rest is x-n·ln(2), as the sum of two numbers. The first part of ln(2) has zeros at the end, thus the product is exact.
 	const ln2High, ln2Low = 6.93147180369123816490e-01, 1.90821492927058770002e-10
 	n := math.Round(x / math.Ln2)
@@ -213,6 +215,7 @@ func Hypot(x, y float64) float64 {
 	if !(h > 1e-140 && h < 1e140) {
 		return math.Hypot(x, y)
 	}
+	ClearUpperHalves()
 	// Calculate the errors of the squares, and then do one step of the method of Newton.
 	xx, yy, hh := x*x, y*y, h*h
 	small, large := min(xx, yy), max(xx, yy)

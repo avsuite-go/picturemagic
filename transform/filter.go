@@ -395,7 +395,7 @@ func (k *kernel) value(s shape, x float64) float64 {
 	case shapeBlackman:
 		return horner(math.Cos(math.Pi*x), 0.34, 0.5, 0.16)
 	case shapeGaussian:
-		return math.Exp(-k.gaussian * x * x)
+		return number.QuickExp(-k.gaussian * x * x)
 	case shapeQuadratic:
 		return magic(x)
 	case shapeJinc:

@@ -82,6 +82,7 @@ func (p *Program) newMachine() (*machine, error) {
 //   - channel: the channel of the sample, or [All].
 //   - x, y: the position of the pixel.
 func (m *machine) run(channel raster.Channel, x, y int) (float64, error) {
+	number.ClearUpperHalves() // The program can contain functions such as pow.
 	m.x, m.y, m.channel, m.stack, m.a = x, y, channel, m.stack[:0], 0
 	for at := 0; at < len(m.code); at++ {
 		i := &m.code[at]

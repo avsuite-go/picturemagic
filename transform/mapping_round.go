@@ -371,10 +371,10 @@ func newBarrel(f *frame, args []float64) (mapping, error) {
 	if n > 3 {
 		last = args[3]
 	}
-	m.horizontal = [4]float64{args[0] * math.Pow(scale, 3), args[1] * (scale * scale), args[2] * scale, last}
+	m.horizontal = [4]float64{args[0] * number.Pow(scale, 3), args[1] * (scale * scale), args[2] * scale, last}
 	m.vertical = m.horizontal
 	if n >= 8 {
-		m.vertical = [4]float64{args[4] * math.Pow(scale, 3), args[5] * scale * scale, args[6] * scale, args[7]}
+		m.vertical = [4]float64{args[4] * number.Pow(scale, 3), args[5] * scale * scale, args[6] * scale, args[7]}
 	}
 	return m, nil
 }
@@ -448,7 +448,7 @@ func (m *shepards) at(p place, _ *ellipse) (u, v, valid float64) {
 	nearest = max(nearest, 1)
 	total := 0.0
 	for q := m.points; len(q) > 0; q = q[4:] {
-		weight := math.Pow(nearest/max(square(q), 1), m.power)
+		weight := number.Pow(nearest/max(square(q), 1), m.power)
 		u += float64((q[0] - q[2]) * weight)
 		v += float64((q[1] - q[3]) * weight)
 		total += weight
