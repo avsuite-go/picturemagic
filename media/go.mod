@@ -3,7 +3,7 @@ module github.com/avsuite-go/picturemagic/media
 go 1.27.5
 
 require (
-	github.com/avsuite-go/ffmpeg v0.0.0-20261231165759-f3e378ade503
+	github.com/avsuite-go/ffmpeg v0.0.0-20261231172956-b66c06f381c9
 	github.com/avsuite-go/imagelibs/freetype v0.0.0-20261231122245-7657f8ecefec
 	github.com/avsuite-go/imagelibs/jpeg v0.0.0-20261227013509-ff66ff82aa75
 	github.com/avsuite-go/imagelibs/openjpeg v0.0.0-20261227013509-ff66ff82aa75
@@ -32,13 +32,8 @@ require (
 	github.com/go-simd/highway v0.0.17 // indirect
 	github.com/klauspost/compress v1.21.0 // indirect
 	github.com/kolesa-team/go-webp/v2 v2.1.0 // indirect
-	github.com/pion/dtls/v3 v3.1.16 // indirect
-	github.com/pion/logging v0.2.4 // indirect
-	github.com/pion/transport/v5 v5.0.0 // indirect
 	github.com/tannevaled/gobig2 v0.2.0 // indirect
 	github.com/ulikunitz/xz v0.5.18 // indirect
-	golang.org/x/crypto v0.62.0 // indirect
 	golang.org/x/image v0.48.0 // indirect
-	golang.org/x/net v0.65.0 // indirect
 	golang.org/x/sys v0.51.0 // indirect
 )
