@@ -11,6 +11,8 @@ This directory has a second version of the PictureMagic program. It also reads t
 - **Videos** in the formats MP4, MOV, MKV, WebM, AVI, MPG, WMV, FLV and 3GP. Each frame becomes a picture. It can also make a video from pictures or from an animation. You do not need FFmpeg.
 - **PDF** and Adobe Illustrator documents. Each page becomes a picture.
 - **XPS** documents from Windows.
+- **DJVU** files, usually scanned books. Each page becomes a picture.
+- **DOT** diagrams of Graphviz, without an installation of Graphviz.
 - **PCL** files, which programs send to laser printers.
 - **PostScript** and **EPS** documents. You do not need Ghostscript.
 

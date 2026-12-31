@@ -15,3 +15,6 @@ format,MSL,done,,"The other tools can also do a script. A picture file cannot co
 format,WMF,partial,,"Refer to format/metafile/DETAILS.md. The texts have the size and the font that Windows gives them"
 format,WMZ,partial,,"The same as WMF"
 format,EMF,partial,,"Refer to format/metafile/DETAILS.md. The C program reads this format only in Windows"
+format,DOT,done,,"The reader is in the module media and uses Graphviz as a WebAssembly module"
+format,GV,done,,"The reader is in the module media. It is the same as that of DOT"
+format,DJVU,partial,,"The reader is in the module media. Layers with the compression MMR are not supported"
