@@ -594,47 +594,8 @@ func (o recordRules) read(data []byte) []*record {
 			break
 		}
 		text, _, _ := strings.Cut(string(data[i:i+length]), "\x00")
-		r.texts = append(r.texts, textLines(text)...)
+		r.texts = append(r.texts, notation.Lines(text)...)
 		i += length
 	}
 	return list
-}
-
-// textLines divides a text into its lines. If the text has control characters, the lines have the bytes as hexadecimal digits.
-func textLines(text string) notation.Texts {
-	var lines notation.Texts
-	if !strings.ContainsFunc(text, func(c rune) bool { return c < ' ' && (c < '\t' || c > '\r') }) {
-		for more := true; more; {
-			end := strings.IndexAny(text, "\r\n")
-			if more = end >= 0; !more {
-				end = len(text)
-			}
-			lines = append(lines, notation.Text(text[:end]))
-			text = strings.TrimPrefix(text[end:], "\r")
-			text = strings.TrimPrefix(text, "\n")
-		}
-		return lines
-	}
-	const size = 20 // The number of bytes in a line.
-	for start := 0; start <= len(text); start += size {
-		part := text[start:min(start+size, len(text))]
-		var digits, letters strings.Builder
-		for i := range size {
-			if i < len(part) {
-				fmt.Fprintf(&digits, "%02x", part[i])
-				if part[i] < ' ' || part[i] > '~' {
-					letters.WriteByte('-')
-				} else {
-					letters.WriteByte(part[i])
-				}
-			} else {
-				digits.WriteString("  ")
-			}
-			if (i+1)%4 == 0 {
-				digits.WriteByte(' ')
-			}
-		}
-		lines = append(lines, notation.Text(fmt.Sprintf("0x%08x: %s %s", start, &digits, &letters)))
-	}
-	return lines
 }
