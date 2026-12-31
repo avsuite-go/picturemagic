@@ -3,7 +3,7 @@ module github.com/avsuite-go/picturemagic/media
 go 1.27.5
 
 require (
-	github.com/avsuite-go/ffmpeg v0.0.0-20261231172956-b66c06f381c9
+	github.com/avsuite-go/ffmpeg v0.0.0-20261231181227-d0fe4a5c63b0
 	github.com/avsuite-go/imagelibs/freetype v0.0.0-20261231122245-7657f8ecefec
 	github.com/avsuite-go/imagelibs/jpeg v0.0.0-20261227013509-ff66ff82aa75
 	github.com/avsuite-go/imagelibs/openjpeg v0.0.0-20261227013509-ff66ff82aa75

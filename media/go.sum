@@ -1,7 +1,7 @@
 github.com/andybalholm/brotli v1.3.0 h1:IdkhjSe/+34U+fP7FSR2Q6Poj1hnHUa2GoWmzXJd6qY=
 github.com/andybalholm/brotli v1.3.0/go.mod h1:rzTDkvFWvIrjDXZHkuS16NPggd91W3kUSvPlQ1pLaKY=
-github.com/avsuite-go/ffmpeg v0.0.0-20261231172956-b66c06f381c9 h1:YX0aau9O1RvEWFLjHklfoGC8pXxZrzewdmg/fqT0yVg=
-github.com/avsuite-go/ffmpeg v0.0.0-20261231172956-b66c06f381c9/go.mod h1:nPZqlpW7+h0YR+wlsFCmlWaxlqG2c4b+vx2NSzKS2nk=
+github.com/avsuite-go/ffmpeg v0.0.0-20261231181227-d0fe4a5c63b0 h1:nFikJNbM697HH5poPk7lnJ7DZAEkGBr/AycZZtlG5Sw=
+github.com/avsuite-go/ffmpeg v0.0.0-20261231181227-d0fe4a5c63b0/go.mod h1:nPZqlpW7+h0YR+wlsFCmlWaxlqG2c4b+vx2NSzKS2nk=
 github.com/avsuite-go/imagelibs/ass v0.0.0-20261231134845-738a677eae7b h1:JBDUEeioqS0GmEflJawTqXwmTznNvFj9s49U/otZvDo=
 github.com/avsuite-go/imagelibs/ass v0.0.0-20261231134845-738a677eae7b/go.mod h1:jjPW3T5yUX6RCnC0GhpCV2zQHC/JQPTje0YGGRF3d9E=
 github.com/avsuite-go/imagelibs/freetype v0.0.0-20261231122245-7657f8ecefec h1:mwsdhYZQfByFXSa7T4JUkLU9B5QROH0/Dq5/7/c5Uvg=
