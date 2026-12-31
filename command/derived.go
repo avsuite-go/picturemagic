@@ -20,6 +20,7 @@ import (
 	"errors"
 	"fmt"
 	"strconv"
+	"strings"
 
 	"github.com/avsuite-go/picturemagic/colors"
 	"github.com/avsuite-go/picturemagic/format"
@@ -33,12 +34,14 @@ import (
 var (
 	errNoClipMask  = errors.New("the image does not have a clip mask")
 	errNoMask      = errors.New("the image does not have a mask channel")
+	errNoAlpha     = errors.New("the image does not have an alpha channel")
 	errNoThumbnail = errors.New("the image does not have an EXIF thumbnail")
 )
 
 // derivation is a format that writes a picture which comes from the image, such as its mask. The remaining part of the file name selects
 // the true format of the file, such as PNG in "mask:a.png". Without such a name, the format is MIFF.
 type derivation struct {
+	*Overview
 	all   bool                                                  // Do the work for all images, and not only for the first one.
 	write func(s *Session, p *Picture) ([]*raster.Image, error) // Makes the pictures.
 	read  func(s *Session, name string) ([]*Picture, error)     // Reads a MIFF file and changes it. It is nil if the format has no reader.
@@ -56,6 +59,7 @@ func init() {
 	}{
 		{"CLIP", "Image Clip Mask", derivation{write: clipPicture, read: readClip}},
 		{"MASK", "Image Clip Mask", derivation{write: maskPictures, read: readMask}},
+		{"MATTE", "MATTE format", derivation{write: mattePicture}},
 		{"THUMBNAIL", "EXIF Profile Thumbnail", derivation{write: thumbnail}},
 	} {
 		derivations[d.name] = &d.derivation
@@ -68,6 +72,78 @@ func init() {
 	}
 }
 
+// Overview is a format that puts many images on one or more pages. The remaining part of the file name selects the true format of the
+// file, as for "vid:a.png".
+type Overview struct {
+	Name, Module, Description string
+
+	Format string                                                  // The format of all files, or an empty text if the user can select it.
+	Write  func(s *Session, images []*Picture) ([]*Picture, error) // Makes the pages. The images do not change.
+	Read   func(s *Session, files []string) ([]*Picture, error)    // Makes the pages from files. It can be nil.
+}
+
+// RegisterOverview adds a format. Call it from an init function.
+func RegisterOverview(o *Overview) {
+	d := &derivation{Overview: o}
+	modes := "w"
+	if o.Read != nil {
+		modes = "rw"
+		d.read = func(s *Session, name string) ([]*Picture, error) {
+			files, err := s.expandFiles(name)
+			if err != nil {
+				return nil, err
+			}
+			return o.Read(s, files)
+		}
+	}
+	derivations[o.Name] = d
+	format.Register(&format.Format{Name: o.Name, Module: o.Module, Description: o.Description, Outside: modes})
+}
+
+// RegisterReader adds a format whose reader uses the session, such as a script. The user must give the name of the format before a colon,
+// and a file cannot contain the name of such a file. Call the function from an init function.
+//
+// Parameters:
+//   - name, description: the text for the list of formats.
+//   - read: reads the images. Its second parameter is the file argument without the name of the format.
+func RegisterReader(name, description string, read func(s *Session, path string) ([]*Picture, error)) {
+	derivations[name] = &derivation{read: func(s *Session, path string) ([]*Picture, error) {
+		if s.depth > 0 {
+			return nil, fmt.Errorf("a file cannot contain '%s:%s': %w", strings.ToLower(name), path, format.ErrUnsupported)
+		}
+		return read(s, path)
+	}}
+	format.Register(&format.Format{Name: name, Description: description, Outside: "r"})
+}
+
+// trueName returns the name of the file for a derivation, with the format MIFF if the name does not have a different one.
+//
+// Parameters:
+//   - name: the name of the file without the name of the derivation.
+func (d *derivation) trueName(name string) string {
+	if f, _, _ := splitWritten(name).find(name); f == nil || derivations[f.Name] == d {
+		return "miff:" + name
+	}
+	return name
+}
+
+// writeOverview writes the pages of an overview.
+//
+// Parameters:
+//   - d: the format.
+//   - images: the images.
+//   - path: the name of the file.
+func (s *Session) writeOverview(d *derivation, images []*Picture, path string) error {
+	pages, err := d.Write(s, images)
+	if err != nil {
+		return fmt.Errorf("'%s': %w", path, err)
+	}
+	if d.Format != "" {
+		return s.Write(pages, strings.ToLower(d.Format)+":"+path)
+	}
+	return s.Write(pages, d.trueName(path))
+}
+
 // writeDerived writes the pictures that come from images.
 //
 // Parameters:
@@ -75,6 +151,9 @@ func init() {
 //   - images: the images.
 //   - path: the name of the file. If it has no format, the file is a MIFF file.
 func (s *Session) writeDerived(d *derivation, images []*Picture, path string) error {
+	if d.Overview != nil {
+		return s.writeOverview(d, images, path)
+	}
 	if !d.all && s.fillName(images[0], path, images[0].Scene) == path {
 		images = images[:1]
 	}
@@ -85,9 +164,7 @@ func (s *Session) writeDerived(d *derivation, images []*Picture, path string) er
 		if err != nil {
 			return fmt.Errorf("'%s': %w", name, err)
 		}
-		if f, _, _ := splitWritten(name).find(name); f == nil || derivations[f.Name] == d {
-			name = "miff:" + name
-		}
+		name = d.trueName(name)
 		results := make([]*Picture, len(pictures))
 		for i, m := range pictures {
 			results[i] = p.Clone()
@@ -139,7 +216,7 @@ func grayPicture(m *raster.Image, mask []float32) (*raster.Image, error) {
 // clipPicture returns the mask that protects pixels. If the image has no such mask, the first clipping path in the file makes it.
 func clipPicture(s *Session, p *Picture) ([]*raster.Image, error) {
 	if p.WriteMask == nil {
-		clipped, err := s.operate(p, "-clip")
+		clipped, err := s.Operate(p, "-clip")
 		if err != nil {
 			return nil, fmt.Errorf("%w: %w", errNoClipMask, err)
 		}
@@ -192,6 +269,23 @@ func maskPictures(_ *Session, p *Picture) ([]*raster.Image, error) {
 		return nil, errNoMask
 	}
 	return result, nil
+}
+
+// mattePicture returns the alpha channel as a picture with equal red, green and blue samples.
+func mattePicture(_ *Session, p *Picture) ([]*raster.Image, error) {
+	alpha := p.Plane(raster.Alpha)
+	if alpha == nil {
+		return nil, errNoAlpha
+	}
+	m, err := grayPicture(p.Image, alpha)
+	if err != nil {
+		return nil, err
+	}
+	if m, err = m.Arrange(raster.SRGB); err != nil {
+		return nil, err
+	}
+	m.Metadata, m.Depth = p.Metadata.Clone(), p.Depth
+	return []*raster.Image{m}, nil
 }
 
 // readMask reads a MIFF file, and makes its first image gray.

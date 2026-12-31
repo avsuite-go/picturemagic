@@ -14,6 +14,7 @@ package msl_test
 
 import (
 	"bytes"
+	"errors"
 	"io"
 	"slices"
 	"strings"
@@ -21,6 +22,7 @@ import (
 
 	"github.com/avsuite-go/picturemagic/command"
 	_ "github.com/avsuite-go/picturemagic/command/msl"
+	"github.com/avsuite-go/picturemagic/format"
 	_ "github.com/avsuite-go/picturemagic/format/all"
 )
 
@@ -124,6 +126,22 @@ func TestProblems(t *testing.T) {
 		if err := command.FindTool("conjure").Run(s, []string{"msl:-"}); err == nil || !strings.Contains(stderr.String(), want) {
 			t.Errorf("%.80s: the error is %v, with the message %q", script, err, &stderr)
 		}
+	}
+}
+
+// TestReader examines a script as an image for the command line. A file cannot contain a script.
+func TestReader(t *testing.T) {
+	const script = `<image size="4x4"><read filename="xc:red"/><write filename="info:-"/></image>`
+	if text := convert(t, script, "convert", "msl:-", "-format", "%m %w %h", "info:-"); !strings.Contains(text, " 4x4 ") || !strings.HasSuffix(text, "MSL 1 1") {
+		t.Errorf("the result is %q", text)
+	}
+	var stderr strings.Builder
+	s := command.NewSession(strings.NewReader(script), io.Discard, &stderr)
+	if err := command.FindTool("convert").Run(s, []string{"-size", "9x9", "tile:msl:-", "info:-"}); !errors.Is(err, format.ErrUnsupported) {
+		t.Errorf("the error is %v, with the message %q", err, &stderr)
+	}
+	if err := command.FindTool("convert").Run(s, []string{"xc:red", "msl:-"}); err == nil {
+		t.Error("the program writes a script")
 	}
 }
 

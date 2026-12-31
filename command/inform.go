@@ -286,6 +286,13 @@ func (r *report) settings() {
 		r.line(1, "Quality", "%d", r.Quality)
 	}
 	r.line(1, "Orientation", "%v", r.Orientation)
+	if r.Montage != nil {
+		r.line(1, "Montage", "%s", r.Montage.Geometry)
+		r.line(1, "Directory", "")
+		for _, name := range r.Montage.Names {
+			r.WriteString("    " + name + "\n") // Without the information about the files, which can be other files on this computer.
+		}
+	}
 }
 
 // table writes a list of texts with names.

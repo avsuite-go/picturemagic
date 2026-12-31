@@ -22,7 +22,7 @@ import (
 )
 
 // messages finds the messages of the two programs. Their texts are not the same.
-var messages = regexp.MustCompile(`(?:(?:compare|composite|conjure|stream|picmagic): [^\n]*\n(?: .SAX error[^\n]*\n)?)+`)
+var messages = regexp.MustCompile(`(?:(?:compare|composite|conjure|montage|stream|picmagic): [^\n]*\n(?: .SAX error[^\n]*\n)?)+`)
 
 // sameTools compares command lines of a tool with the C program, together with the text on stderr.
 //

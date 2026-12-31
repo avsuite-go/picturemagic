@@ -41,20 +41,34 @@ type writer struct {
 	precision int
 }
 
-// encode writes the images one after the other. It is the function [format.Format.Encode].
-func encode(w io.Writer, images []*raster.Image, o *format.EncodeOptions) error {
-	precision := usualPrecision
+// newWriter returns a writer with the depth for an image.
+//
+// Parameters:
+//   - m: the image.
+func newWriter(m *raster.Image) *writer {
+	depth := 8
+	if m.Depth > depth {
+		depth = 16
+	}
+	return &writer{m: m, depth: depth, limit: raster.DepthMax(depth)}
+}
+
+// precisionOf returns the number of digits that the user selected.
+func precisionOf(o *format.EncodeOptions) int {
 	if text, found := o.Defines.Get("precision"); found {
 		if n, err := strconv.Atoi(text); err == nil && n > 0 {
-			precision = n
+			return n
 		}
 	}
+	return usualPrecision
+}
+
+// encode writes the images one after the other. It is the function [format.Format.Encode].
+func encode(w io.Writer, images []*raster.Image, o *format.EncodeOptions) error {
+	precision := precisionOf(o)
 	for _, m := range images {
-		e := &writer{m: m, depth: 8, precision: precision}
-		if m.Depth > 8 {
-			e.depth = 16
-		}
-		e.limit = raster.DepthMax(e.depth)
+		e := newWriter(m)
+		e.precision = precision
 		for _, c := range m.Channels() {
 			if c != raster.Index && o.Selection.Has(c) {
 				e.channels++
@@ -74,13 +88,18 @@ func encode(w io.Writer, images []*raster.Image, o *format.EncodeOptions) error 
 	return nil
 }
 
-// header writes the first line.
-func (e *writer) header(w io.Writer) error {
+// space returns the name of the color space, with the letter "a" if the image has an alpha channel.
+func (e *writer) space() string {
 	space := strings.ToLower(e.m.Space.String())
 	if e.m.Has(raster.Alpha) {
 		space += "a"
 	}
-	_, err := fmt.Fprintf(w, "%s %d,%d,0,%d,%s\n", signature, e.m.Width(), e.m.Height(), e.limit, space)
+	return space
+}
+
+// header writes the first line.
+func (e *writer) header(w io.Writer) error {
+	_, err := fmt.Fprintf(w, "%s %d,%d,0,%d,%s\n", signature, e.m.Width(), e.m.Height(), e.limit, e.space())
 	return err
 }
 

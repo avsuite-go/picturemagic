@@ -24,7 +24,14 @@ noise.ppm out.xbm;noise.ppm out-1.a.xbm;gray.pgm xbm:out*b;pair.pam out.xbm;nois
 noise.ppm out.picon;gray.pgm out.picon;pair.pam out-3.picon;noise.ppm -type truecolor -modulate 100,0 out.picon;noise.ppm -resize 60x90! out.picon;
 noise.ppm out.wbmp;gray.pgm out.wbmp;pair.pam out.wbmp;noise.ppm out.ff;noise.ppm out.farbfeld;pair.pam out.ff;noise.ppm out.qoi;pair.pam out.qoi;gray.pgm out.qoi;
 noise.ppm out.aai;pair.pam out.aai;gray.pgm out.avs;pair.pam out.avs;noise.ppm out.palm;gray.pgm out.palm;pair.pam out.palm;noise.ppm -compress rle out.palm;
-noise.ppm -compress fax out.palm;noise.ppm -monochrome out.palm;noise.ppm -colors 4 out.palm;noise.ppm -colors 16 out.palm;noise.ppm -type truecolor out.palm`
+noise.ppm -compress fax out.palm;noise.ppm -monochrome out.palm;noise.ppm -colors 4 out.palm;noise.ppm -colors 16 out.palm;noise.ppm -type truecolor out.palm;
+noise.ppm out.mtv;gray.pgm out.mtv;pair.pam out.mtv;noise.ppm out.otb;gray.pgm -monochrome out.otb;noise.ppm out.rgf;gray.pgm out.rgf;noise.ppm out.hrz;pair.pam out.hrz;
+noise.ppm out.pgx;noise.ppm out.sixel;gray.pgm out.six;pair.pam out.sixel;noise.ppm -colors 5 out.sixel;noise.ppm out.vips;gray.pgm out.vips;pair.pam out.vips;
+noise.ppm -depth 16 out.vips;noise.ppm out.pdb;gray.pgm out.pdb;noise.ppm -monochrome out.pdb;noise.ppm out.wpg;gray.pgm out.wpg;pair.pam out.wpg;noise.ppm -colors 9 out.wpg;
+noise.ppm -monochrome out.wpg;
+red.ppm out.brf;red.ppm -set label A&B out.ubrl;red.ppm -repage +4-5 out.ubrl6;red.ppm out.isobrl;pair.pam out.isobrl6;noise.ppm out.uil;pair.pam out.uil;
+gray.pgm out-1.uil;noise.ppm -colors 9 out.uil;gray.pgm out.shtml;noise.ppm o'a&.shtml;
+strimg:%m-Abc out.pgm;strimg: null:;noise.ppm strimg:-;pair.pam out.strimg;gray.pgm out.strimg`
 
 // init adds the command lines for [simpleFormats] to the comparison with the C program.
 func init() {

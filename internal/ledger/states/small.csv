@@ -1,0 +1,15 @@
+kind,name,state,tolerance,note
+format,CUBE,done,,A table with one curve for each component gives the correct colors. ImageMagick reads such a table incorrectly.
+format,HRZ,done,,
+format,MAC,done,,A run that continues in the next row stays correct. ImageMagick makes the remaining rows black.
+format,MTV,done,,
+format,OTB,done,,The reader also accepts small files that ImageMagick refuses.
+format,PDB,done,,The reader also accepts small files that ImageMagick refuses.
+format,PGX,done,,"Signed samples, the byte order LM and samples with 9 to 15 bits are as in the definition of the format. ImageMagick reads them incorrectly."
+format,PIX,done,,
+format,PWP,done,,ImageMagick 7.1.2-39 cannot read this format.
+format,RGF,done,,
+format,SIX,done,,
+format,SIXEL,done,,
+format,VIPS,done,,
+format,WPG,done,,"As in ImageMagick, a file with PostScript gives an error. Files without a palette get the colors of WordPerfect, but ImageMagick exchanges green and blue in them."

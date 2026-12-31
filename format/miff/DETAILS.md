@@ -46,7 +46,7 @@ Each row of a compressed file is a part with its length before it. Old files, wi
 
 ## Differences from ImageMagick
 
-- An image of the port has no place for the montage list, the gravity, the tile offset, the scene number, the border color, the matte color,
+- An image of the port has no place for the gravity, the tile offset, the scene number, the border color, the matte color,
   the intensity method and the channel mask. The reader goes past them, and the writer does not write them.
 - The reader ignores the times of the file in the properties `date:create`, `date:modify` and `date:timestamp`.
 - An image with a palette always has integers as color numbers, also if `quantum:format` is `floating-point`.

@@ -43,6 +43,7 @@ type Suite struct {
 	Tolerated []File
 	Writers   []string               // The names of the formats that the writer has.
 	Options   []format.EncodeOptions // The settings for the writers. An empty list selects the usual settings.
+	Largest   int                    // The writers refuse images with a larger width or height. The value 0 tells that there is no limit.
 	Multiple  bool                   // A file can have several images.
 	// Records is the name of the file with the results of the C program. It is empty if the usual C program has the format.
 	Records string
@@ -95,6 +96,11 @@ func (s *Suite) Decode(t *testing.T) {
 	}
 }
 
+// fits tells if the image is not too large for the writers.
+func (s *Suite) fits(m *raster.Image) bool {
+	return s.Largest == 0 || max(m.Width(), m.Height()) <= s.Largest
+}
+
 // Encode compares the bytes of the writers with the C program, for the files of the suite and for all types of images.
 func (s *Suite) Encode(t *testing.T) {
 	magick := s.program(t)
@@ -108,6 +114,9 @@ func (s *Suite) Encode(t *testing.T) {
 			for _, to := range s.Writers {
 				if len(images) > 1 && format.Find(to).Single {
 					continue // The command line writes such images to different files.
+				}
+				if !s.fits(images[0]) {
+					continue
 				}
 				for _, o := range s.options() {
 					filetest.SameWriter(t, magick, f.Data, f.Format, to, o)
@@ -151,6 +160,9 @@ func (s *Suite) Fuzz(f *testing.F) {
 			}
 			if !s.Multiple {
 				images = images[:1]
+			}
+			if !s.fits(images[0]) {
+				continue
 			}
 			for _, to := range s.Writers {
 				for _, o := range s.options() {

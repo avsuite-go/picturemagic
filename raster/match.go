@@ -114,3 +114,8 @@ func (m *Image) ColorAt(x, y int) Color {
 
 // IsGray tells if the red, green and blue components are equal.
 func (c Color) IsGray() bool { return IsGrayColor(c.Red, c.Green, c.Blue) }
+
+// Channel returns one component. The gray component is the red component.
+func (c Color) Channel(channel Channel) float32 {
+	return [channelCount]float32{Red: c.Red, Green: c.Green, Blue: c.Blue, Black: c.Black, Alpha: c.Alpha}[channel]
+}

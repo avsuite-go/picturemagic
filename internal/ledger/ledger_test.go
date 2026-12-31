@@ -20,7 +20,8 @@ import (
 	"testing"
 	"testing/fstest"
 
-	_ "github.com/avsuite-go/picturemagic/command" // The format INFO.
+	_ "github.com/avsuite-go/picturemagic/command/msl"
+	_ "github.com/avsuite-go/picturemagic/command/operators" // The formats whose work the command line does, such as INFO.
 	"github.com/avsuite-go/picturemagic/format"
 	_ "github.com/avsuite-go/picturemagic/format/all"
 	"github.com/avsuite-go/picturemagic/internal/ledger"

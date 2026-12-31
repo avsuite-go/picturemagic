@@ -85,6 +85,10 @@ func Shear(m *raster.Image, degreesX, degreesY float64) (*raster.Image, error) {
 		return nil, err
 	}
 	draw(work, source, -borderX, -borderY, true)
+	// The usual composition method of ImageMagick makes sure that the samples are between black and white.
+	for i, v := range work.Pix {
+		work.Pix[i] = min(max(v, 0), raster.Max)
+	}
 
 	n, stride := len(work.Channels()), work.Width()*len(work.Channels())
 	background := make([]float64, n)

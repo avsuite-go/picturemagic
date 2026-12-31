@@ -46,6 +46,13 @@ type Metadata struct {
 	Interlace    Interlace   // The order of the rows in the file.
 	LittleEndian bool        // The first byte of a number in the file has the low bits.
 	File         *File       // The file that the image comes from, or nil. All images of a file have the same pointer.
+	Montage      *Montage    // The small images on this image, or nil if it is not an overview of other images. It does not change.
+}
+
+// Montage describes an image that shows small versions of other images.
+type Montage struct {
+	Geometry string   // The size of the area for each small image, and the position of the first area, such as "128x126+0+0".
+	Names    []string // The names of the files.
 }
 
 // File describes a file with one or more images. It does not change after the program reads the file.

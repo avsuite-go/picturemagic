@@ -22,6 +22,7 @@ import (
 	"strings"
 
 	"github.com/avsuite-go/picturemagic/draw"
+	"github.com/avsuite-go/picturemagic/format/internal/markup"
 	"github.com/avsuite-go/picturemagic/internal/number"
 	"github.com/avsuite-go/picturemagic/internal/token"
 )
@@ -43,9 +44,6 @@ var blocks = map[string]string{"clip-path": "clipPath", "defs": "defs", "mask": 
 
 // classEnd is the end of the element for the command "push class".
 const classEnd = " }</style>\n"
-
-// xmlEscaper replaces the characters that have a special function in XML.
-var xmlEscaper = strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;", `"`, "&quot;", "'", "&apos;")
 
 // group is an open group of the drawing.
 type group struct {
@@ -87,7 +85,7 @@ func writeDrawing(b *bytes.Buffer, text string, width, height int) error {
 			line, rest, _ := strings.Cut(w.tokens.Rest, "\n")
 			w.tokens.Rest = rest
 			w.flush()
-			b.WriteString("<desc>" + xmlEscaper.Replace(strings.TrimLeft(line[1:], token.Spaces)) + "</desc>\n")
+			b.WriteString("<desc>" + markup.Escape(strings.TrimLeft(line[1:], token.Spaces)) + "</desc>\n")
 			continue
 		}
 		name := w.tokens.Next()
@@ -118,7 +116,7 @@ func (w *writer) line(text string, values ...any) {
 		case float64:
 			values[i] = number.Format(v, 6)
 		case string:
-			values[i] = xmlEscaper.Replace(v)
+			values[i] = markup.Escape(v)
 		}
 	}
 	fmt.Fprintf(w, text+"\n", values...)
@@ -134,10 +132,10 @@ func (w *writer) flush() {
 	}
 	w.WriteString("<g")
 	if w.id != "" {
-		w.WriteString(" id=\"" + xmlEscaper.Replace(w.id) + "\"")
+		w.WriteString(" id=\"" + markup.Escape(w.id) + "\"")
 	}
 	if w.class != "" {
-		w.WriteString(" class=\"" + xmlEscaper.Replace(w.class) + "\"")
+		w.WriteString(" class=\"" + markup.Escape(w.class) + "\"")
 	}
 	w.line(" style=\"%v\"%s>", w.style.String(), transformation(w.matrix))
 	w.start, w.id, w.class, w.matrix = false, "", "", draw.Identity
@@ -294,7 +292,7 @@ func (w *writer) push(kind string) bool {
 		if name == "" || !strings.ContainsRune(".#", rune(name[0])) {
 			name = "." + name
 		}
-		w.WriteString("<style>" + xmlEscaper.Replace(name) + " { ")
+		w.WriteString("<style>" + markup.Escape(name) + " { ")
 		w.open = append(w.open, group{end: classEnd})
 		return true
 	case "defs":
@@ -334,7 +332,7 @@ func (w *writer) readGradient(name string) bool {
 	default:
 		return false
 	}
-	w.gradient = "<" + w.kind + "Gradient id=\"" + xmlEscaper.Replace(name) + "\""
+	w.gradient = "<" + w.kind + "Gradient id=\"" + markup.Escape(name) + "\""
 	for _, n := range names {
 		w.gradient += " " + n + "=\"" + number.Format(w.number(), 6) + "\""
 	}
@@ -363,7 +361,7 @@ func (w *writer) pop(kind string) bool {
 		w.startGradient()
 		end = w.kind + "Gradient"
 	case kind == "class" && w.open[len(w.open)-1].end == classEnd:
-		w.WriteString(xmlEscaper.Replace(w.style.String()))
+		w.WriteString(markup.Escape(w.style.String()))
 		w.style.Reset()
 		w.close()
 		return true

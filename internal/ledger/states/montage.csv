@@ -1,0 +1,16 @@
+kind,name,state,tolerance,note
+command,+borderwidth,done,,Only for the tool montage
+command,+mode,done,,Only for the tool montage
+command,+scenes,done,,Only for the tool montage
+command,+texture,done,,Only for the tool montage
+command,+title,done,,Only for the tool montage
+command,-borderwidth,done,,Only for the tool montage
+command,-scenes,done,,Only for the tool montage. The tool animate does not exist
+command,-texture,done,,Only for the tool montage. The text files also use the setting
+command,-title,done,,Only for the tool montage
+format,ASHLAR,done,,"If the page becomes higher than its first size, the new rows have the background color and are not black."
+format,POCKETMOD,done,,The reader is the reader for PDF
+format,VID,done,,"The labels of the writer have the name and the sizes. ImageMagick writes ""%f"", ""%G"" and ""%b""."
+command,+polaroid,done,,
+command,-polaroid,done,,
+command,-preview,done,,The label in the middle has the size of the file. JPEG uses the quality in its label. Gamma does not round the samples first

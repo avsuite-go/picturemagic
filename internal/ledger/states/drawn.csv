@@ -1,0 +1,3 @@
+kind,name,state,tolerance,note
+format,ORA,done,,The tests do not compare it with ImageMagick.
+format,PES,done,,

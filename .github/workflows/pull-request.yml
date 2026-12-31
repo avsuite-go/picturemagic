@@ -34,20 +34,12 @@ jobs:
           echo "packages=$(tr '\n' ' ' < affected.txt | sed 's/ $//')" >> "$GITHUB_OUTPUT"
 
   test:
-    name: Test (${{ matrix.runner }})
+    name: Test
     needs: select
     if: needs.select.outputs.packages != ''
-    runs-on: ${{ matrix.runner }}
-    strategy:
-      fail-fast: false
-      matrix:
-        runner: [ubuntu-24.04, ubuntu-24.04-arm]
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: ./.github/actions/setup
-      - uses: ./.github/actions/test
-        with:
-          packages: ${{ needs.select.outputs.packages }}
+    uses: ./.github/workflows/test.yml
+    with:
+      packages: ${{ needs.select.outputs.packages }}
 
   # GitHub does not report the names of the test jobs if they do not run. This job gives one result for all jobs.
   passed:

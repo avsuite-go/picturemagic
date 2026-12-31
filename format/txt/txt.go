@@ -13,14 +13,16 @@
 
 // Changed: ported to Go from coders/txt.c in ImageMagick 7.1.2-39.
 
-// Package txt reads and writes images as text. The names are TXT and SPARSE-COLOR.
+// Package txt reads and writes images as text. The names are TXT, SPARSE-COLOR, DEBUG and FTXT.
 //
 // TXT has a line for each pixel, with the position, the samples and two forms of the color. SPARSE-COLOR has the text for the option
-// -sparse-color, with the opaque pixels only. The port can only write it.
+// -sparse-color, with the opaque pixels only. The port can only write it. DEBUG has the exact samples, and it is also only for
+// writing. FTXT has a text for each pixel that agrees with a pattern from the user.
 package txt
 
 import (
 	"regexp"
+	"strings"
 
 	"github.com/avsuite-go/picturemagic/format"
 )
@@ -36,5 +38,8 @@ func init() {
 	format.Register(
 		&format.Format{Name: "TXT", HostOrder: true, Description: "Text", Decode: decode, Encode: encode,
 			Detect: func(data []byte) bool { return start.Match(data) }},
-		&format.Format{Name: "SPARSE-COLOR", Module: "TXT", Description: "Sparse Color", Encode: encode})
+		&format.Format{Name: "SPARSE-COLOR", Module: "TXT", Description: "Sparse Color", Encode: encode},
+		&format.Format{Name: "DEBUG", Description: "Image pixel values for debugging", Hidden: true, Encode: encodeDebug},
+		&format.Format{Name: "FTXT", Description: "Formatted text image", Single: true, Decode: decodePattern, Encode: encodePattern,
+			Detect: func(data []byte) bool { return len(data) >= 7 && strings.EqualFold(string(data[:7]), "id=ftxt") }})
 }

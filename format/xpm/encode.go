@@ -25,14 +25,12 @@ import (
 	"github.com/avsuite-go/picturemagic/format"
 	"github.com/avsuite-go/picturemagic/format/internal/identifier"
 	"github.com/avsuite-go/picturemagic/format/internal/indexed"
+	"github.com/avsuite-go/picturemagic/format/internal/pixeltext"
 	"github.com/avsuite-go/picturemagic/format/internal/rows"
 	"github.com/avsuite-go/picturemagic/geometry"
 	"github.com/avsuite-go/picturemagic/raster"
 	"github.com/avsuite-go/picturemagic/transform"
 )
-
-// letters has the characters for the pixels.
-const letters = " .XoO+@#$%&*=-;:>,<1234567890qwertyuipasdfghjk" + "lzxcvbnmMNBVCZASDFGHJKLPIUYTREWQ!~^/()_`'][{}|"
 
 // source has the parts of a file that are different for the two writers.
 type source struct {
@@ -50,20 +48,10 @@ type source struct {
 //   - w: the destination.
 //   - width, height: the size of the image.
 func (s *source) write(w io.Writer, width, height int) error {
-	size := 1
-	for limit := len(letters); len(s.names) > limit; limit *= len(letters) {
-		size++
-	}
-	// Each color has its own characters. The first character changes first.
-	symbols := make([]byte, 0, size*len(s.names))
-	for i := range s.names {
-		for range size {
-			symbols, i = append(symbols, letters[i%len(letters)]), i/len(letters)
-		}
-	}
-	out := fmt.Appendf(nil, "/* XPM */\nstatic %s *%s[] = {\n/* columns rows colors chars-per-pixel */\n\"%d %d %d %d%s\",\n", s.kind, s.name, width, height, len(s.names), size, s.space)
+	symbols := pixeltext.New(len(s.names))
+	out := fmt.Appendf(nil, "/* XPM */\nstatic %s *%s[] = {\n/* columns rows colors chars-per-pixel */\n\"%d %d %d %d%s\",\n", s.kind, s.name, width, height, len(s.names), symbols.Size, s.space)
 	for i, name := range s.names {
-		out = fmt.Appendf(out, "\"%s c %s\",\n", symbols[i*size:][:size], name)
+		out = fmt.Appendf(out, "\"%s c %s\",\n", symbols.Of(i), name)
 	}
 	if _, err := w.Write(append(out, "/* pixels */\n"...)); err != nil {
 		return err
@@ -71,10 +59,7 @@ func (s *source) write(w io.Writer, width, height int) error {
 	numbers := make([]byte, width)
 	for y := range height {
 		s.numbers(numbers, y)
-		out = append(out[:0], '"')
-		for _, number := range numbers {
-			out = append(out, symbols[int(number)*size:][:size]...)
-		}
+		out = symbols.Append(append(out[:0], '"'), numbers)
 		if out = append(out, '"'); y < height-1 {
 			out = append(out, ',')
 		}

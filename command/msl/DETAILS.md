@@ -17,6 +17,9 @@ The tool `conjure` does scripts in the Magick Scripting Language (MSL). A script
 `picmagic conjure -in a.png -out b.png msl:script.xml` does this script. As in ImageMagick, the prefix `msl:` is necessary, because a
 script can write files. The security rules can deny the format `MSL`.
 
+The other tools can also do a script: `picmagic msl:script.xml null:`. Then the script is an image with one black pixel for the command
+line, because the script itself writes its images. ImageMagick has an image without samples, and most operations on it give an error.
+
 ## Structure
 
 - `conjure.go` has the command line. An option that is not known, such as `-in`, gives a value to the script.
@@ -50,7 +53,7 @@ two types are necessary, because ImageMagick does this too.
 - `<gamma>` calculates with the exact samples. ImageMagick first rounds them to 16 bits. The difference is not visible.
 - `-seed` has an effect on the random numbers of the script.
 - In a file, only the usual XML entities such as `&lt;` are permitted. Thus a script cannot read other files with entities.
-- A script cannot read a different script, and other tools cannot read a script.
+- A script cannot read a different script, and a picture file cannot contain the name of a script.
 - `bordercolor` of `<color-floodfill>` and `<matte-floodfill>` always has priority. In ImageMagick, a subsequent position replaces it.
 - `<annotate>`, `<display>`, `<query-font-metrics>` and the masks of `<set>` give an error, because the port does not have these
   operations yet.

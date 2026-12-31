@@ -69,6 +69,9 @@ func (s *Session) Read(name string) ([]*Picture, error) {
 	if filled != name && exists(n.path) {
 		filled = name // The part such as "%d" is really in the name of the file.
 	}
+	if isRemote(name) {
+		filled = name // An address can contain a text such as "%20d".
+	}
 	if filled == name || !isScenes(n.part) {
 		return s.readFile(name, filled)
 	}
@@ -133,7 +136,7 @@ func (s *Session) readBeside(path, extension string) ([]byte, error) {
 // Parameters:
 //   - source: the argument of the user.
 //   - name: the argument without special parts such as "%d".
-func (s *Session) readFile(source, name string) ([]*Picture, error) {
+func (s *Session) readFile(source, name string) (_ []*Picture, err error) {
 	n := splitName(name)
 	f, path, explicit := n.find(name)
 	if !explicit && n.prefix != "" && !exists(path) && exists(n.path) {
@@ -141,6 +144,16 @@ func (s *Session) readFile(source, name string) ([]*Picture, error) {
 	}
 	if explicit && f.Locate != nil && !exists(path) {
 		path = cmp.Or(f.Locate(path), path)
+	}
+	load, kind := s.load, formatName(path)
+	if explicit && f.Group() == urlGroup {
+		if err := s.Policy.CheckFormat(policy.Read, f.Name, f.Group()); err != nil {
+			return nil, err
+		}
+		if load, path, err = s.address(f.Name, path); err != nil {
+			return nil, err
+		}
+		explicit, kind = false, formatName(remoteName(path))
 	}
 	settings := s.Settings.Clone()
 	if n.part != "" && !isScenes(n.part) { // The readers of raw samples use this setting.
@@ -156,15 +169,15 @@ func (s *Session) readFile(source, name string) ([]*Picture, error) {
 		settings.Set(maxLetters, limit)
 	}
 	options := &format.DecodeOptions{Limits: s.limits(), Defines: settings.Properties, Open: s.open, IPTC: s.IPTC,
-		Typesetter: s.Typesetter(), Expand: s.expandText}
+		Typesetter: s.Typesetter(), Expand: func(text string) (string, error) { return s.expandText(f.Name, text) }}
 	if isScenes(n.part) {
 		options.Scenes = n.part
 	}
-	if load := s.special(f, explicit); load != nil {
+	if special := s.special(f, explicit); special != nil {
 		if err := s.Policy.CheckFormat(policy.Read, f.Name, f.Group()); err != nil {
 			return nil, err
 		}
-		pictures, err := load(path)
+		pictures, err := special(path)
 		if err != nil {
 			return nil, err
 		}
@@ -174,7 +187,6 @@ func (s *Session) readFile(source, name string) ([]*Picture, error) {
 		return s.complete(pictures, n, &settings, fileInfo{modified: time.Now()}, false)
 	}
 	var images []*raster.Image
-	var err error
 	info := fileInfo{modified: time.Now()}
 	if explicit && f.Generate != nil && (f.Decode == nil || !exists(path)) {
 		if err := s.Policy.CheckFormat(policy.Read, f.Name, f.Group()); err != nil {
@@ -183,12 +195,12 @@ func (s *Session) readFile(source, name string) ([]*Picture, error) {
 		images, err = f.Make(path, options)
 	} else {
 		var data []byte
-		if data, info, err = s.load(path); err != nil {
+		if data, info, err = load(path); err != nil {
 			return nil, err
 		}
 		if !explicit {
-			if f, err = format.Detect(data, formatName(path)); err != nil || f.PrefixOnly {
-				return nil, fmt.Errorf("no decode delegate for this image format '%s': %w", strings.ToUpper(formatName(path)), cmp.Or(err, format.ErrUnknown))
+			if f, err = format.Detect(data, kind); err != nil || f.PrefixOnly {
+				return nil, fmt.Errorf("no decode delegate for this image format '%s': %w", strings.ToUpper(kind), cmp.Or(err, format.ErrUnknown))
 			}
 		}
 		if err := s.Policy.CheckFormat(policy.Read, f.Name, f.Group()); err != nil {
@@ -388,16 +400,16 @@ func (s *Session) extract(p *Picture, text string) (*Picture, error) {
 	if flags.Has(geometry.HasX | geometry.HasY) {
 		name = "-crop"
 	}
-	return s.operate(p, name, text)
+	return s.Operate(p, name, text)
 }
 
-// operate does the work of an option on an image.
+// Operate does the work of an option on an image.
 //
 // Parameters:
 //   - p: the image.
 //   - name: the name of the option with its sign.
 //   - args: the arguments of the option.
-func (s *Session) operate(p *Picture, name string, args ...string) (*Picture, error) {
+func (s *Session) Operate(p *Picture, name string, args ...string) (*Picture, error) {
 	o := FindOption(name)
 	h := o.handler()
 	if h.Image == nil {

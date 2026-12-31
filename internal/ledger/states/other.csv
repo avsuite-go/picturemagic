@@ -1,0 +1,14 @@
+kind,name,state,tolerance,note
+format,ART,done,,
+format,CIP,done,,
+format,DEBUG,done,,
+format,IPL,done,,"The files with 16 or 32 bits and with many images are correct. In ImageMagick, only the files with one image and 8 bits are correct."
+format,KERNEL,done,,
+format,MATTE,done,,"The name of the file selects its format, as for CLIP. ImageMagick always writes MIFF."
+format,SCR,done,,
+format,SF3,done,,"CMYK images with alpha become RGB, because the format has no order for them."
+format,ASE,done,,"The correct mark of a file, in addition to the mark from ImageMagick with exchanged bytes. The transparent color of an indexed sprite is opaque only in a background layer."
+format,ASEPRITE,done,,Refer to ASE.
+format,WBINFO,done,,
+format,FTXT,done,,"The usual color space is sRGB, because the port has no unknown color space. The setting ftxt:nummeta has no effect."
+format,MSL,done,,"The other tools can also do a script. A picture file cannot contain the name of a script."

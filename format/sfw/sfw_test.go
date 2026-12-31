@@ -14,6 +14,7 @@ package sfw_test
 import (
 	"bytes"
 	"errors"
+	"slices"
 	"testing"
 
 	"github.com/avsuite-go/picturemagic/format"
@@ -75,6 +76,41 @@ func TestDecode(t *testing.T) {
 	}
 }
 
+// album makes a PWP file from SFW files.
+//
+// Parameters:
+//   - pictures: the SFW files.
+func album(pictures ...[]byte) []byte {
+	result := []byte("SFW95")
+	for _, data := range pictures {
+		size := len(data) - len("SFW94A") // The size does not include the start.
+		result = append(result, byte(size), byte(size>>8), byte(size>>16), 0, 0, 0, 0, 0, 0, 0, 0, 0)
+		result = append(append(result, data...), "end"...)
+	}
+	return result
+}
+
+// TestAlbum reads a file with two pictures.
+func TestAlbum(t *testing.T) {
+	first, second := file(jpeg(t, 40, 30, raster.SRGB)), file(jpeg(t, 200, 300, raster.GRAY))
+	data := album(first, second)
+	images, err := format.Decode(data, "", nil)
+	if err != nil || len(images) != 2 {
+		t.Fatal(len(images), err)
+	}
+	for i, one := range [][]byte{first, second} {
+		want, err := format.Decode(one, "SFW", nil)
+		if err != nil || !slices.Equal(images[i].Pix, want[0].Pix) {
+			t.Errorf("picture %d is different: %v", i, err)
+		}
+	}
+	for name, bad := range map[string][]byte{"empty": nil, "no picture": data[:16], "short": data[:len(data)-100], "damaged": album(first[:200])} {
+		if _, err := format.Decode(bad, "PWP", nil); !errors.Is(err, format.ErrCorrupt) {
+			t.Errorf("%s: the error is %v", name, err)
+		}
+	}
+}
+
 // TestDamaged makes sure that incorrect files give an error.
 func TestDamaged(t *testing.T) {
 	data := file(jpeg(t, 40, 30, raster.SRGB))
@@ -92,8 +128,10 @@ func TestDamaged(t *testing.T) {
 // FuzzDecode makes sure that no file stops the program.
 func FuzzDecode(f *testing.F) {
 	f.Add(file(jpeg(f, 40, 30, raster.SRGB)))
+	f.Add(album(file(jpeg(f, 40, 30, raster.SRGB))))
 	f.Fuzz(func(t *testing.T, data []byte) {
 		o := &format.DecodeOptions{Limits: &format.Limits{Width: 1000, Height: 1000, Memory: 1 << 26}}
 		format.Decode(data, "SFW", o)
+		format.Decode(data, "PWP", o)
 	})
 }
