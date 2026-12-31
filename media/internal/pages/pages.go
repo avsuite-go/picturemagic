@@ -18,6 +18,7 @@ import (
 	"fmt"
 	"image/color"
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -110,12 +111,14 @@ func Density(o *format.DecodeOptions) raster.Resolution {
 	return r
 }
 
-// Selection returns a function that tells if the user selected an image.
+// span is a range of images, with the first and the last number.
+type span struct{ first, last int }
+
+// spans returns the ranges of a list, or nil if the list is empty or has other forms.
 //
 // Parameters:
-//   - scenes: the list, such as "0,2-4". If it is empty or has other forms, all images are selected.
-func Selection(scenes string) func(i int) bool {
-	type span struct{ first, last int }
+//   - scenes: the list, such as "0,2-4".
+func spans(scenes string) []span {
 	var list []span
 	for part := range strings.SplitSeq(scenes, ",") {
 		start, end, found := strings.Cut(part, "-")
@@ -125,18 +128,39 @@ func Selection(scenes string) func(i int) bool {
 		first, err := strconv.ParseUint(start, 10, 31)
 		last, err2 := strconv.ParseUint(end, 10, 31)
 		if err != nil || err2 != nil {
-			return func(int) bool { return true }
+			return nil
 		}
 		list = append(list, span{int(min(first, last)), int(max(first, last))})
 	}
+	return list
+}
+
+// Selection returns a function that tells if the user selected an image.
+//
+// Parameters:
+//   - scenes: the list, such as "0,2-4". If it is empty or has other forms, all images are selected.
+func Selection(scenes string) func(i int) bool {
+	list := spans(scenes)
 	return func(i int) bool {
-		for _, s := range list {
-			if s.first <= i && i <= s.last {
-				return true
-			}
-		}
-		return false
+		return list == nil || slices.ContainsFunc(list, func(s span) bool { return s.first <= i && i <= s.last })
 	}
+}
+
+// Range returns the smallest and the largest number of an image that the user selected. The last result is false if all images are
+// selected.
+//
+// Parameters:
+//   - scenes: the list, such as "0,2-4".
+func Range(scenes string) (first, last int, ok bool) {
+	list := spans(scenes)
+	if list == nil {
+		return 0, 0, false
+	}
+	first, last = list[0].first, list[0].last
+	for _, s := range list {
+		first, last = min(first, s.first), max(last, s.last)
+	}
+	return first, last, true
 }
 
 // page draws a page.

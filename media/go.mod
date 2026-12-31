@@ -3,11 +3,11 @@ module github.com/avsuite-go/picturemagic/media
 go 1.27.5
 
 require (
-	github.com/avsuite-go/ffmpeg v0.0.0-20261227022653-bc89fae39ad3
-	github.com/avsuite-go/imagelibs/freetype v0.0.0-20261227041633-cf1242ef5de3
+	github.com/avsuite-go/ffmpeg v0.0.0-20261231181227-d0fe4a5c63b0
+	github.com/avsuite-go/imagelibs/freetype v0.0.0-20261231122245-7657f8ecefec
 	github.com/avsuite-go/imagelibs/jpeg v0.0.0-20261227013509-ff66ff82aa75
 	github.com/avsuite-go/imagelibs/openjpeg v0.0.0-20261227013509-ff66ff82aa75
-	github.com/avsuite-go/picturemagic v0.0.0-20261231152926-79ea8796929b
+	github.com/avsuite-go/picturemagic v0.0.0-20261231165237-5442aa842f72
 	github.com/go-gfx/gfx v0.45.1
 	github.com/go-opentype/fonts v0.14.0
 	github.com/go-pdfkit/pdffont v0.5.0
@@ -22,6 +22,8 @@ require (
 	github.com/avsuite-go/imagelibs/openexr v0.0.0-20261227041304-8fe1cbcb4505 // indirect
 	github.com/avsuite-go/imagelibs/webp v0.0.0-20261227013509-ff66ff82aa75 // indirect
 	github.com/avsuite-go/kernels/base v0.0.0-20261227120216-6857dbf13264 // indirect
+	github.com/avsuite-go/kernels/dav1d v0.0.0-20261227120216-6857dbf13264 // indirect
+	github.com/avsuite-go/kernels/ffmpeg v0.0.0-20261231142618-b02b27ea3b8d // indirect
 	github.com/avsuite-go/kernels/magick v0.0.0-20261227120638-4cc9538e51c7 // indirect
 	github.com/dsnet/compress v0.0.2-0.20230904184137-39efe44ab707 // indirect
 	github.com/go-images/jpeg v0.3.0 // indirect

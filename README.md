@@ -50,7 +50,7 @@ picmagic identify small.jpg
 
 Go programs can also use PictureMagic as a library.
 
-**HEIC and AVIF** pictures and the **raw photos of cameras** need a [separate version of the program](media/README.md), because these formats have other licences.
+**HEIC and AVIF** pictures, the **raw photos of cameras** and **videos** need a [separate version of the program](media/README.md), because these formats have other licences.
 
 ## Licence
 

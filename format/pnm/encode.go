@@ -23,6 +23,7 @@ import (
 
 	"github.com/avsuite-go/picturemagic/colors"
 	"github.com/avsuite-go/picturemagic/format"
+	"github.com/avsuite-go/picturemagic/internal/parallel"
 	"github.com/avsuite-go/picturemagic/raster"
 )
 
@@ -259,15 +260,20 @@ func (e *encoder) floats(depth int) {
 //   - layout: the layout of the samples.
 //   - upward: tells that the first row in the file is at the bottom of the image.
 func (e *encoder) rows(layout raster.Layout, upward bool) {
-	samples, pack := e.samples(), layout.Packer()
-	row := make([]byte, layout.Size()*e.m.Width()*len(e.selection()))
-	for y := range e.m.Height() {
-		if upward {
-			y = e.m.Height() - 1 - y
+	pack, height := layout.Packer(), e.m.Height()
+	size := layout.Size() * e.m.Width() * len(e.selection())
+	data := make([]byte, size*height)
+	parallel.Rows(height, func(from, to int) {
+		samples := e.samples()
+		for y := from; y < to; y++ {
+			row := y
+			if upward {
+				row = height - 1 - y
+			}
+			pack(data[y*size:(y+1)*size], samples(row))
 		}
-		pack(row, samples(y))
-		e.Write(row)
-	}
+	})
+	e.Write(data)
 }
 
 // integers writes decimal numbers. The highest number has 8, 16 or 32 bits.

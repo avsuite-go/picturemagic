@@ -11,6 +11,7 @@ This is a Go module of its own. The main module never imports it. The file `go.w
 | `ps` | The reader for the formats PS, EPS and EPT. The writers are in the main module. See [ps/DETAILS.md](ps/DETAILS.md). |
 | `xps` | The reader for the formats XPS and OpenXPS. See [xps/DETAILS.md](xps/DETAILS.md). |
 | `pcl` | The reader for the format PCL. The writer is in the main module. See [pcl/DETAILS.md](pcl/DETAILS.md). |
+| `video` | The reader and the writer for video files, as a port of `coders/video.c`. They use ffmpeg-go. See [video/DETAILS.md](video/DETAILS.md). |
 | `internal/libraw` | Decodes raw files, as a port of LibRaw 0.22.3. |
 | `internal/xps` | Makes a PDF document from an XPS document. |
 | `internal/pcl` | Makes a PDF document from a file in the languages PCL 5, HP-GL/2 or PCL XL. |
@@ -157,6 +158,7 @@ The decoders use most of the time of the reader. The benchmark `BenchmarkDecode`
 
 - `internal/heif` has the LGPL 3.0 or later. Each file names its source files in libheif.
 - `internal/libraw` has the LGPL 2.1. The file `demosaic_dcb.go` has the BSD licence with 3 clauses, and `pow32.go` has the MIT licence.
+- `heic` and `video` use ffmpeg-go, which has the LGPL 2.1 or later. Do not import the module `gpl` of ffmpeg-go, which has the H.264 encoder.
 - `internal/kvazaar` has the BSD licence with 3 clauses.
 - `internal/rav1e` has the BSD licence with 2 clauses and the patent licence of the Alliance for Open Media.
 - All other files have the ImageMagick License. Do not copy code from these four directories to a different directory.

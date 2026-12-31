@@ -1,6 +1,6 @@
 # PictureMagic with more formats
 
-This directory has a second version of the PictureMagic program. It also reads the pictures of current telephones and websites, the raw photos of digital cameras, and the pages of PDF, PostScript, XPS and PCL documents. It writes HEIC and AVIF files.
+This directory has a second version of the PictureMagic program. It also reads the pictures of current telephones and websites, the raw photos of digital cameras, the pages of PDF, PostScript, XPS and PCL documents, and the frames of videos. It writes HEIC and AVIF files and videos.
 
 ## What it can do
 
@@ -8,6 +8,7 @@ This directory has a second version of the PictureMagic program. It also reads t
 - **AVIF**, a format of websites with very small files.
 - **AVCI**, an older format of some cameras.
 - **Camera RAW**, the original photos of digital cameras from Canon, Nikon, Sony, Fujifilm, Panasonic, Olympus and many other makers. DNG files are also possible.
+- **Videos** in the formats MP4, MOV, MKV, WebM, AVI, MPG, WMV, FLV and 3GP. Each frame becomes a picture. It can also make a video from pictures or from an animation. You do not need FFmpeg.
 - **PDF** and Adobe Illustrator documents. Each page becomes a picture.
 - **XPS** documents from Windows.
 - **PCL** files, which programs send to laser printers.
@@ -59,15 +60,24 @@ Change the first page of a document to a picture with 150 dots per inch:
 picmagic -density 150 "document.pdf[0]" page.png
 ```
 
+Get the first frame of a video, or make a video from an animation:
+
+```
+picmagic "video.mp4[0]" frame.png
+picmagic animation.gif video.mp4
+```
+
+The videos have no sound. The program cannot write WebM, AVI and 3GP.
+
 ## Why this is separate
 
-HEIC, AVIF and AVCI use the decoders of [ffmpeg-go](https://github.com/avsuite-go/ffmpeg), which have the LGPL licence. The reader for camera photos is a port of LibRaw, which also has the LGPL licence. The standard PictureMagic program does not contain them, thus its more permissive licence stays the same. The readers for documents need several other libraries and fonts, which make the program larger.
+HEIC, AVIF, AVCI and videos use the decoders of [ffmpeg-go](https://github.com/avsuite-go/ffmpeg), which have the LGPL licence. The reader for camera photos is a port of LibRaw, which also has the LGPL licence. The standard PictureMagic program does not contain them, thus its more permissive licence stays the same. The readers for documents need several other libraries and fonts, which make the program larger.
 
 ## Licence
 
 The files use three types of licences: the [ImageMagick License](../LICENSE), the LGPL for the directories [internal/heif](internal/heif/LICENSE) and [internal/libraw](internal/libraw/LICENSE), and BSD licences for the encoders in [internal/kvazaar](internal/kvazaar/LICENSE) and [internal/rav1e](internal/rav1e/LICENSE). If you give this program to other people, obey the LGPL.
 
-Patents can apply to HEVC, which HEIC files use. The rules are different in each country. AVIF has a [free patent licence](internal/rav1e/PATENTS).
+Patents can apply to HEVC, which HEIC files use, and to H.264, which many videos use. The rules are different in each country. AVIF has a [free patent licence](internal/rav1e/PATENTS).
 
 ## More information
 

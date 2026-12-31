@@ -1,0 +1,14 @@
+kind,name,state,tolerance,note
+format,3G2,done,,The reader is in the module media
+format,3GP,done,,The reader is in the module media
+format,AVI,done,,The reader is in the module media
+format,FLV,done,,The reader and the writer are in the module media
+format,M2V,done,,The reader and the writer are in the module media
+format,M4V,done,,The reader and the writer are in the module media. The video is MPEG-4 and not H.264
+format,MKV,done,,The reader and the writer are in the module media. The video is MPEG-4 and not H.264
+format,MOV,done,,The reader and the writer are in the module media. The video is MPEG-4 and not H.264
+format,MP4,done,,The reader and the writer are in the module media. The video is MPEG-4 and not H.264
+format,MPEG,done,,The reader and the writer are in the module media
+format,MPG,done,,The reader and the writer are in the module media
+format,WEBM,partial,,The reader is in the module media. It cannot write WebM
+format,WMV,done,,The reader and the writer are in the module media
