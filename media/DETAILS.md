@@ -6,6 +6,7 @@ This is a Go module of its own. The main module never imports it. The file `go.w
 |---|---|
 | `cmd/picmagic` | The program with all formats. It uses `command.Main` of the main module. |
 | `heic` | The formats HEIC, HEIF, AVIF and AVCI, as a port of `coders/heic.c`. |
+| `pdf` | The reader for the formats PDF, PDFA, AI and EPDF. The writers are in the main module. See [pdf/DETAILS.md](pdf/DETAILS.md). |
 | `internal/heif` | The structure of the files and the conversion of the colors, as a port of libheif 1.23.7. |
 | `internal/kvazaar` | The HEVC encoder for one image, as a port of Kvazaar 2.3.2 with its usual settings. |
 | `internal/rav1e` | The AV1 encoder for one image, as a port of rav1e 0.8.0 (commit 9bcf74a) with the speeds 8, 9 and 10. |

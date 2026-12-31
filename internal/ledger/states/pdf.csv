@@ -1,5 +1,5 @@
 kind,name,state,tolerance,note
-format,AI,partial,,Only a writer. The names of the images in a document start at 0 in each file.
-format,EPDF,partial,,Only a writer. The names of the images in a document start at 0 in each file.
-format,PDF,partial,,Only a writer. The names of the images in a document start at 0 in each file.
-format,PDFA,partial,,Only a writer. The names of the images in a document start at 0 in each file.
+format,AI,done,,The reader is in the module media and uses go-pdfkit
+format,EPDF,done,,The reader is in the module media and uses go-pdfkit
+format,PDF,done,,The reader is in the module media and uses go-pdfkit. The names of the images in a document start at 0 in each file.
+format,PDFA,done,,The reader is in the module media and uses go-pdfkit

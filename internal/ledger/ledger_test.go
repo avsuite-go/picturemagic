@@ -96,6 +96,9 @@ func TestFormats(t *testing.T) {
 		}
 		f, ported := formats[e.Name], !e.InMedia() && (e.State == ledger.Done || e.State == ledger.Partial)
 		delete(formats, e.Name)
+		if e.InMedia() && f != nil && f.Encode != nil && !f.CanRead() {
+			continue // The module media adds only the reader. Its own test examines this.
+		}
 		if ported != (f != nil) {
 			t.Errorf("%s: the state is %q, but the port has the format: %v", e.Name, e.State, f != nil)
 			continue

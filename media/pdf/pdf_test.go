@@ -1,0 +1,156 @@
+// Copyright 2026 The PictureMagic authors
+//
+// Licensed under the ImageMagick License (the "License"); you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//	https://imagemagick.org/license/
+//
+// Unless required by applicable law or agreed to in writing, software distributed under the License is distributed on an
+// "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the License for the specific
+// language governing permissions and limitations under the License.
+
+package pdf_test
+
+import (
+	"bytes"
+	"fmt"
+	"testing"
+
+	"github.com/avsuite-go/picturemagic/format"
+	"github.com/avsuite-go/picturemagic/internal/reftest"
+	_ "github.com/avsuite-go/picturemagic/media/pdf"
+	"github.com/avsuite-go/picturemagic/raster"
+)
+
+// file makes a document. It has no table of positions, and the reader must find the objects.
+//
+// Parameters:
+//   - pages: for each page, the entries of its dictionary and the commands that draw it.
+func file(pages ...[2]string) []byte {
+	var b bytes.Buffer
+	b.WriteString("%PDF-1.5\n1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n2 0 obj\n<< /Type /Pages /Kids [")
+	for i := range pages {
+		fmt.Fprintf(&b, " %d 0 R", 3+2*i)
+	}
+	fmt.Fprintf(&b, " ] /Count %d >>\nendobj\n", len(pages))
+	for i, p := range pages {
+		fmt.Fprintf(&b, "%d 0 obj\n<< /Type /Page /Parent 2 0 R /Contents %d 0 R %s >>\nendobj\n", 3+2*i, 4+2*i, p[0])
+		fmt.Fprintf(&b, "%d 0 obj\n<< /Length %d >>\nstream\n%s\nendstream\nendobj\n", 4+2*i, len(p[1]), p[1])
+	}
+	b.WriteString("trailer\n<< /Root 1 0 R >>\n%%EOF\n")
+	return b.Bytes()
+}
+
+// read reads a document.
+//
+// Parameters:
+//   - scenes: the images that the user selected.
+//   - settings: pairs of a name and a value.
+func read(t testing.TB, data []byte, scenes string, settings ...string) []*raster.Image {
+	t.Helper()
+	o := &format.DecodeOptions{Scenes: scenes}
+	for i := 0; i < len(settings); i += 2 {
+		o.Defines.Set(settings[i], settings[i+1])
+	}
+	images, err := format.Decode(data, "", o)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return images
+}
+
+// red is a page with a red square between the positions 10 and 30. Its two boxes are different.
+var red = [2]string{"/MediaBox [0 0 60 40] /CropBox [5 5 35 35]", "1 0 0 rg 10 10 20 20 re f"}
+
+// TestGeometry examines the size and the position of the square for different settings.
+func TestGeometry(t *testing.T) {
+	turned := [2]string{red[0] + " /Rotate 90", red[1]}
+	for name, c := range map[string]struct {
+		page          [2]string
+		settings      []string
+		width, height int
+		x, y          int // The first pixel of the square.
+	}{
+		"usual":           {red, nil, 60, 40, 10, 10},
+		"crop box":        {red, []string{"pdf:use-cropbox", "true"}, 30, 30, 5, 5},
+		"missing box":     {red, []string{"pdf:use-trimbox", "true"}, 60, 40, 10, 10},
+		"density":         {red, []string{"density", "144"}, 120, 80, 20, 20},
+		"two densities":   {red, []string{"density", "72x144"}, 60, 80, 10, 20},
+		"rotation":        {turned, nil, 40, 60, 10, 10},
+		"part of a pixel": {[2]string{"/MediaBox [0 0 60.4 40.4]", red[1]}, nil, 60, 40, 10, 10},
+	} {
+		t.Run(name, func(t *testing.T) {
+			m := read(t, file(c.page), "", c.settings...)[0]
+			if m.Width() != c.width || m.Height() != c.height {
+				t.Fatalf("the size is %d×%d", m.Width(), m.Height())
+			}
+			inside, outside := m.ColorAt(c.x+1, c.y+1), m.ColorAt(c.x-2, c.y-2)
+			if inside.Red != raster.Max || inside.Green != 0 || inside.Alpha != raster.Max || outside.Alpha != 0 {
+				t.Errorf("the colors are %v and %v", inside, outside)
+			}
+		})
+	}
+}
+
+// TestScenes makes sure that the reader draws only the selected pages.
+func TestScenes(t *testing.T) {
+	data := file(red, red, red)
+	for scenes, want := range map[string][3]int{"": {60, 60, 60}, "1": {1, 60, 1}, "0,2": {60, 1, 60}, "2-1": {1, 60, 60}, "-1": {60, 60, 60}} {
+		images := read(t, data, scenes)
+		if got := [3]int{images[0].Width(), images[1].Width(), images[2].Width()}; got != want {
+			t.Errorf("%q: the widths are %v, not %v", scenes, got, want)
+		}
+	}
+}
+
+// TestWriter reads the documents of the writer. A document with the usual resolution has the same pixels as its image.
+func TestWriter(t *testing.T) {
+	for _, name := range []string{"PDF", "PDFA", "AI", "EPDF"} {
+		for _, c := range []raster.Compression{raster.CompressionNone, raster.CompressionRLE, raster.CompressionLZW, raster.CompressionZip} {
+			want := reftest.Noise(t, 23, 17, raster.SRGB)
+			var b bytes.Buffer
+			if err := format.Encode(&b, []*raster.Image{want}, name, &format.EncodeOptions{Compression: c}); err != nil {
+				t.Fatal(err)
+			}
+			got := read(t, b.Bytes(), "")[0]
+			for y := range 17 {
+				for x := range 23 {
+					p, q := got.ColorAt(x, y), want.ColorAt(x, y)
+					if raster.To8(p.Red) != raster.To8(q.Red) || raster.To8(p.Green) != raster.To8(q.Green) || raster.To8(p.Blue) != raster.To8(q.Blue) {
+						t.Fatalf("%s, %v: the pixel %d,%d is %v, not %v", name, c, x, y, p, q)
+					}
+				}
+			}
+		}
+	}
+}
+
+// TestLimits makes sure that a large page is an error.
+func TestLimits(t *testing.T) {
+	for _, box := range []string{"0 0 1e9 1e9", "0 0 1e300 10"} {
+		if _, err := format.Decode(file([2]string{"/MediaBox [" + box + "]", ""}), "", nil); err == nil {
+			t.Errorf("a page with the size %s is not an error", box)
+		}
+	}
+}
+
+// BenchmarkDecode measures a page with 100 squares.
+func BenchmarkDecode(b *testing.B) {
+	page := [2]string{"/MediaBox [0 0 595 842]", ""}
+	for i := range 100 {
+		page[1] += fmt.Sprintf("0 0 1 rg %d %d 200 200 re f\n", 3*i, 5*i)
+	}
+	data := file(page)
+	for b.Loop() {
+		read(b, data, "")
+	}
+}
+
+// FuzzDecode makes sure that no file stops the program.
+func FuzzDecode(f *testing.F) {
+	f.Add(file(red))
+	f.Fuzz(func(t *testing.T, data []byte) {
+		o := &format.DecodeOptions{Limits: &format.Limits{Width: 500, Height: 500, Memory: 1 << 24}}
+		format.Find("PDF").Read(data, o)
+	})
+}

@@ -66,7 +66,7 @@ var (
 // key identifies a part.
 type key struct{ kind, name string }
 
-// InMedia tells if the optional module "media" has the part. The main module does not have it.
+// InMedia tells if the optional module "media" has the part. The main module does not have it, or it has only the writer.
 func (e Entry) InMedia() bool { return strings.Contains(e.Note, "module media") }
 
 // Read returns all parts with their states.

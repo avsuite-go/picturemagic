@@ -1,6 +1,6 @@
 # PDF writer
 
-This package writes the formats PDF, PDFA, AI and EPDF. It does not read files. The bytes are the same as those of ImageMagick, with
+This package writes the formats PDF, PDFA, AI and EPDF. The [reader](../../media/pdf/DETAILS.md) is in the module `media`. The bytes are the same as those of ImageMagick, with
 these exceptions:
 
 - **Method Zip.** The compressed bytes are different, but the data in them is the same. The tests compare the data.
