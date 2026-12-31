@@ -14,9 +14,12 @@ package pdf_test
 import (
 	"bytes"
 	"fmt"
+	"math"
 	"testing"
 
 	"github.com/avsuite-go/picturemagic/format"
+	_ "github.com/avsuite-go/picturemagic/format/jp2"  // For the compression JPEG 2000.
+	_ "github.com/avsuite-go/picturemagic/format/jpeg" // For the compression JPEG.
 	"github.com/avsuite-go/picturemagic/internal/reftest"
 	_ "github.com/avsuite-go/picturemagic/media/pdf"
 	"github.com/avsuite-go/picturemagic/raster"
@@ -119,6 +122,32 @@ func TestWriter(t *testing.T) {
 					if raster.To8(p.Red) != raster.To8(q.Red) || raster.To8(p.Green) != raster.To8(q.Green) || raster.To8(p.Blue) != raster.To8(q.Blue) {
 						t.Fatalf("%s, %v: the pixel %d,%d is %v, not %v", name, c, x, y, p, q)
 					}
+				}
+			}
+		}
+	}
+}
+
+// TestLossy reads documents with methods that change the pixels. JPEG 2000 uses vector code of a library, thus this test is also for the
+// setting GOEXPERIMENT=simd.
+func TestLossy(t *testing.T) {
+	want := reftest.Noise(t, 64, 48, raster.SRGB)
+	for y := range want.Height() {
+		for i, row := 0, want.Row(y); i < len(row); i++ {
+			row[i] = float32((i/3*(i%3+1) + 2*y) * 200)
+		}
+	}
+	for _, c := range []raster.Compression{raster.CompressionJPEG, raster.CompressionJPEG2000} {
+		var b bytes.Buffer
+		if err := format.Encode(&b, []*raster.Image{want}, "PDF", &format.EncodeOptions{Compression: c, Quality: 95}); err != nil {
+			t.Fatal(err)
+		}
+		got := read(t, b.Bytes(), "")[0]
+		for y := range want.Height() {
+			for x := range want.Width() {
+				p, q := got.ColorAt(x, y), want.ColorAt(x, y)
+				if largest := max(math.Abs(float64(p.Red-q.Red)), math.Abs(float64(p.Green-q.Green)), math.Abs(float64(p.Blue-q.Blue))); largest > 2600 {
+					t.Fatalf("%v: the pixel %d,%d is %v, not %v", c, x, y, p, q)
 				}
 			}
 		}

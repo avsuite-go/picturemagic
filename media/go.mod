@@ -26,7 +26,7 @@ require (
 	github.com/go-opentype/fonts v0.14.0 // indirect
 	github.com/go-opentype/opentype v0.27.0 // indirect
 	github.com/go-pdfkit/pdffont v0.5.0 // indirect
-	github.com/go-simd/highway v0.0.14 // indirect
+	github.com/go-simd/highway v0.0.17 // indirect
 	github.com/klauspost/compress v1.21.0 // indirect
 	github.com/kolesa-team/go-webp/v2 v2.1.0 // indirect
 	github.com/tannevaled/gobig2 v0.2.0 // indirect

@@ -43,8 +43,8 @@ github.com/go-pdfkit/reader v0.23.0 h1:lqBsQ4UUhUKXdF9FBCnTgTrnNGKVY1Ai8lKl5g5WR
 github.com/go-pdfkit/reader v0.23.0/go.mod h1:aNiWBqKC1okVwZejagS3vgE18gc3hTw2c5VCi1LN/Sw=
 github.com/go-pdfkit/render v0.72.1 h1:ipsO8CkCY/NCYwoJXdxdkUKJP8VDZdupI7nWsyPtI24=
 github.com/go-pdfkit/render v0.72.1/go.mod h1:iv6VqLqRfgte73pMDrwPTjBBhgHed+8e9+ZXVDFWArQ=
-github.com/go-simd/highway v0.0.14 h1:O3HPG00qgLGlrQyYBlMGyLYsuzZrqHA4+XNptPjV5gs=
-github.com/go-simd/highway v0.0.14/go.mod h1:t5XBPxqa10Lnj0frQS7Ur0JaN+/CckEmm5HXrqBDxXA=
+github.com/go-simd/highway v0.0.17 h1:smBSi222myOyETiuFUj4/3ZU22I5YsSsQm2TdgoOagc=
+github.com/go-simd/highway v0.0.17/go.mod h1:t5XBPxqa10Lnj0frQS7Ur0JaN+/CckEmm5HXrqBDxXA=
 github.com/google/go-cmp v0.5.5/go.mod h1:v8dTdLbMG2kIc/vJvl+f65V22dbkXbowE6jgT/gNBxE=
 github.com/klauspost/compress v1.4.1/go.mod h1:RyIbtBH6LamlWaDj8nUwkbUhJ87Yi3uG0guNDohfE1A=
 github.com/klauspost/compress v1.21.0 h1:sGk6j2IOVftytfzKQhHFlCqk29knNsn5S4tp4k0vNGw=
