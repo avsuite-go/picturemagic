@@ -77,6 +77,15 @@ PictureMagic also uses these Go modules, which have their own licences:
 - github.com/klauspost/compress (BSD 3-Clause, Apache 2.0 and MIT)
 - github.com/ulikunitz/xz (BSD 3-Clause)
 
+The program in the directory media also includes software from LibRaw 0.22.3 (the directory media/internal/libraw). The GNU Lesser General
+Public License 2.1 applies to it. Its files have these copyrights:
+
+- Copyright 2008-2025 LibRaw LLC (info@libraw.org)
+- Copyright 1997-2018 by Dave Coffin (dcraw)
+- Copyright 2010 Jacek Gozdz (the DCB method, BSD 3-Clause)
+- Copyright 2013 Anton Petrusevich (the DHT and AAHD methods)
+- Copyright 2017-2018 Arm Limited (the function pow32, MIT)
+
 The program in the directory media also uses these Go modules for PDF, PostScript, XPS and PCL files:
 
 - github.com/go-pdfkit/render, reader and pdffont (BSD 3-Clause)

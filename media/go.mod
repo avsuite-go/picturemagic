@@ -7,7 +7,7 @@ require (
 	github.com/avsuite-go/imagelibs/freetype v0.0.0-20261227041633-cf1242ef5de3
 	github.com/avsuite-go/imagelibs/jpeg v0.0.0-20261227013509-ff66ff82aa75
 	github.com/avsuite-go/imagelibs/openjpeg v0.0.0-20261227013509-ff66ff82aa75
-	github.com/avsuite-go/picturemagic v0.0.0-20261231124348-6080555c7e2d
+	github.com/avsuite-go/picturemagic v0.0.0-20261231152926-79ea8796929b
 	github.com/go-gfx/gfx v0.45.1
 	github.com/go-opentype/fonts v0.14.0
 	github.com/go-pdfkit/pdffont v0.5.0
