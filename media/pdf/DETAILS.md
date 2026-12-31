@@ -13,6 +13,15 @@ Poppler (1.5 times this difference, plus 0.5 of 255 levels).
 | go-pdfkit/render 0.72.1 | 319 | 37 ms | 11 000, and its packages |
 | Aspose.PDF FOSS for Go 0.20.3 | 325 | 154 ms | 134 000 |
 
+## Corrections before the drawing
+
+`internal/pages/pictures.go` changes some pictures of a page before the library draws it, and restores them after it:
+
+- A picture that is smaller than its mask gets the size of the mask. The library uses only one sample of the mask for each pixel of the
+  picture. Scanned documents often have a picture with one pixel and a large mask with the letters.
+- `internal/samples` decompresses JPEG 2000 pictures that have a color space in the document, because the library ignores this color
+  space.
+
 ## Transparent pages
 
 The library makes all pixels of a picture opaque if the page is transparent. Thus the package `internal/pages` draws a page with pictures
@@ -37,5 +46,5 @@ The reader draws only the pages that the user selects, such as `file.pdf[2]`.
 - The names of special inks and the XMP profile are not in the image.
 - If a picture has more pixels than its area on the page, each pixel of the image shows only one of them. Ghostscript calculates their
   average if the file asks for an interpolation.
-- The library cannot read some JPEG 2000 pictures. Their area can be black.
+- Letters cannot be a clipping area (the text rendering modes 4 to 7). The full picture behind the letters is visible.
 - A page that needs more than 30 seconds is an error.
