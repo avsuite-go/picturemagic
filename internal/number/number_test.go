@@ -46,3 +46,30 @@ func TestParseSize(t *testing.T) {
 		}
 	}
 }
+
+// BenchmarkPow measures the functions with fused operations. It shows if they stay fast after Go interrupts the calculation.
+func BenchmarkPow(b *testing.B) {
+	for _, f := range []struct {
+		name string
+		call func(x float64) float64
+	}{
+		{"Pow", func(x float64) float64 { return Pow(x, 1/2.2) }},
+		{"QuickExp", QuickExp},
+		{"Tanh", Tanh},
+		{"Exp", Exp},
+		{"Hypot", func(x float64) float64 { return Hypot(x, 1) }},
+		{"SinCos", func(x float64) float64 { sin, _ := SinCos(x); return sin }},
+		{"math.Pow", func(x float64) float64 { return math.Pow(x, 1/2.2) }},
+	} {
+		b.Run(f.name, func(b *testing.B) {
+			x, total := 0.0, 0.0
+			for b.Loop() {
+				x = math.Mod(x+0.001, 1)
+				total += f.call(x)
+			}
+			if math.IsNaN(total) {
+				b.Fatal("the total is not a number")
+			}
+		})
+	}
+}

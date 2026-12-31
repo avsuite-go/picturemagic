@@ -20,6 +20,7 @@ import (
 	"math"
 	"strings"
 
+	"github.com/avsuite-go/picturemagic/internal/number"
 	"github.com/avsuite-go/picturemagic/internal/parallel"
 	"github.com/avsuite-go/picturemagic/raster"
 )
@@ -262,7 +263,7 @@ func (f *weightedPoints) at(x, y float64, values []float64) {
 		case 0.5:
 			weight = math.Sqrt(weight)
 		default:
-			weight = math.Pow(weight, f.power)
+			weight = number.Pow(weight, f.power)
 		}
 		for j, v := range p.Values {
 			values[j] += float64(v * weight)

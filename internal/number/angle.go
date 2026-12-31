@@ -53,6 +53,7 @@ func SinCos(angle float64) (sin, cos float64) {
 	if !(math.Abs(angle) < 1e6) {
 		return math.Sincos(angle)
 	}
+	ClearUpperHalves()
 	turns := math.Round(angle / quarter[0])
 	rest := double{high: angle}
 	for _, part := range quarter {

@@ -79,7 +79,7 @@ var darkLimit = float64(cieK) * float64(cieEpsilon)
 func (w *whitePoint) toLab(p pixel) pixel {
 	root := func(v, white float64) float64 {
 		if v/white > cieEpsilon {
-			return math.Pow(v/white, 1.0/3)
+			return number.Pow(v/white, 1.0/3)
 		}
 		return (cieK*v/white + 16) / 116
 	}
@@ -155,7 +155,7 @@ func (w *whitePoint) chromaticity() (u, v float64) {
 func (w *whitePoint) toLuv(p pixel) pixel {
 	l := cieK * (p.y / w.y)
 	if p.y/w.y > cieEpsilon {
-		l = float64(116*math.Pow(p.y/w.y, 1.0/3)) - 16
+		l = float64(116*number.Pow(p.y/w.y, 1.0/3)) - 16
 	}
 	alpha := number.Reciprocal(p.x + float64(15*p.y) + float64(3*p.z))
 	whiteU, whiteV := w.chromaticity()
@@ -176,7 +176,7 @@ func (w *whitePoint) fromLuv(p pixel) pixel {
 func (w *whitePoint) luvColor(l, u, v float64) pixel {
 	y := l / cieK
 	if l > darkLimit {
-		y = math.Pow((l+16)/116, 3)
+		y = number.Pow((l+16)/116, 3)
 	}
 	whiteU, whiteV := w.chromaticity()
 	first := (float64(52*l*number.Reciprocal(u+float64(13*l*whiteU))) - 1) / 3
@@ -310,8 +310,8 @@ func xyzToJzazbz(p pixel, luminance float64) pixel {
 	factor := number.Reciprocal(luminance)
 	lms := jzToLMS.apply(pixel{x: p.z, y: p.z + float64(jzB*(p.x-p.z)), z: p.x + float64(jzG*(p.y-p.x))})
 	lms = lms.each(func(v float64) float64 {
-		g := math.Pow(v*factor, jzN)
-		return math.Pow((jzC1+float64(jzC2*g))/(1+float64(jzC3*g)), jzP)
+		g := number.Pow(v*factor, jzN)
+		return number.Pow((jzC1+float64(jzC2*g))/(1+float64(jzC3*g)), jzP)
 	})
 	i := (lms.x + lms.y) * 0.5
 	di := jzD * i
@@ -337,8 +337,8 @@ func jzazbzToXYZ(p pixel, luminance float64) pixel {
 	i := g / (1 + float64(jzD*(1-g)))
 	lms := pixel{x: i + c, y: i - c, z: float64(i+float64(-0.0960192420263189*a)) + float64(-0.811891896056039*b)}
 	lms = lms.each(func(v float64) float64 {
-		g := math.Pow(v, 1/float64(jzP))
-		return luminance * math.Pow((g-jzC1)/(jzC2+float64(-jzC3*g)), 1/float64(jzN))
+		g := number.Pow(v, 1/float64(jzP))
+		return luminance * number.Pow((g-jzC1)/(jzC2+float64(-jzC3*g)), 1/float64(jzN))
 	})
 	sums := jzFromLMS.apply(lms)
 	z := possible(sums.z, 0)

@@ -161,7 +161,7 @@ func (g generator) noise(v float64, kind Noise, strength float64) float64 {
 			return v
 		}
 		count := 0
-		for limit := math.Exp(-rate * scale * v); first > limit; count++ {
+		for limit := number.QuickExp(-rate * scale * v); first > limit; count++ {
 			first *= g.Next()
 		}
 		return all * float64(count) * number.Reciprocal(rate)
