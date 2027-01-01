@@ -21,3 +21,4 @@ format,DJVU,partial,,"The reader is in the module media. Layers with the compres
 format,LOTTIE,done,,"The reader is in the module media. The library is ThorVG 1.1.4, as in ImageMagick"
 format,PANGO,partial,,"No shaping, no text from right to left, and no slanted letters from an upright font"
 format,FPX,partial,,"The settings for the view have no effect. Refer to format/fpx/DETAILS.md"
+format,FLIF,done,,"The writer is new code. Its files have a different size than those of libflif. Refer to format/flif/DETAILS.md"

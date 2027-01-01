@@ -36,6 +36,12 @@ CONSEQUENTIAL DAMAGES OF ANY KIND, OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS
 THE POSSIBILITY OF DAMAGE, AND ON ANY THEORY OF LIABILITY, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS
 SOFTWARE.
 
+The package `format/flif/internal/codec` contains a port of the decoder of FLIF 0.3 (https://github.com/FLIF-hub/FLIF).
+Copyright 2010-2016 Jon Sneyers and Pieter Wuille. The Apache License 2.0 applies to it. The license is in the file LICENSE of the package.
+
+The pictures in `format/flif/testdata` show the Go gopher. Renee French designed the gopher, and Takuya Ueda made the vector picture
+(https://github.com/golang-samples/gopher-vector, CC BY 3.0). The FLIF files are from https://github.com/chrisfelesoid/go-flif.
+
 The package `format/tiff/internal/lerc` is a port of the library LERC 4.0.0 of Esri. The Apache License 2.0 applies to it. The license is
 in the file LICENSE of the package. This is the notice of the library:
 
